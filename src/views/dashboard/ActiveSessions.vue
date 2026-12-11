@@ -20,17 +20,17 @@
             <fr-text-field
                 :model-value="applicationNameOf(session.applicationId)"
                 label="Application"
-                disabled
+                readonly
             ></fr-text-field>
             <fr-text-field
                 v-model="session.roles"
                 label="Authorization"
-                disabled
+                readonly
             ></fr-text-field>
             <fr-text-field
                 v-model="session.expiration"
                 label="Expiration"
-                disabled
+                readonly
             ></fr-text-field>
           </fr-stack>
           <template #actions>

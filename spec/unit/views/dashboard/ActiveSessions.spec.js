@@ -62,6 +62,15 @@ describe('ActiveSessions', () => {
         expect(valuesIn(cardFor(wrapper, 'session-2'))).toEqual(['Harvest', 'harvest/user', '2026-10-19T14:00:00Z']);
     });
 
+    // Read-only, not disabled: the values can be selected and copied, and are read at full contrast
+    it("shows each session's details read-only", async () => {
+        const { wrapper } = await mountSessions();
+
+        const inputs = cardFor(wrapper, 'session-2').findAll('input');
+        expect(inputs.map(input => input.attributes('readonly'))).toEqual(['', '', '']);
+        expect(inputs.map(input => input.attributes('disabled'))).toEqual([undefined, undefined, undefined]);
+    });
+
     it("shows the application's id when it isn't one of the user's", async () => {
         const { wrapper } = await mountSessions({ userAllowedApplications: [feral] });
 
