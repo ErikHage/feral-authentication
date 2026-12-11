@@ -1,3 +1,4 @@
+import { expectEventually } from './assertions';
 import { selectField } from './select';
 
 /**
@@ -15,7 +16,6 @@ export function createDataTable(page) {
     // rows don't fit on one page
     const rowsPerPage = selectField(page, main, 'Items per page:');
     const rowsPerPageValue = main.getByRole('combobox', { name: 'Items per page:' });
-    const firstRow = main.getByRole('row').filter({ has: page.getByRole('cell') }).first();
 
     const row = key => main.getByRole('row')
         .filter({ has: page.getByRole('cell', { name: key, exact: true }) });
@@ -29,21 +29,28 @@ export function createDataTable(page) {
         /** An Actions icon, by its name: "Edit alice", "Delete feral/admin". */
         action: (key, name) => row(key).getByRole('button', { name, exact: true }),
 
-        /** Shows every row on one page, so no row is out of sight on another. */
-        async showAllRows() {
-            // Once the rows are in, the footer is there only if they need more than one page
-            await firstRow.waitFor();
-            if (await rowsPerPageValue.count() === 0) {
-                return;
-            }
-            // The input holds the shown option's title
-            if (await rowsPerPageValue.inputValue() !== 'All') {
-                await rowsPerPage.click();
-                // Picked without moving the pointer: the option can sit where a toast
-                // shows, at the foot of the page, and a pointer over a toast pauses
-                // it and restarts its time, holding up the messages behind it
-                await page.getByRole('option', { name: 'All' }).dispatchEvent('click');
-            }
+        /**
+         * Waits for the row whose cell reads `key`, showing every row on one page if
+         * it isn't on this one. The table pages at 10 rows, and a reload can cross
+         * that after the first rows show: after a save, the old rows are in before
+         * the new ones. So the footer is looked for until the row is there, not
+         * once. "All" holds across later reloads.
+         */
+        async showRow(key, what) {
+            await expectEventually(async () => {
+                if (await row(key).count() > 0) {
+                    return true;
+                }
+                if (await rowsPerPageValue.count() > 0
+                    && await rowsPerPageValue.inputValue({ timeout: 1000 }) !== 'All') {
+                    await rowsPerPage.click();
+                    // Picked without moving the pointer: the option can sit where a toast
+                    // shows, at the foot of the page, and a pointer over a toast pauses
+                    // it and restarts its time, holding up the messages behind it
+                    await page.getByRole('option', { name: 'All' }).dispatchEvent('click');
+                }
+                return false;
+            }, `a row with a cell reading "${key}", every row on one page`, what);
         },
     };
 }

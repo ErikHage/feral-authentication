@@ -51,7 +51,7 @@ export function createRolesAdminPageDriver(page) {
         async listsRole({ scope, title, description }) {
             const what = `listing the role ${scope}/${title}`;
 
-            await table.showAllRows();
+            await table.showRow(scope, what);
             await expectText(table.detailsIn(scope), [scope, title, description], what);
         },
 
@@ -64,7 +64,7 @@ export function createRolesAdminPageDriver(page) {
         },
 
         async deleteRole({ scope, title }) {
-            await table.showAllRows();
+            await table.showRow(scope, `deleting the role ${scope}/${title}`);
             await table.action(scope, `Delete ${scope}/${title}`).click();
             await expectText(deleteDialog.getByRole('cell'), [scope, title], `confirming the deletion of ${scope}/${title}`);
             await deleteDialog.getByRole('button', { name: 'Delete' }).click();

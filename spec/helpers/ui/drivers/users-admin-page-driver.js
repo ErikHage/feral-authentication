@@ -52,12 +52,12 @@ export function createUsersAdminPageDriver(page) {
         async listsUser({ firstName, lastName, email, username }) {
             const what = `listing the user ${username}`;
 
-            await table.showAllRows();
+            await table.showRow(username, what);
             await expectText(table.detailsIn(username), [firstName, lastName, username, email, neverOrATime, 'N'], what);
         },
 
         async renameUser(username, firstName) {
-            await table.showAllRows();
+            await table.showRow(username, `renaming ${username}`);
             await table.action(username, `Edit ${username}`).click();
             await userDialog.getByLabel('First Name').fill(firstName);
             await userDialog.getByRole('button', { name: 'Save' }).click();
@@ -71,7 +71,7 @@ export function createUsersAdminPageDriver(page) {
         },
 
         async deleteUser(username) {
-            await table.showAllRows();
+            await table.showRow(username, `deleting ${username}`);
             await table.action(username, `Delete ${username}`).click();
             await expectText(deleteDialog.getByRole('cell'), username, `confirming the deletion of ${username}`);
             await deleteDialog.getByRole('button', { name: 'Delete' }).click();

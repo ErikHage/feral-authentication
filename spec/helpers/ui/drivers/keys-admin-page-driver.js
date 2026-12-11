@@ -31,8 +31,10 @@ export function createKeysAdminPageDriver(page) {
         },
 
         async listsKey({ keyName }) {
-            await table.showAllRows();
-            await expectVisible(table.row(keyName), `listing the key ${keyName}`);
+            const what = `listing the key ${keyName}`;
+
+            await table.showRow(keyName, what);
+            await expectVisible(table.row(keyName), what);
         },
 
         /** The table lists the expiration entered in local time as that moment in UTC. */
@@ -46,7 +48,7 @@ export function createKeysAdminPageDriver(page) {
 
             expectThat(offsetMinutes !== 0, 'a browser timezone off UTC, or a wrong shift is invisible',
                 'UTC', what);
-            await table.showAllRows();
+            await table.showRow(keyName, what);
             await expectText(expirationOf(keyName), inUtc, what);
         },
 

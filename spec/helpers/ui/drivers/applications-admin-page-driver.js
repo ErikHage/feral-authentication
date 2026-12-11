@@ -44,13 +44,14 @@ export function createApplicationsAdminPageDriver(page) {
 
         /** A new application: a key id, and no previous one. */
         async listsNewApplication({ applicationName, applicationUrl, scope }) {
-            await table.showAllRows();
-            await expectText(table.detailsIn(applicationName), [applicationName, applicationUrl, scope, uuid, ''],
-                `listing the application ${applicationName}`);
+            const what = `listing the application ${applicationName}`;
+
+            await table.showRow(applicationName, what);
+            await expectText(table.detailsIn(applicationName), [applicationName, applicationUrl, scope, uuid, ''], what);
         },
 
         async openDetails(applicationName) {
-            await table.showAllRows();
+            await table.showRow(applicationName, `opening the details of ${applicationName}`);
             await table.action(applicationName, `Edit ${applicationName}`).click();
         },
     };
