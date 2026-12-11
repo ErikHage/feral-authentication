@@ -5,7 +5,7 @@ test.describe('Route guard and logout', () => {
         await applicationPickerPage.openAppRoot();
 
         await loginPage.checkIsShown();
-        await loginPage.appBar.checkOffersNothing();
+        await loginPage.appBar.checkOffersOnlyTheThemeMenu();
         await loginPage.nav.checkIsAbsent();
     });
 
@@ -36,7 +36,7 @@ test.describe('Route guard and logout', () => {
         await applicationPickerPage.appBar.logOut();
 
         await loginPage.checkIsShown();
-        await loginPage.appBar.checkOffersNothing();
+        await loginPage.appBar.checkOffersOnlyTheThemeMenu();
         await loginPage.nav.checkIsAbsent();
     });
 

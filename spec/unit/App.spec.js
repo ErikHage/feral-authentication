@@ -56,14 +56,18 @@ describe('App', () => {
     });
 
     describe('logged out', () => {
-        it("shows only the app's name: no drawer, and no buttons", async () => {
+        it("runs in FrAppFrame, with the app's name and the theme menu: no drawer, and no other buttons", async () => {
             const { wrapper } = await mountApp({ showAppBar: false, path: '/login' });
 
-            expect(wrapper.find('.v-toolbar-title').text()).toBe('Feral Authentication');
+            expect(wrapper.findComponent({ name: 'FrAppFrame' }).props())
+                .toMatchObject({ title: 'Feral', subtitle: 'Authentication', storagePrefix: 'feral-authentication' });
+            expect(wrapper.find('header').text()).toContain('Feral');
+            expect(wrapper.find('header').text()).toContain('Authentication');
             expect(wrapper.find('.fr-app-shell').exists()).toBe(false);
             expect(wrapper.find('nav').exists()).toBe(false);
             expect(wrapper.find('.fr-breadcrumbs').exists()).toBe(false);
-            expect(wrapper.find('.v-app-bar').findAll('button')).toHaveLength(0);
+            expect(wrapper.find('header').findAll('button').map(button => button.attributes('aria-label')))
+                .toEqual(['Theme']);
         });
 
         it('has a queue for the toasts', async () => {
@@ -157,7 +161,7 @@ describe('App', () => {
             await router.push('/login');
             await flushPromises();
             expect(wrapper.find('.fr-app-shell').exists()).toBe(false);
-            expect(wrapper.find('.v-toolbar-title').text()).toBe('Feral Authentication');
+            expect(wrapper.findComponent({ name: 'FrAppFrame' }).exists()).toBe(true);
         });
 
         it('has no username without a token', async () => {

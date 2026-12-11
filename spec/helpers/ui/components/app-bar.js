@@ -15,14 +15,14 @@ export function createAppBar(world, driver) {
         },
 
         /**
-         * The app bar has no links or buttons, as for a visitor who isn't logged
-         * in. Check where the browser is first, so the page has settled. No
-         * parameters.
+         * The app bar has no links or buttons but the theme menu, as for a
+         * visitor who isn't logged in. Check where the browser is first, so the
+         * page has settled. No parameters.
          */
-        async checkOffersNothing(...args) {
+        async checkOffersOnlyTheThemeMenu(...args) {
             parseDslArgs(args, {});
 
-            await driver.offersNothing();
+            await driver.offersOnlyTheThemeMenu();
         },
     };
 }

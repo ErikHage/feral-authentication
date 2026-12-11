@@ -2,7 +2,7 @@ import { expectThat } from './assertions';
 
 /**
  * The app bar at the top of every page, as Playwright sees it: FrAppShell's
- * toolbar once someone is logged in, the app's name alone otherwise. Logout
+ * toolbar once someone is logged in, FrAppFrame's name and theme menu otherwise. Logout
  * is in the user's menu, behind their initials. Its click asserts nothing;
  * where it leads is the destination page driver's to check.
  */
@@ -11,6 +11,7 @@ export function createAppBarDriver(page) {
     const userMenuButton = appBar.getByRole('button', { name: /^Account: / });
     const logoutItem = page.locator('.fr-app-user-menu').getByText('Logout', { exact: true });
     const anyControl = appBar.getByRole('link').or(appBar.getByRole('button'));
+    const themeMenuButton = appBar.getByRole('button', { name: 'Theme', exact: true });
 
     return {
         async logOut() {
@@ -23,10 +24,12 @@ export function createAppBarDriver(page) {
          * while the page is still rendering. Call it after a step that proves
          * the page has settled.
          */
-        async offersNothing() {
+        async offersOnlyTheThemeMenu() {
             const count = await anyControl.count();
+            const themeMenus = await themeMenuButton.count();
 
-            expectThat(count === 0, 'no links or buttons in the app bar', `${count}`, 'checking the app bar');
+            expectThat(count === 1 && themeMenus === 1, 'the theme menu alone in the app bar',
+                `${count} links or buttons, ${themeMenus} of them the theme menu`, 'checking the app bar');
         },
     };
 }
