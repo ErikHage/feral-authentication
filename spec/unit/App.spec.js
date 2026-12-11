@@ -50,6 +50,17 @@ async function mountApp({ showAppBar, token = null, path = '/dashboard/applicati
     return { wrapper, router, store: useAuthenticationStore(pinia) };
 }
 
+// The open user menu's row that says `text`. The menu renders into document.body,
+// outside the wrapper. Fails, naming the rows there are, when none says it
+function menuItemSaying(text) {
+    const items = [...document.querySelectorAll('[role="listitem"]')];
+    const item = items.find(element => element.textContent.trim() === text);
+    if (!item) {
+        throw new Error(`no menu row saying "${text}" (rows: ${JSON.stringify(items.map(element => element.textContent.trim()))})`);
+    }
+    return item;
+}
+
 describe('App', () => {
     beforeEach(() => {
         localStorage.clear();
@@ -85,7 +96,7 @@ describe('App', () => {
             const shell = wrapper.findComponent({ name: 'FrAppShell' });
 
             expect(shell.props()).toMatchObject({ title: 'Feral', subtitle: 'Authentication', storagePrefix: 'feral-authentication' });
-            const links = wrapper.findAll('nav#app-nav .v-list-item').map(link => link.attributes('aria-label'));
+            const links = wrapper.findAll('nav#app-nav a').map(link => link.attributes('aria-label'));
             expect(links).toEqual([
                 'My Applications', 'Profile', 'Sessions',
                 'Roles', 'Users', 'Authorization', 'Keys', 'Applications',
@@ -116,7 +127,7 @@ describe('App', () => {
         it("shows the user's menu, under their username from the token", async () => {
             const { wrapper } = await mountApp({ showAppBar: true, token });
 
-            expect(wrapper.find('.v-app-bar button[aria-label="Account: ada lovelace"]').text()).toBe('AL');
+            expect(wrapper.find('header button[aria-label="Account: ada lovelace"]').text()).toBe('AL');
         });
 
         it('logs out from the menu, and goes to the login page', async () => {
@@ -124,9 +135,7 @@ describe('App', () => {
             await wrapper.find('button[aria-label="Account: ada lovelace"]').trigger('click');
             await flushPromises();
 
-            const logout = [...document.querySelectorAll('.fr-app-user-menu .v-list-item')]
-                .find(item => item.textContent.includes('Logout'));
-            logout.click();
+            menuItemSaying('Logout').click();
             await flushPromises();
 
             expect(store.logout).toHaveBeenCalledOnce();
@@ -139,9 +148,7 @@ describe('App', () => {
             await wrapper.find('button[aria-label="Account: ada lovelace"]').trigger('click');
             await flushPromises();
 
-            [...document.querySelectorAll('.fr-app-user-menu .v-list-item')]
-                .find(item => item.textContent.includes('Logout'))
-                .click();
+            menuItemSaying('Logout').click();
             await vi.waitFor(() => expect(lastMessage()).toBeDefined());
 
             expect(router.currentRoute.value.path).toBe('/login');
