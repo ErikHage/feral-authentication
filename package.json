@@ -48,5 +48,11 @@
   "allowScripts": {
     "esbuild": false,
     "vue-demi": false
+  },
+  "overrides": {
+    "js-beautify": {
+      "glob": "^15.0.3",
+      "minimatch": "^11.0.12"
+    }
   }
 }
