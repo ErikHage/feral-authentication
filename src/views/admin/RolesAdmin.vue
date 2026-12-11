@@ -43,7 +43,7 @@
         @cancel="closeDeleteDialog"
         @confirm="deleteRoleById(roleToDelete?.roleId)"
     >
-      <div class="text-center">
+      <fr-stack>
         <fr-table>
           <tbody>
           <tr>
@@ -56,9 +56,8 @@
           </tr>
           </tbody>
         </fr-table>
-        <br/>
-        <span class="text-error font-weight-bold">Are you sure? This cannot be undone!</span>
-      </div>
+        <fr-text color="danger">Are you sure? This cannot be undone!</fr-text>
+      </fr-stack>
     </fr-dialog>
   </fr-page>
 </template>
@@ -67,8 +66,8 @@
 import { useRolesStore } from "@/store";
 import { mapActions, mapState } from "pinia";
 import {
-  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrTextField,
-  FrTextarea,
+  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrText,
+  FrTextField, FrTextarea,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 
@@ -76,7 +75,7 @@ export default {
   name: "RolesAdmin",
   components: {
     LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable,
-    FrTextField, FrTextarea,
+    FrText, FrTextField, FrTextarea,
   },
 
   data() {

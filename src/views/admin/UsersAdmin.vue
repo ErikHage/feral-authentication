@@ -57,7 +57,7 @@
         @cancel="closeDeleteDialog"
         @confirm="deleteUserById(userToDelete?.userId)"
     >
-      <div class="text-center">
+      <fr-stack>
         <fr-table>
           <tbody>
           <tr>
@@ -66,9 +66,8 @@
           </tr>
           </tbody>
         </fr-table>
-        <br/>
-        <span class="text-error font-weight-bold">Are you sure? This cannot be undone!</span>
-      </div>
+        <fr-text color="danger">Are you sure? This cannot be undone!</fr-text>
+      </fr-stack>
     </fr-dialog>
   </fr-page>
 </template>
@@ -77,7 +76,8 @@
 import { mapActions, mapState } from "pinia";
 import { useUsersStore } from "@/store";
 import {
-  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrTextField,
+  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrText,
+  FrTextField,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 
@@ -86,7 +86,7 @@ export default {
 
   components: {
     LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable,
-    FrTextField,
+    FrText, FrTextField,
   },
 
   data() {

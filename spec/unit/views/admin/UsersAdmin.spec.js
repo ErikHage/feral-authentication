@@ -235,6 +235,16 @@ describe('UsersAdmin', () => {
             expect(dialog.text()).toContain('Are you sure? This cannot be undone!');
         });
 
+        it('warns in the danger colour', async () => {
+            const { wrapper } = await mountPage();
+
+            await click(rowWith(wrapper, 'bob').find('[aria-label="Delete bob"]'));
+
+            const warning = wrapper.findAllComponents({ name: 'FrText' })
+                .find(text => text.text() === 'Are you sure? This cannot be undone!');
+            expect(warning?.props('color')).toBe('danger');
+        });
+
         it('deletes the user, closes and reloads', async () => {
             const { wrapper, store } = await mountPage();
             await click(rowWith(wrapper, 'bob').find('[aria-label="Delete bob"]'));
