@@ -10,7 +10,7 @@
           <fr-image
               :src="getAssetPathToDisplay(application)"
               alt="Logo"
-              max-width="125"
+              width="125"
               class="mx-auto pointer"
               @click="goToApplication(application.applicationId)"
           ></fr-image>

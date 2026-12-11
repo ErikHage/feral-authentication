@@ -2,10 +2,10 @@
   <fr-page>
     <LoadErrors :messages="[keysLoadError]"/>
 
-    <fr-card flush>
+    <fr-card padding="none">
       <fr-data-table
           title="Manage Keys"
-          :headers="headers"
+          :columns="columns"
           :items="availableKeys"
           item-value="keyId"
       >
@@ -20,27 +20,28 @@
         v-model="generateDialog"
         title="Generate Key"
         persistent
-        cancel-text="Cancel"
         confirm-text="Generate"
         :confirm-disabled="!formValid"
         @cancel="closeGenerateDialog"
         @confirm="generate"
     >
       <fr-form ref="generateForm" v-model="formValid">
-        <fr-text-field
-            v-model="keyName"
-            label="Key Name"
-            :rules="nameRules"
-            required
-        ></fr-text-field>
+        <fr-stack>
+          <fr-text-field
+              v-model="keyName"
+              label="Key Name"
+              :rules="nameRules"
+              required
+          ></fr-text-field>
 
-        <fr-text-field
-            v-model="expiration"
-            label="Expiration Date"
-            :rules="dateRules"
-            required
-            type="datetime-local"
-        ></fr-text-field>
+          <fr-text-field
+              v-model="expiration"
+              label="Expiration Date"
+              :rules="dateRules"
+              required
+              type="datetime-local"
+          ></fr-text-field>
+        </fr-stack>
       </fr-form>
     </fr-dialog>
   </fr-page>
@@ -50,7 +51,7 @@
 import { useKeysStore } from "@/store";
 import { mapActions, mapState } from "pinia";
 import {
-  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrPage, FrTextField,
+  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrPage, FrStack, FrTextField,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { required } from "@/utils/rules";
@@ -58,7 +59,7 @@ import { required } from "@/utils/rules";
 export default {
   name: "KeysAdmin",
   components: {
-    LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrPage, FrTextField,
+    LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrPage, FrStack, FrTextField,
   },
 
   data() {
@@ -69,10 +70,10 @@ export default {
       expiration: '',
       // Vuetify's: null until every field has been checked, then true or false
       formValid: null,
-      headers: [
-        { title: 'Key Id', key: 'keyId' },
-        { title: 'Key Name', key: 'keyName' },
-        { title: 'Expiration', key: 'expiration' },
+      columns: [
+        { label: 'Key Id', key: 'keyId' },
+        { label: 'Key Name', key: 'keyName' },
+        { label: 'Expiration', key: 'expiration' },
       ],
       nameRules: [required('Name')],
       dateRules: [required('Expiration date')],
@@ -109,7 +110,7 @@ export default {
     },
 
     async generate() {
-      const { valid } = await this.$refs.generateForm.validate();
+      const valid = await this.$refs.generateForm.validate();
       if (!valid) {
         return;
       }

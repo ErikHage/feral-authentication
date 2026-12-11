@@ -1,10 +1,10 @@
 <template>
   <fr-page>
     <LoadErrors :messages="[applicationsLoadError, keysLoadError]"/>
-    <fr-card flush>
+    <fr-card padding="none">
       <fr-data-table
           title="Manage Applications"
-          :headers="headers"
+          :columns="columns"
           :items="applications"
           item-value="applicationId"
           :loading="loading"
@@ -13,7 +13,7 @@
           <fr-btn @click="openDialog()">Add</fr-btn>
           <fr-btn @click="refreshData()">Refresh</fr-btn>
         </template>
-        <template #item.actions="{ item }">
+        <template #cell.actions="{ item }">
           <fr-icon-btn icon="mdi-pencil" :label="`Edit ${item.applicationName}`" @click="goToApplicationDetails(item)"/>
         </template>
       </fr-data-table>
@@ -23,24 +23,25 @@
         v-model="dialog"
         title="Add Application"
         persistent
-        cancel-text="Cancel"
         confirm-text="Create"
         :confirm-disabled="!formValid"
         @cancel="closeDialog"
         @confirm="saveApplication"
     >
       <fr-form ref="applicationForm" v-model="formValid">
-        <fr-text-field v-model="form.applicationName" label="Name" :rules="rules.applicationName"></fr-text-field>
-        <fr-text-field v-model="form.applicationUrl" label="Url" :rules="rules.applicationUrl"></fr-text-field>
-        <fr-text-field v-model="form.scope" label="Scope" :rules="rules.scope"></fr-text-field>
-        <fr-autocomplete
-            v-model="form.keyPairId"
-            :items="availableKeys"
-            item-title="keyName"
-            item-value="keyId"
-            label="Key"
-            :rules="rules.keyPairId"
-        ></fr-autocomplete>
+        <fr-stack>
+          <fr-text-field v-model="form.applicationName" label="Name" :rules="rules.applicationName"></fr-text-field>
+          <fr-text-field v-model="form.applicationUrl" label="Url" :rules="rules.applicationUrl"></fr-text-field>
+          <fr-text-field v-model="form.scope" label="Scope" :rules="rules.scope"></fr-text-field>
+          <fr-autocomplete
+              v-model="form.keyPairId"
+              :options="availableKeys"
+              option-label="keyName"
+              option-value="keyId"
+              label="Key"
+              :rules="rules.keyPairId"
+          ></fr-autocomplete>
+        </fr-stack>
       </fr-form>
     </fr-dialog>
 
@@ -52,7 +53,8 @@ import { mapActions, mapState } from "pinia";
 
 import { useApplicationsStore, useKeysStore } from "@/store";
 import {
-  FrAutocomplete, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrTextField,
+  FrAutocomplete, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage,
+  FrStack, FrTextField,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { required } from "@/utils/rules";
@@ -62,7 +64,7 @@ export default {
 
   components: {
     LoadErrors, FrAutocomplete, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage,
-    FrTextField,
+    FrStack, FrTextField,
   },
 
   data() {
@@ -82,13 +84,13 @@ export default {
         scope: '',
         keyPairId: '',
       },
-      headers: [
-        { title: 'Application Name', key: 'applicationName' },
-        { title: 'Application Url', key: 'applicationUrl' },
-        { title: 'Scope', key: 'scope' },
-        { title: 'Key Id', key: 'keyPairId' },
-        { title: 'Prev Key Id', key: 'previousKeyPairId' },
-        { title: 'Actions', key: 'actions', sortable: false },
+      columns: [
+        { label: 'Application Name', key: 'applicationName' },
+        { label: 'Application Url', key: 'applicationUrl' },
+        { label: 'Scope', key: 'scope' },
+        { label: 'Key Id', key: 'keyPairId' },
+        { label: 'Prev Key Id', key: 'previousKeyPairId' },
+        { label: 'Actions', key: 'actions', sortable: false },
       ],
     };
   },
@@ -140,13 +142,13 @@ export default {
     },
 
     async saveApplication() {
-      const validationResult = await this.$refs.applicationForm.validate();
-      if (validationResult.valid) {
+      const valid = await this.$refs.applicationForm.validate();
+      if (valid) {
         await this.createApplication(this.form);
         await this.refreshData();
         this.dialog = false;
       } else {
-        console.log('create app form invalid', validationResult);
+        console.log('create app form invalid');
       }
     },
 

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <fr-alert v-for="(message, index) in shown" :key="index" type="error" class="my-2">{{ message }}</fr-alert>
+    <fr-alert v-for="(message, index) in shown" :key="index" color="danger" class="my-2">{{ message }}</fr-alert>
   </div>
 </template>
 

@@ -1,10 +1,10 @@
 <template>
   <fr-page>
     <LoadErrors :messages="[rolesLoadError]"/>
-    <fr-card flush>
+    <fr-card padding="none">
       <fr-data-table
           title="Manage Roles"
-          :headers="headers"
+          :columns="columns"
           :items="roles"
           item-value="roleId"
       >
@@ -12,7 +12,7 @@
           <fr-btn @click="openDialog()">Add</fr-btn>
           <fr-btn @click="fetchRoles()">Refresh</fr-btn>
         </template>
-        <template #item.actions="{ item }">
+        <template #cell.actions="{ item }">
           <fr-icon-btn icon="mdi-delete" :label="`Delete ${item.scope}/${item.title}`" @click="openDeleteDialog(item)"/>
         </template>
       </fr-data-table>
@@ -21,25 +21,25 @@
     <fr-dialog
         v-model="dialog"
         title="Add Role"
-        cancel-text="Cancel"
         confirm-text="Save"
         :confirm-disabled="!formValid"
         @cancel="closeDialog"
         @confirm="saveRole"
     >
       <fr-form ref="roleForm" v-model="formValid">
-        <fr-text-field v-model="form.scope" label="Scope" :rules="rules.scope"></fr-text-field>
-        <fr-text-field v-model="form.title" label="Title" :rules="rules.title"></fr-text-field>
-        <fr-textarea v-model="form.description" label="Description" :rules="rules.description"></fr-textarea>
+        <fr-stack>
+          <fr-text-field v-model="form.scope" label="Scope" :rules="rules.scope"></fr-text-field>
+          <fr-text-field v-model="form.title" label="Title" :rules="rules.title"></fr-text-field>
+          <fr-textarea v-model="form.description" label="Description" :rules="rules.description"></fr-textarea>
+        </fr-stack>
       </fr-form>
     </fr-dialog>
 
     <fr-dialog
         v-model="deleteDialog"
         title="Delete Role"
-        cancel-text="Cancel"
         confirm-text="Delete"
-        confirm-color="error"
+        confirm-color="danger"
         @cancel="closeDeleteDialog"
         @confirm="deleteRoleById(roleToDelete?.roleId)"
     >
@@ -67,7 +67,7 @@
 import { useRolesStore } from "@/store";
 import { mapActions, mapState } from "pinia";
 import {
-  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrTable, FrTextField,
+  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrTextField,
   FrTextarea,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
@@ -76,7 +76,7 @@ import { required } from "@/utils/rules";
 export default {
   name: "RolesAdmin",
   components: {
-    LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrTable,
+    LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable,
     FrTextField, FrTextarea,
   },
 
@@ -97,11 +97,11 @@ export default {
         title: '',
         description: '',
       },
-      headers: [
-        { title: 'Scope', key: 'scope' },
-        { title: 'Title', key: 'title' },
-        { title: 'Description', key: 'description' },
-        { title: 'Actions', key: 'actions', sortable: false },
+      columns: [
+        { label: 'Scope', key: 'scope' },
+        { label: 'Title', key: 'title' },
+        { label: 'Description', key: 'description' },
+        { label: 'Actions', key: 'actions', sortable: false },
       ],
     };
   },
@@ -143,7 +143,7 @@ export default {
       };
     },
     async saveRole() {
-      const { valid } = await this.$refs.roleForm.validate();
+      const valid = await this.$refs.roleForm.validate();
       if (valid) {
         await this.addRole(this.form);
         await this.refreshData();

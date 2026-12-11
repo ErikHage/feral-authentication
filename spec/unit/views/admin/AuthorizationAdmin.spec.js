@@ -55,15 +55,17 @@ async function mountPage() {
     };
 }
 
-const selectLabelled = (wrapper, label) => wrapper.findAllComponents({ name: 'VSelect' })
+const selectLabelled = (wrapper, label) => wrapper.findAllComponents({ name: 'FrSelect' })
     .find(select => select.props('label') === label);
 
 // A card is a region, named as its title reads
 const cardTitled = (wrapper, title) => wrapper.findAll('[role="region"]')
-    .find(card => card.attributes('aria-label') === title && card.find('.v-card-title').text() === title);
+    .find(card => card.attributes('aria-label') === title && card.text().startsWith(title));
 
-const chips = card => card.findAll('.v-chip').map(chip => chip.text());
-const chipToRemove = (card, name) => card.find(`.v-chip[role="button"][aria-label="Remove ${name}"]`);
+// Each chip is a button that removes what it names
+const chipButtons = card => card.findAll('[role="button"][aria-label^="Remove "]');
+const chips = card => chipButtons(card).map(chip => chip.text());
+const chipToRemove = (card, name) => card.find(`[role="button"][aria-label="Remove ${name}"]`);
 
 async function chooseUser(wrapper, userId) {
     await selectLabelled(wrapper, 'Select User').setValue(userId);
@@ -80,7 +82,7 @@ async function click(target) {
     await flushPromises();
 }
 
-const plusButton = card => card.find('.v-btn[aria-label^="Add the "]');
+const plusButton = card => card.find('button[aria-label^="Add the "]');
 
 describe('AuthorizationAdmin', () => {
     it('loads the users, roles and applications, with no user selected', async () => {
@@ -96,8 +98,8 @@ describe('AuthorizationAdmin', () => {
         const { wrapper } = await mountPage();
 
         const select = selectLabelled(wrapper, 'Select User');
-        expect(select.props('items')).toEqual([alice, bob]);
-        expect(select.props('itemTitle')).toBe('username');
+        expect(select.props('options')).toEqual([alice, bob]);
+        expect(select.props('optionLabel')).toBe('username');
     });
 
     it('shows nothing to manage until a user is chosen', async () => {
@@ -135,7 +137,7 @@ describe('AuthorizationAdmin', () => {
         await chooseUser(wrapper, 'user-2');
 
         const select = selectLabelled(wrapper, 'Select Role To Add');
-        expect(select.props('itemTitle')(harvestUser)).toBe('harvest/user');
+        expect(select.props('optionLabel')(harvestUser)).toBe('harvest/user');
     });
 
     describe.each([

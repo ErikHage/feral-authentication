@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../helpers/mount';
-import { inputLabelled } from '../../helpers/fields';
+import { fieldLabelled, inputLabelled } from '../../helpers/fields';
 import { messages } from '../../helpers/notifications';
 import LoginPage from '@/views/LoginPage.vue';
 import { useAuthenticationStore } from '@/store';
@@ -55,7 +55,7 @@ describe('LoginPage', () => {
     it('shows the rooster logo from the asset path', async () => {
         const { wrapper } = await mountPage();
 
-        expect(wrapper.findComponent({ name: 'VImg' }).props('src')).toBe('/assets-test/ai-rooster.jpg');
+        expect(wrapper.findComponent({ name: 'FrImage' }).props('src')).toBe('/assets-test/ai-rooster.jpg');
     });
 
     describe('submitting', () => {
@@ -121,6 +121,18 @@ describe('LoginPage', () => {
 
                 expect(router.push).toHaveBeenCalledWith('/dashboard/applications');
             });
+
+        it('sends nothing, and says each field is required, when both are empty', async () => {
+            const { wrapper, store, router } = await mountPage();
+
+            await wrapper.find('form').trigger('submit');
+            await flushPromises();
+
+            expect(store.authenticate).not.toHaveBeenCalled();
+            expect(router.push).not.toHaveBeenCalled();
+            expect(fieldLabelled(wrapper, 'Username').text()).toContain('This field is required');
+            expect(fieldLabelled(wrapper, 'Password').text()).toContain('This field is required');
+        });
 
         it('stays on the page when the login fails', async () => {
             const { wrapper, router, store } = await mountPage();
@@ -221,7 +233,7 @@ describe('LoginPage', () => {
             const { wrapper } = await mountPage();
 
             expect(wrapper.find('button[type="submit"]').text()).toBe('Submit');
-            expect(wrapper.find('.v-progress-circular').exists()).toBe(false);
+            expect(wrapper.find('[role="progressbar"][aria-label="Loading"]').exists()).toBe(false);
         });
 
         it.each([
@@ -231,7 +243,7 @@ describe('LoginPage', () => {
             const { wrapper } = await mountPage({ state });
 
             expect(wrapper.find('button[type="submit"]').exists()).toBe(false);
-            expect(wrapper.find('.v-progress-circular').exists()).toBe(true);
+            expect(wrapper.find('[role="progressbar"][aria-label="Loading"]').exists()).toBe(true);
         });
 
         it('comes back when the login fails', async () => {

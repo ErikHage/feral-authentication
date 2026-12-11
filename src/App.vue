@@ -16,14 +16,11 @@
     <template #toolbar-start>
       <fr-breadcrumbs
           :items="crumbs"
-          density="compact"
-          class="pa-0 text-no-wrap overflow-hidden"
-          style="min-width: 0"
       />
     </template>
     <template #toolbar>
       <fr-app-user-menu :name="username">
-        <fr-list-item title="Logout" prepend-icon="mdi-logout" @click="logoutUser"/>
+        <fr-list-item title="Logout" icon="mdi-logout" @click="logoutUser"/>
       </fr-app-user-menu>
     </template>
     <router-view/>

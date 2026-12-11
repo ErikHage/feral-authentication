@@ -1,10 +1,10 @@
 <template>
   <fr-page>
     <LoadErrors :messages="[usersLoadError]"/>
-    <fr-card flush>
+    <fr-card padding="none">
       <fr-data-table
           title="Manage Users"
-          :headers="headers"
+          :columns="columns"
           :items="users"
           item-value="userId"
           :loading="loading"
@@ -13,7 +13,7 @@
           <fr-btn @click="openDialog()">Add</fr-btn>
           <fr-btn @click="refreshData()">Refresh</fr-btn>
         </template>
-        <template #item.actions="{ item }">
+        <template #cell.actions="{ item }">
           <fr-icon-btn icon="mdi-pencil" :label="`Edit ${item.username}`" @click="openDialog(item)"/>
           <fr-icon-btn icon="mdi-delete" :label="`Delete ${item.username}`" @click="openDeleteDialog(item)"/>
         </template>
@@ -23,37 +23,37 @@
     <fr-dialog
         v-model="dialog"
         :title="isEditMode ? 'Edit User' : 'Add User'"
-        cancel-text="Cancel"
         confirm-text="Save"
         :confirm-disabled="!formValid"
         @cancel="closeDialog"
         @confirm="saveUser"
     >
       <fr-form ref="userForm" v-model="formValid">
-        <fr-text-field v-model="form.firstName" label="First Name" :rules="rules.firstName"></fr-text-field>
-        <fr-text-field v-model="form.lastName" label="Last Name" :rules="rules.lastName"></fr-text-field>
-        <!-- Editing changes only the name: the service updates nothing else -->
-        <fr-text-field v-model="form.email" label="Email" :rules="rules.email" :disabled="isEditMode"></fr-text-field>
-        <fr-text-field v-model="form.username" label="Username" :rules="rules.username" :disabled="isEditMode"></fr-text-field>
-        <fr-text-field
-            v-if="!isEditMode"
-            v-model="form.password"
-            :rules="rules.password"
-            :append-icon="showPassword ? 'mdi-eye' : 'mdi-eye-off'"
-            :type="showPassword ? 'text' : 'password'"
-            label="Password"
-            counter
-            @click:append="showPassword = !showPassword"
-        ></fr-text-field>
+        <fr-stack>
+          <fr-text-field v-model="form.firstName" label="First Name" :rules="rules.firstName"></fr-text-field>
+          <fr-text-field v-model="form.lastName" label="Last Name" :rules="rules.lastName"></fr-text-field>
+          <!-- Editing changes only the name: the service updates nothing else -->
+          <fr-text-field v-model="form.email" label="Email" :rules="rules.email" :disabled="isEditMode"></fr-text-field>
+          <fr-text-field v-model="form.username" label="Username" :rules="rules.username" :disabled="isEditMode"></fr-text-field>
+          <fr-text-field
+              v-if="!isEditMode"
+              v-model="form.password"
+              :rules="rules.password"
+              :end-icon="showPassword ? 'mdi-eye' : 'mdi-eye-off'"
+              :type="showPassword ? 'text' : 'password'"
+              label="Password"
+              counter
+              @end-icon-click="showPassword = !showPassword"
+          ></fr-text-field>
+        </fr-stack>
       </fr-form>
     </fr-dialog>
 
     <fr-dialog
         v-model="deleteDialog"
         title="Delete User"
-        cancel-text="Cancel"
         confirm-text="Delete"
-        confirm-color="error"
+        confirm-color="danger"
         @cancel="closeDeleteDialog"
         @confirm="deleteUserById(userToDelete?.userId)"
     >
@@ -77,7 +77,7 @@
 import { mapActions, mapState } from "pinia";
 import { useUsersStore } from "@/store";
 import {
-  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrTable, FrTextField,
+  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrTextField,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { required } from "@/utils/rules";
@@ -86,7 +86,7 @@ export default {
   name: "UsersAdmin",
 
   components: {
-    LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrTable,
+    LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable,
     FrTextField,
   },
 
@@ -114,14 +114,14 @@ export default {
         password: '',
         email: '',
       },
-      headers: [
-        { title: 'First Name', key: 'firstName' },
-        { title: 'Last Name', key: 'lastName' },
-        { title: 'Username', key: 'username' },
-        { title: 'Email', key: 'email' },
-        { title: 'Last Login', key: 'lastLogin' },
-        { title: 'Suspended', key: 'isSuspended' },
-        { title: 'Actions', key: 'actions', sortable: false },
+      columns: [
+        { label: 'First Name', key: 'firstName' },
+        { label: 'Last Name', key: 'lastName' },
+        { label: 'Username', key: 'username' },
+        { label: 'Email', key: 'email' },
+        { label: 'Last Login', key: 'lastLogin' },
+        { label: 'Suspended', key: 'isSuspended' },
+        { label: 'Actions', key: 'actions', sortable: false },
       ],
     };
   },
@@ -185,7 +185,7 @@ export default {
       };
     },
     async saveUser() {
-      const { valid } = await this.$refs.userForm.validate();
+      const valid = await this.$refs.userForm.validate();
       if (valid) {
         if (this.isEditMode) {
           await this.updateUser(this.form);

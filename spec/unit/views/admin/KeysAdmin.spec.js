@@ -61,7 +61,7 @@ describe('KeysAdmin', () => {
             state: { keysLoadError: "Couldn't load the keys: the service refused it (400)" },
         });
 
-        expect(wrapper.find('.v-alert').text()).toContain("Couldn't load the keys: the service refused it (400)");
+        expect(wrapper.findComponent({ name: 'FrAlert' }).text()).toContain("Couldn't load the keys: the service refused it (400)");
     });
 
     describe('generating a key', () => {
@@ -82,6 +82,7 @@ describe('KeysAdmin', () => {
             const dialog = dialogTitled('Generate Key');
             await inputLabelled(dialog, 'Key Name').setValue('third');
             await inputLabelled(dialog, 'Expiration Date').setValue('2027-12-01T10:00');
+            await flushPromises();
 
             await click(buttonLabelled(dialog, 'Generate'));
 
@@ -116,8 +117,8 @@ describe('KeysAdmin', () => {
         });
 
         it.each([
-            ['Key Name', 'third', 'Name is required'],
-            ['Expiration Date', '2027-12-01T10:00', 'Expiration date is required'],
+            ['Key Name', 'third', 'This field is required'],
+            ['Expiration Date', '2027-12-01T10:00', 'This field is required'],
         ])('says the %s is required once it is cleared', async (label, value, message) => {
             const { wrapper } = await mountPage();
             await click(buttonLabelled(wrapper, 'Generate'));

@@ -59,7 +59,7 @@ describe('RolesAdmin', () => {
             state: { rolesLoadError: "Couldn't load the roles: you don't have permission" },
         });
 
-        expect(wrapper.find('.v-alert').text()).toContain("Couldn't load the roles: you don't have permission");
+        expect(wrapper.findComponent({ name: 'FrAlert' }).text()).toContain("Couldn't load the roles: you don't have permission");
     });
 
     describe('adding a role', () => {

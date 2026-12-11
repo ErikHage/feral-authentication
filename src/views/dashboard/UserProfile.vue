@@ -4,36 +4,38 @@
       <fr-col cols="12" md="6">
         <fr-card title="Personal Details">
           <fr-form v-model="formValid">
-            <fr-text-field
-                :rules="[rules.firstName]"
-                v-model="userDetails.firstName"
-                label="First Name"
-            ></fr-text-field>
-            <fr-text-field
-                :rules="[rules.lastName]"
-                v-model="userDetails.lastName"
-                label="Last Name"
-            ></fr-text-field>
-            <fr-text-field
-                disabled
-                v-model="userDetails.username"
-                label="Username"
-            ></fr-text-field>
-            <fr-text-field
-                disabled
-                v-model="userDetails.email"
-                label="Email"
-            ></fr-text-field>
-            <fr-text-field
-                disabled
-                v-model="userDetails.lastLogin"
-                label="Last Login"
-            ></fr-text-field>
-            <fr-text-field
-                disabled
-                v-model="userDetails.isSuspended"
-                label="Suspended"
-            ></fr-text-field>
+            <fr-stack>
+              <fr-text-field
+                  :rules="[rules.firstName]"
+                  v-model="userDetails.firstName"
+                  label="First Name"
+              ></fr-text-field>
+              <fr-text-field
+                  :rules="[rules.lastName]"
+                  v-model="userDetails.lastName"
+                  label="Last Name"
+              ></fr-text-field>
+              <fr-text-field
+                  disabled
+                  v-model="userDetails.username"
+                  label="Username"
+              ></fr-text-field>
+              <fr-text-field
+                  disabled
+                  v-model="userDetails.email"
+                  label="Email"
+              ></fr-text-field>
+              <fr-text-field
+                  disabled
+                  v-model="userDetails.lastLogin"
+                  label="Last Login"
+              ></fr-text-field>
+              <fr-text-field
+                  disabled
+                  v-model="userDetails.isSuspended"
+                  label="Suspended"
+              ></fr-text-field>
+            </fr-stack>
           </fr-form>
           <template #actions>
             <fr-btn
@@ -52,17 +54,16 @@
                 class="ma-2"
                 v-for="scope in Object.keys(userRolesMap)"
                 :key="scope"
-                variant="tonal"
+                tonal
                 :subtitle="scope"
             >
-              <fr-chip-group>
+              <fr-inline>
                 <fr-chip
                     v-for="role in userRolesMap[scope]"
                     :key="role.roleId"
-                    variant="outlined"
                 >{{ role.title }}
                 </fr-chip>
-              </fr-chip-group>
+              </fr-inline>
             </fr-card>
           </fr-row>
         </fr-card>
@@ -80,7 +81,7 @@
 import { mapActions, mapState } from "pinia";
 import { useUsersStore } from "@/store";
 import {
-  FrBtn, FrCard, FrChip, FrChipGroup, FrCol, FrForm, FrPage, FrRow, FrTextField,
+  FrBtn, FrCard, FrChip, FrCol, FrForm, FrInline, FrPage, FrRow, FrStack, FrTextField,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 
@@ -88,7 +89,7 @@ export default {
   name: 'UserProfile',
 
   components: {
-    LoadErrors, FrBtn, FrCard, FrChip, FrChipGroup, FrCol, FrForm, FrPage, FrRow, FrTextField,
+    LoadErrors, FrBtn, FrCard, FrChip, FrCol, FrForm, FrInline, FrPage, FrRow, FrStack, FrTextField,
   },
 
   data() {

@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
-import { buttonLabelled, fieldLabelled, inputLabelled, typeInto } from '../../../helpers/fields';
+import { buttonLabelled, fieldLabelled, fieldLabels, inputLabelled, typeInto } from '../../../helpers/fields';
 import { dialogTitled, findDialog } from '../../../helpers/dialogs';
 import ApplicationDetails from '@/views/admin/ApplicationDetails.vue';
 import { useApplicationsStore, useKeysStore } from '@/store';
@@ -48,9 +48,6 @@ async function click(target) {
     await target.trigger('click');
     await flushPromises();
 }
-
-const fieldLabels = wrapper => wrapper.findAll('.v-input label.v-label:not(.v-field-label--floating)')
-    .map(label => label.text());
 
 describe('ApplicationDetails', () => {
     beforeEach(() => {
@@ -105,7 +102,7 @@ describe('ApplicationDetails', () => {
             state: { applicationsLoadError: "Couldn't load the applications: the service failed (500)" },
         });
 
-        expect(wrapper.find('.v-alert').text()).toContain("Couldn't load the applications: the service failed (500)");
+        expect(wrapper.findComponent({ name: 'FrAlert' }).text()).toContain("Couldn't load the applications: the service failed (500)");
     });
 
     it('reloads when Reset is pressed', async () => {
@@ -202,14 +199,14 @@ describe('ApplicationDetails', () => {
             await click(buttonLabelled(wrapper, 'Rotate Key'));
 
             expect(dialogTitled('Choose New Key').exists()).toBe(true);
-            expect(wrapper.findComponent({ name: 'VAutocomplete' }).props('items').map(key => key.keyId))
+            expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('options').map(key => key.keyId))
                 .toEqual(['key-1', 'key-3']);
         });
 
         it('rotates to the chosen key, closes and reloads', async () => {
             const { wrapper, applicationsStore } = await mountDetails();
             await click(buttonLabelled(wrapper, 'Rotate Key'));
-            await wrapper.findComponent({ name: 'VAutocomplete' }).setValue('key-3');
+            await wrapper.findComponent({ name: 'FrAutocomplete' }).setValue('key-3');
 
             await click(buttonLabelled(dialogTitled('Choose New Key'), 'Save'));
 
@@ -224,7 +221,7 @@ describe('ApplicationDetails', () => {
             const save = () => buttonLabelled(dialogTitled('Choose New Key'), 'Save');
             expect(save().attributes('disabled')).toBeDefined();
 
-            await wrapper.findComponent({ name: 'VAutocomplete' }).setValue('key-3');
+            await wrapper.findComponent({ name: 'FrAutocomplete' }).setValue('key-3');
             await flushPromises();
 
             expect(save().attributes('disabled')).toBeUndefined();

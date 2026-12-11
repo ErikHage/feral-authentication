@@ -10,9 +10,12 @@ import { selectField } from './select';
 export function createDataTable(page) {
     const main = page.getByRole('main');
 
-    // The table pages at 10 rows, and the service lists in no particular order
+    // The table pages at 10 rows, and the service lists in no particular order.
+    // FrDataTable shows its footer, with the rows-per-page picker, only when the
+    // rows don't fit on one page
     const rowsPerPage = selectField(page, main, 'Items per page:');
     const rowsPerPageValue = main.getByRole('combobox', { name: 'Items per page:' });
+    const firstRow = main.getByRole('row').filter({ has: page.getByRole('cell') }).first();
 
     const row = key => main.getByRole('row')
         .filter({ has: page.getByRole('cell', { name: key, exact: true }) });
@@ -28,6 +31,11 @@ export function createDataTable(page) {
 
         /** Shows every row on one page, so no row is out of sight on another. */
         async showAllRows() {
+            // Once the rows are in, the footer is there only if they need more than one page
+            await firstRow.waitFor();
+            if (await rowsPerPageValue.count() === 0) {
+                return;
+            }
             // The input holds the shown option's title
             if (await rowsPerPageValue.inputValue() !== 'All') {
                 await rowsPerPage.click();

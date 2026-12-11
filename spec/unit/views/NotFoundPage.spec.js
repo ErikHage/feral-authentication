@@ -28,7 +28,7 @@ describe('NotFoundPage', () => {
     it('links to the home page', async () => {
         const wrapper = await mountAt('/no-such-page');
 
-        const home = wrapper.find('a.v-btn');
+        const home = wrapper.find('a');
         expect(home.text()).toBe('Go to the home page');
         expect(home.attributes('href')).toBe('/');
     });

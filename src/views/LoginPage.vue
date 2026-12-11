@@ -7,31 +7,34 @@
           <fr-image
               :src="getLogoPath()"
               alt="Logo"
-              max-width="250"
+              width="250"
               class="mx-auto"
           ></fr-image>
         </div>
 
         <fr-card title="Login">
-          <!-- FrForm stops the page submitting, and emits submit itself -->
+          <!-- FrForm stops the page submitting, and emits submit itself, with whether
+               every field passed -->
           <fr-form @submit="login">
-            <fr-text-field
-                v-model="username"
-                label="Username"
-                type="text"
-                required
-            ></fr-text-field>
+            <fr-stack>
+              <fr-text-field
+                  v-model="username"
+                  label="Username"
+                  type="text"
+                  required
+              ></fr-text-field>
 
-            <fr-text-field
-                v-model="password"
-                label="Password"
-                type="password"
-                required
-            ></fr-text-field>
+              <fr-text-field
+                  v-model="password"
+                  label="Password"
+                  type="password"
+                  required
+              ></fr-text-field>
+            </fr-stack>
 
             <div class="text-center">
               <fr-btn v-if="showLoginButton" type="submit" class="mt-3">Submit</fr-btn>
-              <fr-spinner v-else color="primary"></fr-spinner>
+              <fr-spinner v-else></fr-spinner>
             </div>
 
           </fr-form>
@@ -47,7 +50,7 @@ import { useAuthenticationStore } from '@/store';
 import { notify } from "@/store/notifications";
 import { mapActions, mapState } from "pinia";
 import {
-  FrBtn, FrCard, FrCol, FrContainer, FrForm, FrImage, FrRow, FrSpinner, FrTextField,
+  FrBtn, FrCard, FrCol, FrContainer, FrForm, FrImage, FrRow, FrSpinner, FrStack, FrTextField,
 } from "@feral-auth/vue-components";
 import { getAssetPath } from "@/utils/assets";
 
@@ -55,7 +58,7 @@ export default {
   name: 'LoginPage',
 
   components: {
-    FrBtn, FrCard, FrCol, FrContainer, FrForm, FrImage, FrRow, FrSpinner, FrTextField,
+    FrBtn, FrCard, FrCol, FrContainer, FrForm, FrImage, FrRow, FrSpinner, FrStack, FrTextField,
   },
 
   data: () => ({
@@ -102,7 +105,11 @@ export default {
       return getAssetPath('/ai-rooster.jpg');
     },
 
-    async login() {
+    // An empty field shows its message under it, and nothing is sent
+    async login(valid) {
+      if (!valid) {
+        return;
+      }
       await this.authenticate(this.username, this.password);
 
       // It's no use on the page now, and a single sign-on can still fail below

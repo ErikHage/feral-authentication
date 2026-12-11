@@ -44,7 +44,7 @@ describe('ActiveSessions', () => {
         const { wrapper } = await mountSessions();
 
         expect(wrapper.find('h1').text()).toBe('Active Sessions');
-        expect(wrapper.findAll('.v-card-title').map(title => title.text())).toEqual(['session-1', 'session-2']);
+        expect(wrapper.findAllComponents({ name: 'FrCard' }).map(card => card.props('title'))).toEqual(['session-1', 'session-2']);
     });
 
     it("loads the user's applications once, to name the sessions'", async () => {
@@ -74,18 +74,16 @@ describe('ActiveSessions', () => {
 
         const currentCard = cardFor(wrapper, 'session-1');
         const remoteCard = cardFor(wrapper, 'session-2');
-        expect(currentCard.find('.v-card-subtitle').text()).toBe('current session');
+        expect(currentCard.text()).toContain('current session');
         expect(currentCard.find('.mdi-star').exists()).toBe(true);
-        expect(remoteCard.find('.v-card-subtitle').text()).toBe('remote session');
+        expect(remoteCard.text()).toContain('remote session');
         expect(remoteCard.find('.mdi-star').exists()).toBe(false);
     });
 
-    it('colours the star primary, and keeps a prepend area on every card', async () => {
+    it('colours the star primary', async () => {
         const { wrapper } = await mountSessions();
 
-        expect(cardFor(wrapper, 'session-1').find('.v-card-item__prepend .mdi-star').classes())
-            .toContain('text-primary');
-        expect(cardFor(wrapper, 'session-2').find('.v-card-item__prepend').exists()).toBe(true);
+        expect(cardFor(wrapper, 'session-1').find('.mdi-star').classes()).toContain('text-primary');
     });
 
     it('lets only other sessions be revoked', async () => {
@@ -118,7 +116,7 @@ describe('ActiveSessions', () => {
             state: { sessionsLoadError: "Couldn't load your sessions: you don't have permission" },
         });
 
-        expect(wrapper.find('.v-alert').text()).toContain("Couldn't load your sessions: you don't have permission");
+        expect(wrapper.findComponent({ name: 'FrAlert' }).text()).toContain("Couldn't load your sessions: you don't have permission");
     });
 
     it('is named ActiveSessions', () => {

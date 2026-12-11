@@ -102,10 +102,10 @@ describe('App', () => {
         it("shows the page's breadcrumbs in the toolbar: Admin and Applications, linked, then the application", async () => {
             const selectedApplication = { applicationDetails: { applicationId: 'app-1', applicationName: 'Game' } };
             const { wrapper } = await mountApp({ showAppBar: true, token, path: '/admin/applications/app-1', selectedApplication });
-            const crumbs = wrapper.find('.v-app-bar .fr-breadcrumbs');
+            const crumbs = wrapper.find('header nav[aria-label="Breadcrumb"]');
 
-            expect(crumbs.findAll('.v-breadcrumbs-item').map(item => item.text())).toEqual(['Admin', 'Applications', 'Game']);
-            expect(crumbs.findAll('a.v-breadcrumbs-item--link').map(link => link.attributes('href')))
+            expect(crumbs.findAll('li:not([aria-hidden])').map(item => item.text())).toEqual(['Admin', 'Applications', 'Game']);
+            expect(crumbs.findAll('a').map(link => link.attributes('href')))
                 .toEqual(['/admin/roles', '/admin/applications']);
         });
 

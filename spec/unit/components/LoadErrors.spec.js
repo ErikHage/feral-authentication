@@ -7,18 +7,17 @@ describe('LoadErrors', () => {
             props: { messages: ["Couldn't load the users: you don't have permission", null, "Couldn't load the roles: it wasn't found"] },
         });
 
-        const alerts = wrapper.findAll('.v-alert');
+        const alerts = wrapper.findAllComponents({ name: 'FrAlert' });
         expect(alerts.map(alert => alert.text())).toEqual([
             "Couldn't load the users: you don't have permission",
             "Couldn't load the roles: it wasn't found",
         ]);
-        // FrAlert is tonal: the type colours the text, on a tint of it
-        expect(alerts[0].classes()).toContain('text-error');
+        expect(alerts[0].props('color')).toBe('danger');
     });
 
     it('shows nothing when every load succeeded', () => {
         const wrapper = mountWithPlugins(LoadErrors, { props: { messages: [null, null] } });
 
-        expect(wrapper.find('.v-alert').exists()).toBe(false);
+        expect(wrapper.findComponent({ name: 'FrAlert' }).exists()).toBe(false);
     });
 });

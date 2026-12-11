@@ -96,7 +96,7 @@ describe('ApplicationsAdmin', () => {
             state: { applicationsLoadError: "Couldn't load the applications: the service failed (500)" },
         });
 
-        expect(wrapper.find('.v-alert').text()).toContain("Couldn't load the applications: the service failed (500)");
+        expect(wrapper.findComponent({ name: 'FrAlert' }).text()).toContain("Couldn't load the applications: the service failed (500)");
     });
 
     describe('adding an application', () => {
@@ -107,7 +107,7 @@ describe('ApplicationsAdmin', () => {
 
             expect(['Name', 'Url', 'Scope'].map(label => inputLabelled(dialog, label).element.value))
                 .toEqual(['', '', '']);
-            expect(wrapper.findComponent({ name: 'VAutocomplete' }).props('items')).toEqual(keys);
+            expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('options')).toEqual(keys);
         });
 
         it('creates the application, reloads and closes', async () => {
@@ -116,7 +116,7 @@ describe('ApplicationsAdmin', () => {
             await inputLabelled(dialog, 'Name').setValue('Recipes');
             await inputLabelled(dialog, 'Url').setValue('https://recipes.test');
             await inputLabelled(dialog, 'Scope').setValue('recipes');
-            await wrapper.findComponent({ name: 'VAutocomplete' }).setValue('key-2');
+            await wrapper.findComponent({ name: 'FrAutocomplete' }).setValue('key-2');
             // Create is enabled once the form has validated
             await flushPromises();
 
@@ -141,7 +141,7 @@ describe('ApplicationsAdmin', () => {
             await flushPromises();
             expect(create().attributes('disabled')).toBeDefined();
 
-            await wrapper.findComponent({ name: 'VAutocomplete' }).setValue('key-2');
+            await wrapper.findComponent({ name: 'FrAutocomplete' }).setValue('key-2');
             await flushPromises();
             expect(create().attributes('disabled')).toBeUndefined();
         });

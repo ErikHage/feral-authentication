@@ -1,23 +1,37 @@
-import { flushPromises } from '@vue/test-utils';
+import { DOMWrapper, flushPromises } from '@vue/test-utils';
 
-// The v-text-field (or v-textarea) labelled `label`
-export function fieldLabelled(wrapper, label) {
-    const field = wrapper.findAll('.v-input')
-        .find(input => input.find('label').exists() && input.find('label').text() === label);
-
-    if (!field) {
-        throw new Error(`no field labelled "${label}"`);
-    }
-    return field;
+// A label's own text, without the required mark that is hidden from screen readers
+function labelText(label) {
+    const copy = label.element.cloneNode(true);
+    copy.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove());
+    return copy.textContent.trim();
 }
 
-// The input inside the field labelled `label`
+// The field labelled `label`: the label above it, the field, and any message under it
+export function fieldLabelled(wrapper, label) {
+    const found = wrapper.findAll('label').find(element => labelText(element) === label);
+
+    if (!found) {
+        throw new Error(`no field labelled "${label}"`);
+    }
+    return new DOMWrapper(found.element.parentElement);
+}
+
+// Every field's label, in order, without the required marks
+export function fieldLabels(wrapper) {
+    return wrapper.findAll('label').map(labelText);
+}
+
+// The input the label `label` names
 export function inputLabelled(wrapper, label) {
-    return fieldLabelled(wrapper, label).find('input, textarea');
+    const field = fieldLabelled(wrapper, label);
+    const id = field.find('label').attributes('for');
+
+    return field.find(`[id="${id}"]`);
 }
 
 export function buttonLabelled(wrapper, label) {
-    const button = wrapper.findAll('.v-btn').find(btn => btn.text() === label);
+    const button = wrapper.findAll('button, a').find(btn => btn.text() === label);
 
     if (!button) {
         throw new Error(`no button labelled "${label}"`);
@@ -26,11 +40,10 @@ export function buttonLabelled(wrapper, label) {
 }
 
 // Types `value` into the field labelled `label`, in the order a browser runs the listeners.
-// Vuetify updates its model from a listener on the <input>, but puts a v-text-field's own
-// @input on the field's root, where it hears the event bubble up. A real keystroke runs a
-// microtask checkpoint between the two, so Vue has re-rendered by the time @input runs.
-// setValue() dispatches from script, which runs both in one go, so @input would still see
-// the old value
+// Vuetify updates its model from a listener on the <input>, while a listener on the field
+// hears the event bubble up. A real keystroke runs a microtask checkpoint between the two,
+// so Vue has re-rendered by the time the field's listener runs. setValue() dispatches from
+// script, which runs both in one go, so that listener would still see the old value
 export async function typeInto(wrapper, label, value) {
     const input = inputLabelled(wrapper, label);
 

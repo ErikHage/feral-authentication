@@ -13,29 +13,29 @@
             :title="session.sessionId"
             :subtitle="isCurrentSession(session.sessionId) ? 'current session' : 'remote session'"
         >
-          <!-- Given on every card, as before the Fr* swap: a remote session's card keeps an
-               empty prepend area, which sets its title 8px in -->
-          <template #prepend>
+          <template #title-end>
             <fr-icon v-if="isCurrentSession(session.sessionId)" color="primary" icon="mdi-star"/>
           </template>
-          <fr-text-field
-              :model-value="applicationNameOf(session.applicationId)"
-              label="Application"
-              disabled
-          ></fr-text-field>
-          <fr-text-field
-              v-model="session.roles"
-              label="Authorization"
-              disabled
-          ></fr-text-field>
-          <fr-text-field
-              v-model="session.expiration"
-              label="Expiration"
-              disabled
-          ></fr-text-field>
+          <fr-stack>
+            <fr-text-field
+                :model-value="applicationNameOf(session.applicationId)"
+                label="Application"
+                disabled
+            ></fr-text-field>
+            <fr-text-field
+                v-model="session.roles"
+                label="Authorization"
+                disabled
+            ></fr-text-field>
+            <fr-text-field
+                v-model="session.expiration"
+                label="Expiration"
+                disabled
+            ></fr-text-field>
+          </fr-stack>
           <template #actions>
             <fr-btn
-                color="error"
+                color="danger"
                 :disabled="isCurrentSession(session.sessionId)"
                 @click="revokeSession(session.sessionId)"
             >Revoke
@@ -52,13 +52,13 @@
 import { mapActions, mapState } from "pinia";
 
 import { useApplicationsStore, useAuthenticationStore, useSessionsStore } from "@/store";
-import { FrBtn, FrCard, FrCol, FrIcon, FrPage, FrRow, FrTextField } from "@feral-auth/vue-components";
+import { FrBtn, FrCard, FrCol, FrIcon, FrPage, FrRow, FrStack, FrTextField } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 
 export default {
   name: 'ActiveSessions',
 
-  components: { LoadErrors, FrBtn, FrCard, FrCol, FrIcon, FrPage, FrRow, FrTextField },
+  components: { LoadErrors, FrBtn, FrCard, FrCol, FrIcon, FrPage, FrRow, FrStack, FrTextField },
 
   computed: {
     ...mapState(useAuthenticationStore, [

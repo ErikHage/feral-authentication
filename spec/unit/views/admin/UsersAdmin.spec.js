@@ -78,7 +78,7 @@ describe('UsersAdmin', () => {
             state: { usersLoadError: "Couldn't load the users: you don't have permission" },
         });
 
-        expect(wrapper.find('.v-alert').text()).toContain("Couldn't load the users: you don't have permission");
+        expect(wrapper.findComponent({ name: 'FrAlert' }).text()).toContain("Couldn't load the users: you don't have permission");
     });
 
     describe('adding a user', () => {

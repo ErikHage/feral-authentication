@@ -77,10 +77,12 @@ describe('UserProfile', () => {
     it("shows the user's roles as chips, grouped by scope", async () => {
         const { wrapper } = await mountProfile();
 
-        const scopes = wrapper.findAll('.v-card--variant-tonal').map(card => [
-            card.find('.v-card-subtitle').text(),
-            card.findAll('.v-chip').map(chip => chip.text()),
-        ]);
+        const scopes = wrapper.findAllComponents({ name: 'FrCard' })
+            .filter(card => card.props('tonal'))
+            .map(card => [
+                card.props('subtitle'),
+                card.findAllComponents({ name: 'FrChip' }).map(chip => chip.text()),
+            ]);
         expect(scopes).toEqual([
             ['feral', ['admin', 'user']],
             ['harvest', ['user']],
@@ -167,6 +169,6 @@ describe('UserProfile', () => {
         await flushPromises();
 
         expect(wrapper.find('h1').exists()).toBe(false);
-        expect(wrapper.find('.v-alert').text()).toContain("Couldn't load your profile: the service failed (500)");
+        expect(wrapper.findComponent({ name: 'FrAlert' }).text()).toContain("Couldn't load your profile: the service failed (500)");
     });
 });

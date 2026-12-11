@@ -3,49 +3,51 @@
     <LoadErrors :messages="[applicationsLoadError, keysLoadError]"/>
     <fr-card>
       <fr-form v-model="formValid">
-        <fr-text-field
-            disabled
-            v-model="applicationDetails.applicationId"
-            label="Application Id"
-        ></fr-text-field>
-        <fr-text-field
-            :rules="[rules.applicationName]"
-            v-model="applicationDetails.applicationName"
-            label="Application Name"
-        ></fr-text-field>
-        <fr-text-field
-            :rules="[rules.applicationUrl]"
-            v-model="applicationDetails.applicationUrl"
-            label="Application Landing Page"
-        ></fr-text-field>
-        <fr-text-field
-            :rules="[rules.scope]"
-            v-model="applicationDetails.scope"
-            label="Roles Scope"
-        ></fr-text-field>
-        <fr-text-field
-            disabled
-            v-model="applicationDetails.keyPairId"
-            label="Key Pair Id"
-        ></fr-text-field>
-        <fr-text-field
-            v-if="currentKeyDetails"
-            disabled
-            v-model="currentKeyDetails.keyName"
-            label="Key Pair Name"
-        ></fr-text-field>
-        <fr-text-field
-            v-if="applicationDetails.previousKeyPairId"
-            disabled
-            v-model="applicationDetails.previousKeyPairId"
-            label="Previous Key Pair Id"
-        ></fr-text-field>
-        <fr-text-field
-            v-if="previousKeyDetails"
-            disabled
-            v-model="previousKeyDetails.keyName"
-            label="Previous Key Pair Name"
-        ></fr-text-field>
+        <fr-stack>
+          <fr-text-field
+              disabled
+              v-model="applicationDetails.applicationId"
+              label="Application Id"
+          ></fr-text-field>
+          <fr-text-field
+              :rules="[rules.applicationName]"
+              v-model="applicationDetails.applicationName"
+              label="Application Name"
+          ></fr-text-field>
+          <fr-text-field
+              :rules="[rules.applicationUrl]"
+              v-model="applicationDetails.applicationUrl"
+              label="Application Landing Page"
+          ></fr-text-field>
+          <fr-text-field
+              :rules="[rules.scope]"
+              v-model="applicationDetails.scope"
+              label="Roles Scope"
+          ></fr-text-field>
+          <fr-text-field
+              disabled
+              v-model="applicationDetails.keyPairId"
+              label="Key Pair Id"
+          ></fr-text-field>
+          <fr-text-field
+              v-if="currentKeyDetails"
+              disabled
+              v-model="currentKeyDetails.keyName"
+              label="Key Pair Name"
+          ></fr-text-field>
+          <fr-text-field
+              v-if="applicationDetails.previousKeyPairId"
+              disabled
+              v-model="applicationDetails.previousKeyPairId"
+              label="Previous Key Pair Id"
+          ></fr-text-field>
+          <fr-text-field
+              v-if="previousKeyDetails"
+              disabled
+              v-model="previousKeyDetails.keyName"
+              label="Previous Key Pair Name"
+          ></fr-text-field>
+        </fr-stack>
       </fr-form>
       <template #actions>
         <fr-btn
@@ -67,7 +69,6 @@
     <fr-dialog
         v-model="dialog"
         title="Choose New Key"
-        cancel-text="Cancel"
         confirm-text="Save"
         :confirm-disabled="!form.newKeyId"
         @cancel="closeDialog"
@@ -75,9 +76,9 @@
     >
       <fr-autocomplete
           v-model="form.newKeyId"
-          :items="rotateKeysSelect"
-          item-title="keyName"
-          item-value="keyId"
+          :options="rotateKeysSelect"
+          option-label="keyName"
+          option-value="keyId"
           label="Key"
       ></fr-autocomplete>
     </fr-dialog>
@@ -90,7 +91,7 @@ import { mapActions, mapState } from "pinia";
 
 import { useApplicationsStore, useKeysStore } from "@/store";
 import {
-  FrAutocomplete, FrBtn, FrCard, FrDialog, FrForm, FrPage, FrTextField,
+  FrAutocomplete, FrBtn, FrCard, FrDialog, FrForm, FrPage, FrStack, FrTextField,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 
@@ -98,7 +99,7 @@ export default {
   name: "ApplicationDetails",
 
   components: {
-    LoadErrors, FrAutocomplete, FrBtn, FrCard, FrDialog, FrForm, FrPage, FrTextField,
+    LoadErrors, FrAutocomplete, FrBtn, FrCard, FrDialog, FrForm, FrPage, FrStack, FrTextField,
   },
 
   data() {

@@ -3,9 +3,9 @@
     <fr-card title="Manage Authorization">
       <fr-select
           v-model="selectedUserId"
-          :items="users"
-          item-title="username"
-          item-value="userId"
+          :options="users"
+          option-label="username"
+          option-value="userId"
           label="Select User"
           @update:model-value="onSelectUserChange"
       ></fr-select>
@@ -18,32 +18,32 @@
         <fr-col cols="11">
           <fr-select
               v-model="selectedApplication"
-              :items="applications"
-              item-title="applicationName"
-              item-value="applicationId"
+              :options="applications"
+              option-label="applicationName"
+              option-value="applicationId"
               label="Select Application To Add"
               return-object
           ></fr-select>
         </fr-col>
         <fr-col cols="1">
           <fr-btn
-              block
+              full-width
               @click="addSelectedApplication"
               :disabled="!selectedApplication || isApplicationAlreadySelected(selectedApplication)"
               aria-label="Add the application"
           >
-            <fr-icon>mdi-plus</fr-icon>
+            <fr-icon icon="mdi-plus"/>
           </fr-btn>
         </fr-col>
       </fr-row>
-      <fr-chip-group v-if="selectedApplications">
+      <!-- Click a chip to remove it -->
+      <fr-inline v-if="selectedApplications">
         <fr-chip v-for="application in selectedApplications" :key="application.applicationId"
-                 role="button" :aria-label="`Remove ${application.applicationName}`"
+                 :aria-label="`Remove ${application.applicationName}`"
                  @click="removeApplicationFromSelected(application.applicationId)">
           {{ application.applicationName }}
         </fr-chip>
-        <!-- click on them to remove -->
-      </fr-chip-group>
+      </fr-inline>
       <template #actions>
         <fr-btn @click="cancelUpdatingApplications">Cancel</fr-btn>
         <fr-btn @click="saveApplicationUpdates">Save</fr-btn>
@@ -56,32 +56,32 @@
           <!--            TODO split into scope and title selects -->
           <fr-select
               v-model="selectedRole"
-              :items="roles"
-              :item-title="(item) => `${item.scope}/${item.title}`"
-              item-value="roleId"
+              :options="roles"
+              :option-label="(item) => `${item.scope}/${item.title}`"
+              option-value="roleId"
               label="Select Role To Add"
               return-object
           ></fr-select>
         </fr-col>
         <fr-col cols="1">
           <fr-btn
-              block
+              full-width
               @click="addSelectedRole"
               :disabled="!selectedRole || isRoleAlreadySelected(selectedRole)"
               aria-label="Add the role"
           >
-            <fr-icon>mdi-plus</fr-icon>
+            <fr-icon icon="mdi-plus"/>
           </fr-btn>
         </fr-col>
       </fr-row>
-      <fr-chip-group v-if="selectedRoles">
+      <!-- Click a chip to remove it -->
+      <fr-inline v-if="selectedRoles">
         <fr-chip v-for="role in selectedRoles" :key="role.roleId"
-                 role="button" :aria-label="`Remove ${role.scope}/${role.title}`"
+                 :aria-label="`Remove ${role.scope}/${role.title}`"
                  @click="removeRoleFromSelected(role.roleId)">
           {{ role.scope }}/{{ role.title }}
         </fr-chip>
-        <!-- click on them to remove -->
-      </fr-chip-group>
+      </fr-inline>
       <template #actions>
         <fr-btn @click="cancelUpdatingRoles">Cancel</fr-btn>
         <fr-btn @click="saveRoleUpdates">Save</fr-btn>
@@ -95,14 +95,14 @@
 import { useApplicationsStore, useRolesStore, useUsersStore } from "@/store";
 import { mapActions, mapState } from "pinia";
 import {
-  FrBtn, FrCard, FrChip, FrChipGroup, FrCol, FrIcon, FrPage, FrRow, FrSelect,
+  FrBtn, FrCard, FrChip, FrCol, FrIcon, FrInline, FrPage, FrRow, FrSelect,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 
 export default {
   name: "AuthorizationAdmin",
   components: {
-    LoadErrors, FrBtn, FrCard, FrChip, FrChipGroup, FrCol, FrIcon, FrPage, FrRow, FrSelect,
+    LoadErrors, FrBtn, FrCard, FrChip, FrCol, FrIcon, FrInline, FrPage, FrRow, FrSelect,
   },
 
   data() {
