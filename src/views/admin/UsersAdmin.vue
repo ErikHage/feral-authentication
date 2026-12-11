@@ -30,15 +30,15 @@
     >
       <fr-form ref="userForm" v-model="formValid">
         <fr-stack>
-          <fr-text-field v-model="form.firstName" label="First Name" :rules="rules.firstName"></fr-text-field>
-          <fr-text-field v-model="form.lastName" label="Last Name" :rules="rules.lastName"></fr-text-field>
+          <fr-text-field v-model="form.firstName" label="First Name" required></fr-text-field>
+          <fr-text-field v-model="form.lastName" label="Last Name" required></fr-text-field>
           <!-- Editing changes only the name: the service updates nothing else -->
-          <fr-text-field v-model="form.email" label="Email" :rules="rules.email" :disabled="isEditMode"></fr-text-field>
-          <fr-text-field v-model="form.username" label="Username" :rules="rules.username" :disabled="isEditMode"></fr-text-field>
+          <fr-text-field v-model="form.email" label="Email" required :disabled="isEditMode"></fr-text-field>
+          <fr-text-field v-model="form.username" label="Username" required :disabled="isEditMode"></fr-text-field>
           <fr-text-field
               v-if="!isEditMode"
               v-model="form.password"
-              :rules="rules.password"
+              required
               :end-icon="showPassword ? 'mdi-eye' : 'mdi-eye-off'"
               :type="showPassword ? 'text' : 'password'"
               label="Password"
@@ -80,7 +80,6 @@ import {
   FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrTextField,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
-import { required } from "@/utils/rules";
 
 export default {
   name: "UsersAdmin",
@@ -99,13 +98,6 @@ export default {
       isEditMode: false,
       // Vuetify's: null until every field has been checked, then true or false
       formValid: null,
-      rules: {
-        firstName: [required('First Name')],
-        lastName: [required('Last Name')],
-        email: [required('Email')],
-        username: [required('Username')],
-        password: [required('Password')],
-      },
       form: {
         userId: '',
         firstName: '',

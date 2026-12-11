@@ -119,7 +119,7 @@ describe('UserProfile', () => {
             await typeInto(wrapper, label, '');
 
             expect(buttonLabelled(wrapper, 'Save').attributes('disabled')).toBeDefined();
-            expect(fieldLabelled(wrapper, label).text()).toContain('Field is required');
+            expect(fieldLabelled(wrapper, label).text()).toContain('This field is required');
         });
 
         it('saves the new name, then reloads', async () => {

@@ -136,7 +136,7 @@ describe('UsersAdmin', () => {
 
             await fillIn(dialog, [[label, 'x'], [label, '']]);
 
-            expect(fieldLabelled(dialog, label).text()).toContain(`${label} is required`);
+            expect(fieldLabelled(dialog, label).text()).toContain('This field is required');
         });
 
         it('opens again without the last form\'s errors', async () => {

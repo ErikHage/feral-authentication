@@ -28,9 +28,9 @@
     >
       <fr-form ref="roleForm" v-model="formValid">
         <fr-stack>
-          <fr-text-field v-model="form.scope" label="Scope" :rules="rules.scope"></fr-text-field>
-          <fr-text-field v-model="form.title" label="Title" :rules="rules.title"></fr-text-field>
-          <fr-textarea v-model="form.description" label="Description" :rules="rules.description"></fr-textarea>
+          <fr-text-field v-model="form.scope" label="Scope" required></fr-text-field>
+          <fr-text-field v-model="form.title" label="Title" required></fr-text-field>
+          <fr-textarea v-model="form.description" label="Description" required></fr-textarea>
         </fr-stack>
       </fr-form>
     </fr-dialog>
@@ -71,7 +71,6 @@ import {
   FrTextarea,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
-import { required } from "@/utils/rules";
 
 export default {
   name: "RolesAdmin",
@@ -87,11 +86,6 @@ export default {
       roleToDelete: null,
       // Vuetify's: null until every field has been checked, then true or false
       formValid: null,
-      rules: {
-        scope: [required('Scope')],
-        title: [required('Title')],
-        description: [required('Description')],
-      },
       form: {
         scope: '',
         title: '',

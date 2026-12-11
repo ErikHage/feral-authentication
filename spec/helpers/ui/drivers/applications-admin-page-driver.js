@@ -23,7 +23,7 @@ export function createApplicationsAdminPageDriver(page) {
 
         async addApplication({ applicationName, applicationUrl, scope }, keyName) {
             await addButton.click();
-            await dialog.getByLabel('Name', { exact: true }).fill(applicationName);
+            await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(applicationName);
             await dialog.getByLabel('Url').fill(applicationUrl);
             await dialog.getByLabel('Scope').fill(scope);
             await chooseOption(page, selectField(page, dialog, 'Key'), keyName);
@@ -37,7 +37,7 @@ export function createApplicationsAdminPageDriver(page) {
         async cannotCreateAnEmptyApplication() {
             const what = 'creating an application from an empty form';
 
-            await expectValue(dialog.getByLabel('Name', { exact: true }), '', what);
+            await expectValue(dialog.getByRole('textbox', { name: 'Name', exact: true }), '', what);
             await expectValue(dialog.getByLabel('Scope'), '', what);
             await expectDisabled(dialog.getByRole('button', { name: 'Create' }), what);
         },

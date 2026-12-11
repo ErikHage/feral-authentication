@@ -148,9 +148,9 @@ describe('ApplicationDetails', () => {
         });
 
         it.each([
-            ['Application Name', 'applicationName is required'],
-            ['Application Landing Page', 'applicationUrl is required'],
-            ['Roles Scope', 'scope is required'],
+            ['Application Name', 'This field is required'],
+            ['Application Landing Page', 'This field is required'],
+            ['Roles Scope', 'This field is required'],
         ])('is not possible with an empty %s', async (label, message) => {
             const { wrapper } = await mountDetails();
 

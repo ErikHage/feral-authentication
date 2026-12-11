@@ -119,7 +119,7 @@ describe('RolesAdmin', () => {
             await fillIn(dialog, { [label]: '' });
             await flushPromises();
 
-            expect(fieldLabelled(dialog, label).text()).toContain(`${label} is required`);
+            expect(fieldLabelled(dialog, label).text()).toContain('This field is required');
         });
 
         it('adds nothing when cancelled', async () => {

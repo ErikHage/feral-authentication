@@ -10,17 +10,17 @@
               label="Application Id"
           ></fr-text-field>
           <fr-text-field
-              :rules="[rules.applicationName]"
+              required
               v-model="applicationDetails.applicationName"
               label="Application Name"
           ></fr-text-field>
           <fr-text-field
-              :rules="[rules.applicationUrl]"
+              required
               v-model="applicationDetails.applicationUrl"
               label="Application Landing Page"
           ></fr-text-field>
           <fr-text-field
-              :rules="[rules.scope]"
+              required
               v-model="applicationDetails.scope"
               label="Roles Scope"
           ></fr-text-field>
@@ -115,11 +115,6 @@ export default {
       formValid: null,
       form: {
         newKeyId: '',
-      },
-      rules: {
-        applicationName: (v) => !!v || 'applicationName is required',
-        applicationUrl: (v) => !!v || 'applicationUrl is required',
-        scope: (v) => !!v || 'scope is required',
       },
     };
   },

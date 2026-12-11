@@ -10,10 +10,14 @@ export function createProfilePageDriver(page) {
     const personalDetails = main.getByText('Personal Details', { exact: true });
     // The user's full name
     const heading = main.getByRole('heading', { level: 1 });
-    const field = label => main.getByLabel(label, { exact: true });
+    // By its accessible name, which leaves out a required field's hidden "*"
+    const field = label => main.getByRole('textbox', { name: label, exact: true });
     const saveButton = main.getByRole('button', { name: 'Save' });
-    // A field's validation message
-    const alertSaying = message => main.getByRole('alert').filter({ hasText: message });
+    // The message under the field labelled `label`: the field names it in aria-describedby
+    const messageUnder = async (label, message) => {
+        const ids = (await field(label).getAttribute('aria-describedby')).split(' ');
+        return page.locator(ids.map(id => `[id="${id}"]`).join(', ')).filter({ hasText: message });
+    };
 
     return {
         ...createRoutedPageDriver(page, {
@@ -48,7 +52,7 @@ export function createProfilePageDriver(page) {
         async cannotSaveAnEmptyFirstName() {
             const what = 'saving an empty first name';
 
-            await expectVisible(alertSaying('Field is required'), what);
+            await expectVisible(await messageUnder('First Name', 'This field is required'), what);
             await expectDisabled(saveButton, what);
         },
 

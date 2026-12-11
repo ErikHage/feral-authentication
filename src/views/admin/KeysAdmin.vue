@@ -30,14 +30,12 @@
           <fr-text-field
               v-model="keyName"
               label="Key Name"
-              :rules="nameRules"
               required
           ></fr-text-field>
 
           <fr-text-field
               v-model="expiration"
               label="Expiration Date"
-              :rules="dateRules"
               required
               type="datetime-local"
           ></fr-text-field>
@@ -54,7 +52,6 @@ import {
   FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrPage, FrStack, FrTextField,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
-import { required } from "@/utils/rules";
 
 export default {
   name: "KeysAdmin",
@@ -75,8 +72,6 @@ export default {
         { label: 'Key Name', key: 'keyName' },
         { label: 'Expiration', key: 'expiration' },
       ],
-      nameRules: [required('Name')],
-      dateRules: [required('Expiration date')],
     };
   },
 

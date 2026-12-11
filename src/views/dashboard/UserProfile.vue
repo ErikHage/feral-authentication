@@ -6,12 +6,12 @@
           <fr-form v-model="formValid">
             <fr-stack>
               <fr-text-field
-                  :rules="[rules.firstName]"
+                  required
                   v-model="userDetails.firstName"
                   label="First Name"
               ></fr-text-field>
               <fr-text-field
-                  :rules="[rules.lastName]"
+                  required
                   v-model="userDetails.lastName"
                   label="Last Name"
               ></fr-text-field>
@@ -99,10 +99,6 @@ export default {
       userDetails: null,
       userRoles: [],
       userRolesMap: {},
-      rules: {
-        firstName: (v) => !!v || 'Field is required',
-        lastName: (v) => !!v || 'Field is required',
-      },
       // Vuetify's: null until every field has been checked, then true or false
       formValid: null,
     };

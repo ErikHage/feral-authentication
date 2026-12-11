@@ -30,16 +30,16 @@
     >
       <fr-form ref="applicationForm" v-model="formValid">
         <fr-stack>
-          <fr-text-field v-model="form.applicationName" label="Name" :rules="rules.applicationName"></fr-text-field>
-          <fr-text-field v-model="form.applicationUrl" label="Url" :rules="rules.applicationUrl"></fr-text-field>
-          <fr-text-field v-model="form.scope" label="Scope" :rules="rules.scope"></fr-text-field>
+          <fr-text-field v-model="form.applicationName" label="Name" required></fr-text-field>
+          <fr-text-field v-model="form.applicationUrl" label="Url" required></fr-text-field>
+          <fr-text-field v-model="form.scope" label="Scope" required></fr-text-field>
           <fr-autocomplete
               v-model="form.keyPairId"
               :options="availableKeys"
               option-label="keyName"
               option-value="keyId"
               label="Key"
-              :rules="rules.keyPairId"
+              required
           ></fr-autocomplete>
         </fr-stack>
       </fr-form>
@@ -57,7 +57,6 @@ import {
   FrStack, FrTextField,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
-import { required } from "@/utils/rules";
 
 export default {
   name: "ApplicationsAdmin",
@@ -72,12 +71,6 @@ export default {
       dialog: false,
       // Vuetify's: null until every field has been checked, then true or false
       formValid: null,
-      rules: {
-        applicationName: [required('Name')],
-        applicationUrl: [required('Url')],
-        scope: [required('Scope')],
-        keyPairId: [required('Key')],
-      },
       form: {
         applicationName: '',
         applicationUrl: '',
