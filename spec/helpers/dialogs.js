@@ -9,9 +9,10 @@ function titleOf(dialog) {
     return id ? document.getElementById(id)?.textContent.trim() : undefined;
 }
 
-// Vuetify leaves a closed dialog in the page, and marks only the open ones
+// A closed dialog stays in the page. FrDialog marks only the open ones,
+// with a class its README lists for tests
 function openDialogs() {
-    return [...document.querySelectorAll('[role="dialog"].v-overlay--active')];
+    return [...document.querySelectorAll('[role="dialog"].fr-dialog--open')];
 }
 
 // The open dialog whose title is `title`, or undefined
