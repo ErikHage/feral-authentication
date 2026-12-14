@@ -15,6 +15,12 @@
 On 2026-10-20 a UI run against `vite preview` wrote test data to the live service. The suite now
 guards against it (see "Safety" in `spec/ui/README.md`). Don't weaken those guards.
 
+## Components
+
+The UI uses `@feral-auth/vue-components` (the `Fr*` components). Before you choose a component
+for a screen, read `node_modules/@feral-auth/vue-components/USAGE.md`. It tells which component
+meets which need. The package's `README.md` gives each component's props and slots.
+
 ## Tests
 
 - `npm run test:unit`: Vitest, in `spec/unit/`.
