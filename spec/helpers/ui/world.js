@@ -187,13 +187,15 @@ export function createWorld(page, names = {
         roleNamed,
 
         /**
-         * As `newUser`, for a key pair. Its expiration is fixed, in the
-         * browser's local time, as typed into the page.
+         * As `newUser`, for a key pair that signs with `algorithm`. Its
+         * expiration is fixed, in the browser's local time, as typed into
+         * the page.
          */
-        newKey(alias) {
+        newKey(alias, algorithm) {
             return remember('key', keysByAlias, alias, {
                 keyName: `ui-${alias}-${suffix()}`,
                 expiration: '2030-06-01T10:00',
+                algorithm,
             });
         },
 

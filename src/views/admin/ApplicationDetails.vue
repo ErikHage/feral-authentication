@@ -36,6 +36,12 @@
               label="Key Pair Name"
           ></fr-text-field>
           <fr-text-field
+              v-if="currentKeyDetails"
+              disabled
+              v-model="currentKeyDetails.algorithm"
+              label="Key Pair Algorithm"
+          ></fr-text-field>
+          <fr-text-field
               v-if="applicationDetails.previousKeyPairId"
               disabled
               v-model="applicationDetails.previousKeyPairId"
@@ -46,6 +52,12 @@
               disabled
               v-model="previousKeyDetails.keyName"
               label="Previous Key Pair Name"
+          ></fr-text-field>
+          <fr-text-field
+              v-if="previousKeyDetails"
+              disabled
+              v-model="previousKeyDetails.algorithm"
+              label="Previous Key Pair Algorithm"
           ></fr-text-field>
         </fr-stack>
       </fr-form>
@@ -79,6 +91,7 @@
           :options="rotateKeysSelect"
           option-label="keyName"
           option-value="keyId"
+          option-description="algorithm"
           label="Key"
       ></fr-autocomplete>
     </fr-dialog>

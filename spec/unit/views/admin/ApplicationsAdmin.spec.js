@@ -16,8 +16,8 @@ const harvest = {
     scope: 'harvest', keyPairId: 'key-1', previousKeyPairId: null,
 };
 const keys = [
-    { keyId: 'key-1', keyName: 'first' },
-    { keyId: 'key-2', keyName: 'second' },
+    { keyId: 'key-1', keyName: 'first', algorithm: 'RS256' },
+    { keyId: 'key-2', keyName: 'second', algorithm: 'EdDSA' },
 ];
 
 async function mountPage({ state = {} } = {}) {
@@ -108,6 +108,14 @@ describe('ApplicationsAdmin', () => {
             expect(['Name', 'Url', 'Scope'].map(label => inputLabelled(dialog, label).element.value))
                 .toEqual(['', '', '']);
             expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('options')).toEqual(keys);
+        });
+
+        it('describes each key it offers by its algorithm', async () => {
+            const { wrapper } = await mountPage();
+
+            await openAddDialog(wrapper);
+
+            expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('optionDescription')).toBe('algorithm');
         });
 
         it('creates the application, reloads and closes', async () => {

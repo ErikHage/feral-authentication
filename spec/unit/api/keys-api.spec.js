@@ -21,14 +21,15 @@ describe('keysApi', () => {
         expect(keys).toEqual([{ keyId: 'key-1' }]);
     });
 
-    it('generates a key pair with the given name', async () => {
+    it('generates a key pair with the given name and algorithm', async () => {
         axios.post.mockResolvedValue({ data: { keyId: 'key-1' } });
 
-        const key = await keysApi.generateKey('a-token', 'my-key', '2026-12-01T10:00');
+        const key = await keysApi.generateKey('a-token', 'my-key', '2026-12-01T10:00', 'EdDSA');
 
         expect(axios.post).toHaveBeenCalledWith(`${baseUrl}/keys/generate`, {
             keyName: 'my-key',
             expiration: expect.any(String),
+            algorithm: 'EdDSA',
         }, auth);
         expect(key).toEqual({ keyId: 'key-1' });
     });
@@ -37,7 +38,7 @@ describe('keysApi', () => {
         // 10:00 in New York (UTC-5 in December) is 15:00Z
         axios.post.mockResolvedValue({ data: {} });
 
-        await keysApi.generateKey('a-token', 'my-key', '2026-12-01T10:00');
+        await keysApi.generateKey('a-token', 'my-key', '2026-12-01T10:00', 'RS256');
 
         expect(axios.post.mock.calls[0][1].expiration).toBe('2026-12-01T15:00:00.000Z');
     });
@@ -46,7 +47,7 @@ describe('keysApi', () => {
         // 10:00 EDT (UTC-4) is 14:00Z
         axios.post.mockResolvedValue({ data: {} });
 
-        await keysApi.generateKey('a-token', 'my-key', '2026-07-01T10:00');
+        await keysApi.generateKey('a-token', 'my-key', '2026-07-01T10:00', 'RS256');
 
         expect(axios.post.mock.calls[0][1].expiration).toBe('2026-07-01T14:00:00.000Z');
     });

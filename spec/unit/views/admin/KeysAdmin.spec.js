@@ -7,8 +7,8 @@ import { tableHeaders, tableRows } from '../../../helpers/tables';
 import KeysAdmin from '@/views/admin/KeysAdmin.vue';
 import { useKeysStore } from '@/store';
 
-const key1 = { keyId: 'key-1', keyName: 'first', expiration: '2027-01-01T00:00:00.000Z' };
-const key2 = { keyId: 'key-2', keyName: 'second', expiration: '2027-06-01T00:00:00.000Z' };
+const key1 = { keyId: 'key-1', keyName: 'first', algorithm: 'RS256', expiration: '2027-01-01T00:00:00.000Z' };
+const key2 = { keyId: 'key-2', keyName: 'second', algorithm: 'EdDSA', expiration: '2027-06-01T00:00:00.000Z' };
 
 async function mountPage({ state = {} } = {}) {
     const pinia = createTestingPinia({ initialState: { key: { availableKeys: [key1, key2], ...state } } });
@@ -41,10 +41,10 @@ describe('KeysAdmin', () => {
     it('lists the keys', async () => {
         const { wrapper } = await mountPage();
 
-        expect(tableHeaders(wrapper)).toEqual(['Key Id', 'Key Name', 'Expiration']);
+        expect(tableHeaders(wrapper)).toEqual(['Key Id', 'Key Name', 'Algorithm', 'Expiration']);
         expect(tableRows(wrapper)).toEqual([
-            ['key-1', 'first', '2027-01-01T00:00:00.000Z'],
-            ['key-2', 'second', '2027-06-01T00:00:00.000Z'],
+            ['key-1', 'first', 'RS256', '2027-01-01T00:00:00.000Z'],
+            ['key-2', 'second', 'EdDSA', '2027-06-01T00:00:00.000Z'],
         ]);
     });
 
@@ -76,6 +76,40 @@ describe('KeysAdmin', () => {
             expect(inputLabelled(dialog, 'Expiration Date').attributes('type')).toBe('datetime-local');
         });
 
+        it('offers RS256 and EdDSA, with RS256 picked', async () => {
+            const { wrapper } = await mountPage();
+
+            await click(buttonLabelled(wrapper, 'Generate'));
+
+            const dialog = dialogTitled('Generate Key');
+            expect(['RS256', 'EdDSA'].map(algorithm => buttonLabelled(dialog, algorithm).attributes('aria-pressed')))
+                .toEqual(['true', 'false']);
+        });
+
+        it('generates the key with the algorithm picked', async () => {
+            const { wrapper, store } = await mountPage();
+            await click(buttonLabelled(wrapper, 'Generate'));
+            const dialog = dialogTitled('Generate Key');
+            await inputLabelled(dialog, 'Key Name').setValue('third');
+            await inputLabelled(dialog, 'Expiration Date').setValue('2027-12-01T10:00');
+            await click(buttonLabelled(dialog, 'EdDSA'));
+
+            await click(buttonLabelled(dialog, 'Generate'));
+
+            expect(store.generateKey).toHaveBeenCalledWith('third', '2027-12-01T10:00', 'EdDSA');
+        });
+
+        it('opens again with RS256 picked', async () => {
+            const { wrapper } = await mountPage();
+            await click(buttonLabelled(wrapper, 'Generate'));
+            await click(buttonLabelled(dialogTitled('Generate Key'), 'EdDSA'));
+            await click(buttonLabelled(dialogTitled('Generate Key'), 'Cancel'));
+
+            await click(buttonLabelled(wrapper, 'Generate'));
+
+            expect(buttonLabelled(dialogTitled('Generate Key'), 'RS256').attributes('aria-pressed')).toBe('true');
+        });
+
         it('generates the key, closes and reloads', async () => {
             const { wrapper, store } = await mountPage();
             await click(buttonLabelled(wrapper, 'Generate'));
@@ -86,7 +120,7 @@ describe('KeysAdmin', () => {
 
             await click(buttonLabelled(dialog, 'Generate'));
 
-            expect(store.generateKey).toHaveBeenCalledWith('third', '2027-12-01T10:00');
+            expect(store.generateKey).toHaveBeenCalledWith('third', '2027-12-01T10:00', 'RS256');
             expect(store.fetchKeys).toHaveBeenCalledTimes(2);
             expect(findDialog('Generate Key')).toBeUndefined();
         });

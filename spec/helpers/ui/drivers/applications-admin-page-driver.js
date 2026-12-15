@@ -1,7 +1,7 @@
 import { expectDisabled, expectText, expectValue } from './assertions';
 import { createDataTable } from './data-table';
 import { createRoutedPageDriver } from './routed-page-driver';
-import { chooseOption, selectField } from './select';
+import { chooseKey, selectField } from './select';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -21,12 +21,12 @@ export function createApplicationsAdminPageDriver(page) {
             marker: main => main.getByText('Manage Applications', { exact: true }),
         }),
 
-        async addApplication({ applicationName, applicationUrl, scope }, keyName) {
+        async addApplication({ applicationName, applicationUrl, scope }, key) {
             await addButton.click();
             await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(applicationName);
             await dialog.getByLabel('Url').fill(applicationUrl);
             await dialog.getByLabel('Scope').fill(scope);
-            await chooseOption(page, selectField(page, dialog, 'Key'), keyName);
+            await chooseKey(page, selectField(page, dialog, 'Key'), key);
             await dialog.getByRole('button', { name: 'Create' }).click();
         },
 

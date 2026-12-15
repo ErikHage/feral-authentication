@@ -39,3 +39,12 @@ export async function chooseOption(page, select, option) {
     }
     await wanted.click();
 }
+
+/**
+ * Chooses the `key` in a key picker, `select` being its field. Each option
+ * reads the key's name, then its algorithm, so finding the option is also
+ * the check that the picker shows the algorithm.
+ */
+export async function chooseKey(page, select, { keyName, algorithm }) {
+    await chooseOption(page, select, `${keyName} ${algorithm}`);
+}

@@ -378,17 +378,19 @@ export const useKeysStore = defineStore('key', {
             try {
                 this.loading = true;
                 this.keysLoadError = null;
-                this.availableKeys = await keysApi.fetchKeys(storageUtils.tryToLoadTokenFromStorage());
+                const keys = await keysApi.fetchKeys(storageUtils.tryToLoadTokenFromStorage());
+                // A service from before EdDSA sends no algorithm, and its keys are all RSA
+                this.availableKeys = keys.map(key => ({ ...key, algorithm: key.algorithm ?? 'RS256' }));
             } catch (err) {
                 console.log(err);
                 this.keysLoadError = failureMessage(err, "Couldn't load the keys");
             }
             this.loading = false;
         },
-        async generateKey(keyName, expiration) {
+        async generateKey(keyName, expiration, algorithm) {
             try {
                 this.loading = true;
-                await keysApi.generateKey(storageUtils.tryToLoadTokenFromStorage(), keyName, expiration);
+                await keysApi.generateKey(storageUtils.tryToLoadTokenFromStorage(), keyName, expiration, algorithm);
                 notify('success', `Key ${keyName} generated`);
             } catch (err) {
                 console.log(err);

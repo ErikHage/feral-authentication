@@ -69,7 +69,7 @@ helpers/ui/drivers/assertions.js the only importer of expect
 **What a test adds is made up, and deleted afterwards.**
 - `usersAdminPage.addUser('user: bob')` adds a user through the page, with details unique to the run (the username is `ui-bob-<random>`).
 - `rolesAdminPage.addRole('role: tester')` adds a role titled `tester`, under the scope `ui-<random>`.
-- `keysAdminPage.generateKey('key: signing')` generates a key pair named `ui-signing-<random>`.
+- `keysAdminPage.generateKey('key: signing', 'algorithm: RS256')` generates a key pair named `ui-signing-<random>`, signing with RS256 or EdDSA. The algorithm is required, so a test says which kind of key it depends on. A key picker names each option for the key's name and algorithm, so choosing a key there also checks that the picker shows the algorithm.
 - `applicationsAdminPage.addApplication('application: game', 'key: signing')` adds an application named `ui-game-<random>`, under the scope `ui-<random>`. Its URL is made up (`https://ui-game-<random>.example.test/`). The single sign-on driver answers for it, so the browser can land there.
 
 The world remembers each one under its alias, so later steps can name it. When the test ends, pass or fail, the world deletes everything it named, newest first, over the API, as the admin. It clears a user's roles and applications first, since the service's tables don't cascade. It finds an application by its scope, which no test changes, so one a test renamed is still found. Key pairs go last: the service refuses to delete one an application still uses. A spec never cleans up for itself.

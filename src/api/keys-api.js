@@ -17,10 +17,11 @@ async function fetchKeys(token) {
     return response.data;
 }
 
-async function generateKey(token, keyName, expiration) {
+async function generateKey(token, keyName, expiration, algorithm) {
     const response = await axios.post(`${feralAuthenticationServiceUrl.v0}/keys/generate`, {
         keyName,
         expiration: convertToUTC(expiration),
+        algorithm,
     }, {
         headers: {
             'x-feral-auth-token': token,

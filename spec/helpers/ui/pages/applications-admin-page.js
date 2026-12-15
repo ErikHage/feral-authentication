@@ -16,7 +16,7 @@ export function createApplicationsAdminPage(world, driver) {
         async addApplication(...args) {
             const params = parseDslArgs(args, { application: application(), key: key() });
 
-            await driver.addApplication(world.newApplication(params.application), world.keyNamed(params.key).keyName);
+            await driver.addApplication(world.newApplication(params.application), world.keyNamed(params.key));
         },
 
         /** Opens the Add dialog, and leaves it empty. No parameters. */

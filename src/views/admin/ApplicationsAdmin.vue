@@ -38,6 +38,7 @@
               :options="availableKeys"
               option-label="keyName"
               option-value="keyId"
+              option-description="algorithm"
               label="Key"
               required
           ></fr-autocomplete>

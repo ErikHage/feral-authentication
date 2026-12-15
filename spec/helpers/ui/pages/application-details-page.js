@@ -13,22 +13,23 @@ export function createApplicationDetailsPage(world, driver) {
 
         /**
          * The page shows the `application`, signed with the `key`, and
-         * after a rotation, the optional `previousKey`.
+         * after a rotation, the optional `previousKey`: each by its name and
+         * algorithm.
          */
         async checkShowsApplication(...args) {
             const params = parseDslArgs(args, { application: application(), key: key(), previousKey: optional() });
 
             await driver.showsApplication(
                 world.applicationNamed(params.application),
-                world.keyNamed(params.key).keyName,
-                params.previousKey === undefined ? undefined : world.keyNamed(params.previousKey).keyName);
+                world.keyNamed(params.key),
+                params.previousKey === undefined ? undefined : world.keyNamed(params.previousKey));
         },
 
         /** Rotates the application to the `key`, through the Rotate Key dialog. */
         async rotateKey(...args) {
             const params = parseDslArgs(args, { key: key() });
 
-            await driver.rotateKey(world.keyNamed(params.key).keyName);
+            await driver.rotateKey(world.keyNamed(params.key));
         },
 
         /** Opens the Rotate Key dialog, choosing nothing. No parameters. */
@@ -42,7 +43,7 @@ export function createApplicationDetailsPage(world, driver) {
         async chooseNewKey(...args) {
             const params = parseDslArgs(args, { key: key() });
 
-            await driver.chooseNewKey(world.keyNamed(params.key).keyName);
+            await driver.chooseNewKey(world.keyNamed(params.key));
         },
 
         /** The Rotate Key dialog's Save stays disabled until a key is chosen. No parameters. */
@@ -56,7 +57,7 @@ export function createApplicationDetailsPage(world, driver) {
         async checkCanRotateTo(...args) {
             const params = parseDslArgs(args, { key: key() });
 
-            await driver.canRotate(world.keyNamed(params.key).keyName);
+            await driver.canRotate(world.keyNamed(params.key));
         },
 
         /** Types a new name, called `name`, without saving. */

@@ -1,6 +1,6 @@
 import { parseDslArgs } from '@feral-auth/ts-simple-dsl';
 
-import { key } from '../params';
+import { algorithm, key } from '../params';
 import { shellComponents, routedPageSteps } from './routed-page';
 
 /**
@@ -12,11 +12,11 @@ export function createKeysAdminPage(world, driver) {
         ...shellComponents(world),
         ...routedPageSteps(driver),
 
-        /** Generates a new `key` through the Generate dialog. */
+        /** Generates a new `key`, signing with the `algorithm`, through the Generate dialog. */
         async generateKey(...args) {
-            const params = parseDslArgs(args, { key: key() });
+            const params = parseDslArgs(args, { key: key(), algorithm: algorithm() });
 
-            await driver.generateKey(world.newKey(params.key));
+            await driver.generateKey(world.newKey(params.key, params.algorithm));
         },
 
         /** The `key` is listed. */
@@ -24,6 +24,13 @@ export function createKeysAdminPage(world, driver) {
             const params = parseDslArgs(args, { key: key() });
 
             await driver.listsKey(world.keyNamed(params.key));
+        },
+
+        /** The `key` is listed with the algorithm it was generated with. */
+        async checkAlgorithmIsListed(...args) {
+            const params = parseDslArgs(args, { key: key() });
+
+            await driver.listsTheAlgorithm(world.keyNamed(params.key));
         },
 
         /** The `key`'s expiration is listed as the moment that was entered, in UTC. */
@@ -45,6 +52,13 @@ export function createKeysAdminPage(world, driver) {
             parseDslArgs(args, {});
 
             await driver.cannotGenerateFromAnEmptyForm();
+        },
+
+        /** In the open Generate dialog, the `algorithm` is the one picked. */
+        async checkAlgorithmIsPicked(...args) {
+            const params = parseDslArgs(args, { algorithm: algorithm() });
+
+            await driver.picksTheAlgorithm(params.algorithm);
         },
     };
 }

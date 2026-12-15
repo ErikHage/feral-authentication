@@ -26,7 +26,7 @@ test.describe('Breadcrumbs', () => {
     test.describe('on an application', () => {
         test.beforeEach(async ({ applicationPickerPage, keysAdminPage, applicationsAdminPage, applicationDetailsPage }) => {
             await applicationPickerPage.nav.goToKeys();
-            await keysAdminPage.generateKey('key: first');
+            await keysAdminPage.generateKey('key: first', 'algorithm: RS256');
             await keysAdminPage.checkKeyIsListed('key: first');
             await keysAdminPage.nav.goToApplications();
             await applicationsAdminPage.addApplication('application: game', 'key: first');

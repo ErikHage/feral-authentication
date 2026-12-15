@@ -16,7 +16,7 @@ test.describe('Single sign-on', () => {
         await loginPage.logIn('user: admin');
         await applicationPickerPage.checkIsShown();
         await applicationPickerPage.nav.goToKeys();
-        await keysAdminPage.generateKey('key: signing');
+        await keysAdminPage.generateKey('key: signing', 'algorithm: RS256');
         await keysAdminPage.checkKeyIsListed('key: signing');
         await keysAdminPage.nav.goToApplications();
         await applicationsAdminPage.addApplication('application: game', 'key: signing');

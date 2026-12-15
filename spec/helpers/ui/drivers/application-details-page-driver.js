@@ -2,7 +2,7 @@ import {
     expectCount, expectDisabled, expectEnabled, expectMessageShown, expectUrl, expectValue, expectVisible,
 } from './assertions';
 import { messageSaying } from './messages';
-import { chooseOption, selectField } from './select';
+import { chooseKey, selectField } from './select';
 import { urlOf } from './urls';
 
 /**
@@ -26,11 +26,11 @@ export function createApplicationDetailsPageDriver(page) {
     const rotateSaveButton = rotateDialog.getByRole('button', { name: 'Save' });
 
     const openRotateDialog = () => main.getByRole('button', { name: 'Rotate Key' }).click();
-    const chooseNewKey = keyName => chooseOption(page, selectField(page, rotateDialog, 'Key'), keyName);
+    const chooseNewKey = key => chooseKey(page, selectField(page, rotateDialog, 'Key'), key);
 
     return {
         /** The previous key's fields show only after a rotation. */
-        async showsApplication({ applicationName, applicationUrl, scope }, keyName, previousKeyName) {
+        async showsApplication({ applicationName, applicationUrl, scope }, key, previousKey) {
             const what = `showing the details of ${applicationName}`;
 
             await expectUrl(page, new RegExp(`^${urlOf('admin/applications/')}[0-9a-f-]{36}$`), what);
@@ -38,17 +38,20 @@ export function createApplicationDetailsPageDriver(page) {
             await expectValue(field('Application Name'), applicationName, what);
             await expectValue(field('Application Landing Page'), applicationUrl, what);
             await expectValue(field('Roles Scope'), scope, what);
-            await expectValue(field('Key Pair Name'), keyName, what);
-            if (previousKeyName === undefined) {
+            await expectValue(field('Key Pair Name'), key.keyName, what);
+            await expectValue(field('Key Pair Algorithm'), key.algorithm, what);
+            if (previousKey === undefined) {
                 await expectCount(field('Previous Key Pair Name'), 0, what);
+                await expectCount(field('Previous Key Pair Algorithm'), 0, what);
             } else {
-                await expectValue(field('Previous Key Pair Name'), previousKeyName, what);
+                await expectValue(field('Previous Key Pair Name'), previousKey.keyName, what);
+                await expectValue(field('Previous Key Pair Algorithm'), previousKey.algorithm, what);
             }
         },
 
-        async rotateKey(keyName) {
+        async rotateKey(key) {
             await openRotateDialog();
-            await chooseNewKey(keyName);
+            await chooseNewKey(key);
             await rotateSaveButton.click();
         },
 
@@ -63,7 +66,7 @@ export function createApplicationDetailsPageDriver(page) {
             await expectDisabled(rotateSaveButton, what);
         },
 
-        async canRotate(keyName) {
+        async canRotate({ keyName }) {
             await expectEnabled(rotateSaveButton, `rotating to ${keyName}`);
         },
 

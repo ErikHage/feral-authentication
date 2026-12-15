@@ -11,8 +11,8 @@ vi.mock('@/api/keys-api', () => ({
     },
 }));
 
-const key1 = { keyId: 'key-1', keyName: 'first', expiration: '2027-01-01T00:00:00.000Z' };
-const key2 = { keyId: 'key-2', keyName: 'second', expiration: '2027-06-01T00:00:00.000Z' };
+const key1 = { keyId: 'key-1', keyName: 'first', algorithm: 'RS256', expiration: '2027-01-01T00:00:00.000Z' };
+const key2 = { keyId: 'key-2', keyName: 'second', algorithm: 'EdDSA', expiration: '2027-06-01T00:00:00.000Z' };
 
 describe('useKeysStore', () => {
     let store;
@@ -51,6 +51,15 @@ describe('useKeysStore', () => {
             expect(store.loading).toBe(false);
         });
 
+        it('reads a key with no algorithm, from a service before EdDSA, as RS256', async () => {
+            const fromAnOlderService = { keyId: 'key-9', keyName: 'old', expiration: '2027-01-01T00:00:00.000Z' };
+            keysApi.fetchKeys.mockResolvedValue([fromAnOlderService]);
+
+            await store.fetchKeys();
+
+            expect(store.availableKeys).toEqual([{ ...fromAnOlderService, algorithm: 'RS256' }]);
+        });
+
         it('is loading while the keys are fetched', async () => {
             let finish;
             keysApi.fetchKeys.mockReturnValue(new Promise(resolve => { finish = resolve; }));
@@ -75,20 +84,20 @@ describe('useKeysStore', () => {
 
     describe('generateKey', () => {
         it('generates the key with the stored token, and names it in the message', async () => {
-            keysApi.generateKey.mockResolvedValue(key1);
+            keysApi.generateKey.mockResolvedValue(key2);
 
-            await store.generateKey('first', '2027-01-01T00:00');
+            await store.generateKey('second', '2027-01-01T00:00', 'EdDSA');
 
-            expect(keysApi.generateKey).toHaveBeenCalledWith('a-token', 'first', '2027-01-01T00:00');
+            expect(keysApi.generateKey).toHaveBeenCalledWith('a-token', 'second', '2027-01-01T00:00', 'EdDSA');
             expect(store.loading).toBe(false);
-            expect(lastMessage()).toEqual({ color: 'success', text: 'Key first generated' });
+            expect(lastMessage()).toEqual({ color: 'success', text: 'Key second generated' });
         });
 
         it('keeps nothing, leaving the page to fetch the list again', async () => {
             store.$patch({ availableKeys: [key2] });
             keysApi.generateKey.mockResolvedValue(key1);
 
-            await store.generateKey('first', '2027-01-01T00:00');
+            await store.generateKey('first', '2027-01-01T00:00', 'RS256');
 
             expect(store.keys).toBeUndefined();
             expect(store.availableKeys).toEqual([key2]);
@@ -98,7 +107,7 @@ describe('useKeysStore', () => {
             let finish;
             keysApi.generateKey.mockReturnValue(new Promise(resolve => { finish = resolve; }));
 
-            const generating = store.generateKey('first', '2027-01-01T00:00');
+            const generating = store.generateKey('first', '2027-01-01T00:00', 'RS256');
 
             expect(store.loading).toBe(true);
             finish(key1);
@@ -109,7 +118,7 @@ describe('useKeysStore', () => {
         it('shows the error when it fails', async () => {
             keysApi.generateKey.mockRejectedValue(httpError(400));
 
-            await store.generateKey('first', '2027-01-01T00:00');
+            await store.generateKey('first', '2027-01-01T00:00', 'RS256');
 
             expect(store.loading).toBe(false);
             expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't generate the key first: the service refused it (400)" });

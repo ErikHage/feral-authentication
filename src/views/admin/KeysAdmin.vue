@@ -39,6 +39,12 @@
               required
               type="datetime-local"
           ></fr-text-field>
+
+          <fr-segmented-control
+              v-model="algorithm"
+              :options="algorithms"
+              label="Algorithm"
+          ></fr-segmented-control>
         </fr-stack>
       </fr-form>
     </fr-dialog>
@@ -49,14 +55,15 @@
 import { useKeysStore } from "@/store";
 import { mapActions, mapState } from "pinia";
 import {
-  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrPage, FrStack, FrTextField,
+  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrPage, FrSegmentedControl, FrStack, FrTextField,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 
 export default {
   name: "KeysAdmin",
   components: {
-    LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrPage, FrStack, FrTextField,
+    LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrPage, FrSegmentedControl, FrStack,
+    FrTextField,
   },
 
   data() {
@@ -65,11 +72,15 @@ export default {
       keyToDelete: null,
       keyName: '',
       expiration: '',
+      // What the key pair signs with. RS256 is the service's own default
+      algorithm: 'RS256',
+      algorithms: ['RS256', 'EdDSA'],
       // Vuetify's: null until every field has been checked, then true or false
       formValid: null,
       columns: [
         { label: 'Key Id', key: 'keyId' },
         { label: 'Key Name', key: 'keyName' },
+        { label: 'Algorithm', key: 'algorithm' },
         { label: 'Expiration', key: 'expiration' },
       ],
     };
@@ -90,6 +101,7 @@ export default {
     resetForm() {
       this.keyName = '';
       this.expiration = '';
+      this.algorithm = 'RS256';
     },
 
     async openGenerateDialog() {
@@ -109,10 +121,7 @@ export default {
       if (!valid) {
         return;
       }
-      console.log('generating');
-      console.log('keyName', this.keyName);
-      console.log('expiration', this.expiration);
-      await this.generateKey(this.keyName, this.expiration);
+      await this.generateKey(this.keyName, this.expiration, this.algorithm);
       this.closeGenerateDialog();
       await this.refresh();
     },

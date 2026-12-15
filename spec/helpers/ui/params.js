@@ -25,5 +25,8 @@ export const application = () => required();
 /** A key pair the test generated, by its alias. */
 export const key = () => required();
 
+/** What a key pair signs with. Required: which one a key has is what a key test is about. */
+export const algorithm = () => required().allowedValues('RS256', 'EdDSA');
+
 /** Which password to log in with: the user's own, or a wrong one. Defaults to correct. */
 export const password = () => optional().allowedValues('correct', 'wrong').withDefault('correct');

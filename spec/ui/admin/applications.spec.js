@@ -6,7 +6,7 @@ test.describe('Applications admin page', () => {
         await loginPage.logIn('user: admin');
         await applicationPickerPage.checkIsShown();
         await applicationPickerPage.nav.goToKeys();
-        await keysAdminPage.generateKey('key: first');
+        await keysAdminPage.generateKey('key: first', 'algorithm: RS256');
         await keysAdminPage.checkKeyIsListed('key: first');
     });
 
@@ -29,7 +29,7 @@ test.describe('Applications admin page', () => {
     });
 
     test('rotates an application\'s key', async ({ keysAdminPage, applicationsAdminPage, applicationDetailsPage }) => {
-        await keysAdminPage.generateKey('key: second');
+        await keysAdminPage.generateKey('key: second', 'algorithm: RS256');
         await keysAdminPage.checkKeyIsListed('key: second');
         await keysAdminPage.nav.goToApplications();
         await applicationsAdminPage.addApplication('application: game', 'key: first');
@@ -42,10 +42,40 @@ test.describe('Applications admin page', () => {
         await applicationDetailsPage.checkShowsApplication('application: game', 'key: second', 'previousKey: first');
     });
 
+    test('switches an application to EdDSA by rotating onto an EdDSA key', async ({
+        keysAdminPage, applicationsAdminPage, applicationDetailsPage,
+    }) => {
+        await keysAdminPage.generateKey('key: second', 'algorithm: EdDSA');
+        await keysAdminPage.checkKeyIsListed('key: second');
+        await keysAdminPage.nav.goToApplications();
+        await applicationsAdminPage.addApplication('application: game', 'key: first');
+        await applicationsAdminPage.checkApplicationIsListed('application: game');
+        await applicationsAdminPage.openDetails('application: game');
+        await applicationDetailsPage.checkShowsApplication('application: game', 'key: first');
+
+        await applicationDetailsPage.rotateKey('key: second');
+
+        await applicationDetailsPage.checkShowsApplication('application: game', 'key: second', 'previousKey: first');
+    });
+
+    test('adds an application signed with an EdDSA key', async ({
+        keysAdminPage, applicationsAdminPage, applicationDetailsPage,
+    }) => {
+        await keysAdminPage.generateKey('key: second', 'algorithm: EdDSA');
+        await keysAdminPage.checkKeyIsListed('key: second');
+        await keysAdminPage.nav.goToApplications();
+
+        await applicationsAdminPage.addApplication('application: game', 'key: second');
+
+        await applicationsAdminPage.checkApplicationIsListed('application: game');
+        await applicationsAdminPage.openDetails('application: game');
+        await applicationDetailsPage.checkShowsApplication('application: game', 'key: second');
+    });
+
     test('keeps the Rotate Key dialog\'s Save disabled until a key is chosen', async ({
         keysAdminPage, applicationsAdminPage, applicationDetailsPage,
     }) => {
-        await keysAdminPage.generateKey('key: second');
+        await keysAdminPage.generateKey('key: second', 'algorithm: RS256');
         await keysAdminPage.checkKeyIsListed('key: second');
         await keysAdminPage.nav.goToApplications();
         await applicationsAdminPage.addApplication('application: game', 'key: first');

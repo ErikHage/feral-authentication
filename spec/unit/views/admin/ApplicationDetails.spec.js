@@ -7,9 +7,9 @@ import ApplicationDetails from '@/views/admin/ApplicationDetails.vue';
 import { useApplicationsStore, useKeysStore } from '@/store';
 
 const keys = [
-    { keyId: 'key-1', keyName: 'first' },
-    { keyId: 'key-2', keyName: 'second' },
-    { keyId: 'key-3', keyName: 'third' },
+    { keyId: 'key-1', keyName: 'first', algorithm: 'RS256' },
+    { keyId: 'key-2', keyName: 'second', algorithm: 'EdDSA' },
+    { keyId: 'key-3', keyName: 'third', algorithm: 'RS256' },
 ];
 const rotated = {
     applicationId: 'app-1', applicationName: 'Feral', applicationUrl: 'https://feral.test',
@@ -88,12 +88,19 @@ describe('ApplicationDetails', () => {
         expect(inputLabelled(wrapper, 'Previous Key Pair Name').element.value).toBe('first');
     });
 
+    it('shows the algorithm of the current and previous keys', async () => {
+        const { wrapper } = await mountDetails();
+
+        expect(inputLabelled(wrapper, 'Key Pair Algorithm').element.value).toBe('EdDSA');
+        expect(inputLabelled(wrapper, 'Previous Key Pair Algorithm').element.value).toBe('RS256');
+    });
+
     it('shows no previous key for an application never rotated', async () => {
         const { wrapper } = await mountDetails('app-2');
 
         expect(fieldLabels(wrapper)).toEqual([
             'Application Id', 'Application Name', 'Application Landing Page', 'Roles Scope',
-            'Key Pair Id', 'Key Pair Name',
+            'Key Pair Id', 'Key Pair Name', 'Key Pair Algorithm',
         ]);
     });
 
@@ -201,6 +208,14 @@ describe('ApplicationDetails', () => {
             expect(dialogTitled('Choose New Key').exists()).toBe(true);
             expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('options').map(key => key.keyId))
                 .toEqual(['key-1', 'key-3']);
+        });
+
+        it("describes each key it offers by its algorithm", async () => {
+            const { wrapper } = await mountDetails();
+
+            await click(buttonLabelled(wrapper, 'Rotate Key'));
+
+            expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('optionDescription')).toBe('algorithm');
         });
 
         it('rotates to the chosen key, closes and reloads', async () => {
