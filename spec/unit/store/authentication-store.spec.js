@@ -310,6 +310,18 @@ describe('useAuthenticationStore', () => {
         expect(store.token).toBeNull();
     });
 
+    it('endExpiredSession forgets the token, and logs this visit out', () => {
+        store = storeWith('a-token');
+        store.$patch({ isAuthenticated: true, showAppBar: true });
+
+        store.endExpiredSession();
+
+        expect(localStorage.getItem(tokenKey)).toBeNull();
+        expect(store.token).toBeNull();
+        expect(store.isAuthenticated).toBe(false);
+        expect(store.showAppBar).toBe(false);
+    });
+
     describe('actor', () => {
         const alice = { userId: 'user-1', sessionId: 'session-1' };
         const bob = { userId: 'user-2', sessionId: 'session-2' };

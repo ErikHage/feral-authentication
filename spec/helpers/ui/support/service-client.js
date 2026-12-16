@@ -14,15 +14,18 @@ import { applicationId, authServiceUrl } from '../setup/config';
 
 const requestTimeoutMs = 5_000;
 
-async function call(method, path, { token, body } = {}) {
+// A body is JSON, but a `form` goes as an HTML form, as OAuth's token endpoint takes it
+async function call(method, path, { token, body, form } = {}) {
     try {
         const response = await fetch(`${authServiceUrl}${path}`, {
             method,
             headers: {
                 ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+                ...(form === undefined ? {} : { 'content-type': 'application/x-www-form-urlencoded' }),
                 ...(token === undefined ? {} : { 'x-feral-auth-token': token }),
             },
-            body: body === undefined ? undefined : JSON.stringify(body),
+            body: form !== undefined ? new URLSearchParams(form).toString()
+                : body === undefined ? undefined : JSON.stringify(body),
             signal: AbortSignal.timeout(requestTimeoutMs),
         });
         const text = await response.text();
@@ -67,6 +70,16 @@ export const listKeys = token => call('GET', '/keys', { token });
 
 /** Refused with 409 while an application signs with the key, or was rotated off it. */
 export const deleteKey = (token, keyId) => call('DELETE', `/keys/${keyId}`, { token });
+
+/**
+ * Redeems an authorization code, as the application it was issued to would:
+ * `body.access_token` on success. The token's session is ended by `logout`.
+ */
+export const redeemCode = ({ code, verifier, clientId, redirectUri }) => call('POST', '/token', {
+    form: {
+        grant_type: 'authorization_code', code, code_verifier: verifier, client_id: clientId, redirect_uri: redirectUri,
+    },
+});
 
 /** The app's own address, outside the service; any status. */
 export async function probeApp(url) {

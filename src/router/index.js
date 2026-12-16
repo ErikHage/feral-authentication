@@ -16,6 +16,7 @@ import KeysAdmin from "@/views/admin/KeysAdmin.vue";
 import ApplicationsAdmin from "@/views/admin/ApplicationsAdmin.vue";
 import ApplicationDetails from "@/views/admin/ApplicationDetails.vue";
 import NotFoundPage from "@/views/NotFoundPage.vue";
+import AuthorizePage from "@/views/AuthorizePage.vue";
 
 const routes = [
     {
@@ -120,6 +121,17 @@ const routes = [
                 },
             },
         ],
+    },
+    {
+        path: views.authorize.path,
+        name: views.authorize.name,
+        component: AuthorizePage,
+        meta: {
+            requiresAuthenticated: true,
+            // A stop on the way back to another application, so not in the
+            // portal's own shell
+            inAppShell: false,
+        },
     },
     {
         path: views.notFound.path,

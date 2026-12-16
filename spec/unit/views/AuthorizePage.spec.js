@@ -1,0 +1,129 @@
+import { flushPromises } from '@vue/test-utils';
+import { createTestingPinia } from '@pinia/testing';
+import { mountWithPlugins } from '../../helpers/mount';
+import { linkRouter } from '../../helpers/routers';
+import { httpError, noAnswer } from '../../helpers/http-errors';
+import AuthorizePage from '@/views/AuthorizePage.vue';
+import authorizationCodesApi from '@/api/authorization-codes-api';
+import { leaveFor } from '@/utils/browser';
+import { useAuthenticationStore } from '@/store';
+
+vi.mock('@/api/authorization-codes-api', () => ({
+    default: { authorize: vi.fn() },
+}));
+vi.mock('@/utils/browser', () => ({
+    leaveFor: vi.fn(),
+}));
+
+const query = {
+    response_type: 'code', client_id: 'app-1', redirect_uri: 'https://app.test/callback',
+    code_challenge: 'a-challenge', code_challenge_method: 'S256', state: 'a-state',
+};
+
+// The service's refusal of the application itself, with OAuth's error in the body
+function refusal(error, description) {
+    const err = httpError(400);
+    err.response.data = { error, error_description: description };
+    return err;
+}
+
+// The page, signed in, as the guard leaves it. `answer` is what the service does
+async function mountPage(answer) {
+    authorizationCodesApi.authorize.mockImplementation(answer);
+    const pinia = createTestingPinia({ initialState: { authentication: { token: 'a-token', isAuthenticated: true } } });
+    const router = linkRouter();
+    await router.push({ path: '/authorize', query });
+    const replace = vi.spyOn(router, 'replace').mockResolvedValue();
+
+    const wrapper = mountWithPlugins(AuthorizePage, { global: { plugins: [pinia, router] } });
+    await flushPromises();
+
+    return { wrapper, router, replace, store: useAuthenticationStore(pinia) };
+}
+
+describe('AuthorizePage', () => {
+    beforeEach(() => {
+        vi.spyOn(console, 'log').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        vi.resetAllMocks();
+        vi.restoreAllMocks();
+    });
+
+    it('says it is signing the user in while the service answers', async () => {
+        const { wrapper } = await mountPage(() => new Promise(() => {}));
+
+        expect(wrapper.text()).toContain('Signing you in to the application');
+        expect(wrapper.findComponent({ name: 'FrSpinner' }).exists()).toBe(true);
+    });
+
+    it("asks the service for a code with the portal's token and the application's request", async () => {
+        await mountPage(async () => 'https://app.test/callback?code=c');
+
+        expect(authorizationCodesApi.authorize).toHaveBeenCalledWith('a-token', query);
+    });
+
+    // In place of this page, so Back doesn't return to it
+    it('leaves for where the service says, back to the application', async () => {
+        await mountPage(async () => 'https://app.test/callback?code=c&state=a-state');
+
+        expect(leaveFor).toHaveBeenCalledWith('https://app.test/callback?code=c&state=a-state');
+    });
+
+    describe('when the service refuses the application', () => {
+        it("shows the service's reason, and stays", async () => {
+            const { wrapper } = await mountPage(async () => {
+                throw refusal('invalid_request', 'redirect_uri does not match the one registered');
+            });
+
+            const alert = wrapper.findComponent({ name: 'FrAlert' });
+            expect(alert.text()).toContain("This application can't sign you in");
+            expect(alert.text()).toContain('redirect_uri does not match the one registered');
+            expect(leaveFor).not.toHaveBeenCalled();
+            expect(wrapper.findComponent({ name: 'FrSpinner' }).exists()).toBe(false);
+        });
+
+        it('shows the error code when the service gives no reason', async () => {
+            const { wrapper } = await mountPage(async () => { throw refusal('unauthorized_client'); });
+
+            expect(wrapper.findComponent({ name: 'FrAlert' }).text()).toContain('unauthorized_client');
+        });
+
+        it("offers the way to the user's own applications", async () => {
+            const { wrapper } = await mountPage(async () => { throw refusal('invalid_request', 'x'); });
+
+            expect(wrapper.findComponent({ name: 'FrBtn' }).text()).toBe('Go to my applications');
+            expect(wrapper.findComponent({ name: 'FrBtn' }).props('to')).toBe('/dashboard/applications');
+        });
+    });
+
+    describe("when the portal's token has expired", () => {
+        it('logs this visit out, and signs in again on the way back here', async () => {
+            const { router, replace, store } = await mountPage(async () => { throw httpError(401); });
+
+            expect(store.endExpiredSession).toHaveBeenCalled();
+            expect(replace).toHaveBeenCalledWith({
+                name: 'Login', query: { redirect: router.currentRoute.value.fullPath },
+            });
+            expect(router.resolve(replace.mock.calls[0][0].query.redirect).query).toEqual(query);
+            expect(leaveFor).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('when the sign-in fails for another reason', () => {
+        it.each([
+            ['the service fails', httpError(500), 'The sign-in failed: the service failed (500)'],
+            ['the service does not answer', noAnswer(), "The sign-in failed: the service didn't answer"],
+            // A 400 with no OAuth error is not the service's refusal of the application
+            ['a 400 has no OAuth error', httpError(400), 'The sign-in failed: the service refused it (400)'],
+        ])('says why when %s, and stays', async (_, err, message) => {
+            const { wrapper } = await mountPage(async () => { throw err; });
+
+            const alert = wrapper.findComponent({ name: 'FrAlert' });
+            expect(alert.text()).toContain("Couldn't sign you in");
+            expect(alert.text()).toContain(message);
+            expect(leaveFor).not.toHaveBeenCalled();
+        });
+    });
+});

@@ -3,6 +3,7 @@ import { createApplicationDetailsPageDriver } from './application-details-page-d
 import { createApplicationPickerPageDriver } from './application-picker-page-driver';
 import { createApplicationsAdminPageDriver } from './applications-admin-page-driver';
 import { createAuthorizationAdminPageDriver } from './authorization-admin-page-driver';
+import { createAuthorizePageDriver } from './authorize-page-driver';
 import { createBreadcrumbsDriver } from './breadcrumbs-driver';
 import { createKeysAdminPageDriver } from './keys-admin-page-driver';
 import { createLoginPageDriver } from './login-page-driver';
@@ -26,6 +27,7 @@ export function createDrivers(page) {
         nav: createNavDriver(page),
 
         loginPage: createLoginPageDriver(page),
+        authorizePage: createAuthorizePageDriver(page),
         notFoundPage: createNotFoundPageDriver(page),
 
         applicationPickerPage: createApplicationPickerPageDriver(page, serviceCalls),

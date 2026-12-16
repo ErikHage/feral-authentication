@@ -103,6 +103,12 @@ export const useAuthenticationStore = defineStore('authentication', {
             storageUtils.clearTokenFromStorage();
             this.token = null;
         },
+        // The service no longer accepts the token, so this visit is logged out
+        endExpiredSession() {
+            this.clearToken();
+            this.isAuthenticated = false;
+            this.showAppBar = false;
+        },
     },
     state: () => {
         return {

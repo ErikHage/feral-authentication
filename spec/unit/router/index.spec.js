@@ -13,6 +13,7 @@ import KeysAdmin from '@/views/admin/KeysAdmin.vue';
 import ApplicationsAdmin from '@/views/admin/ApplicationsAdmin.vue';
 import ApplicationDetails from '@/views/admin/ApplicationDetails.vue';
 import NotFoundPage from '@/views/NotFoundPage.vue';
+import AuthorizePage from '@/views/AuthorizePage.vue';
 import authenticationApi from '@/api/authentication-api';
 
 vi.mock('@/api/authentication-api', () => ({
@@ -31,6 +32,7 @@ const protectedPaths = [
     '/admin/keys',
     '/admin/applications',
     '/admin/applications/app-1',
+    '/authorize',
 ];
 
 // Each shell, only navigation on its own, and the first page it opens at
@@ -58,6 +60,7 @@ describe('router', () => {
             ['/admin/keys', 'KeysAdmin', [AdminPage, KeysAdmin]],
             ['/admin/applications', 'ApplicationsAdmin', [AdminPage, ApplicationsAdmin]],
             ['/admin/applications/app-1', 'ApplicationDetails', [AdminPage, ApplicationDetails]],
+            ['/authorize', 'Authorize', [AuthorizePage]],
             ['/no-such-page', 'NotFound', [NotFoundPage]],
             ['/admin/no-such-page', 'NotFound', [NotFoundPage]],
         ])('resolves %s to %s', (path, name, components) => {
@@ -116,6 +119,20 @@ describe('router', () => {
 
             expect(router.currentRoute.value.name).toBe('Login');
             expect(router.currentRoute.value.query).toEqual({ redirect: '/admin/users?tab=2' });
+        });
+
+        // An application's request, whole, so sign-in can carry on with it
+        it('remembers the whole of an authorization request', async () => {
+            const request = '/authorize?response_type=code&client_id=app-1'
+                + '&redirect_uri=https%3A%2F%2Fapp.test%2Fcallback&code_challenge=abc&code_challenge_method=S256&state=x%26y';
+
+            await router.push(request);
+
+            expect(router.currentRoute.value.name).toBe('Login');
+            expect(router.resolve(router.currentRoute.value.query.redirect).query).toEqual({
+                response_type: 'code', client_id: 'app-1', redirect_uri: 'https://app.test/callback',
+                code_challenge: 'abc', code_challenge_method: 'S256', state: 'x&y',
+            });
         });
 
         it.each(pagePaths)('lets someone logged in open %s', async path => {

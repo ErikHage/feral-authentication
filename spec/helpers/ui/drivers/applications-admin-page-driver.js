@@ -21,10 +21,13 @@ export function createApplicationsAdminPageDriver(page) {
             marker: main => main.getByText('Manage Applications', { exact: true }),
         }),
 
-        async addApplication({ applicationName, applicationUrl }, key) {
+        async addApplication({ applicationName, applicationUrl, redirectUri }, key) {
             await addButton.click();
             await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(applicationName);
             await dialog.getByLabel('Url').fill(applicationUrl);
+            if (redirectUri) {
+                await dialog.getByLabel('Redirect URI').fill(redirectUri);
+            }
             await chooseKey(page, selectField(page, dialog, 'Key'), key);
             await dialog.getByRole('button', { name: 'Create' }).click();
         },

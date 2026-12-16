@@ -106,11 +106,14 @@ export function createWorld(page, names = {
     keysByAlias: new Map(),
     applicationsByAlias: new Map(),
     applicationNamesByAlias: new Map(),
+    // The latest sign-in request each application's page made, by its alias
+    signInRequestsByAlias: new Map(),
     // Newest first, the order cleanup deletes in
     added: [],
 }) {
     const {
-        usersByAlias, rolesByAlias, keysByAlias, applicationsByAlias, applicationNamesByAlias, added,
+        usersByAlias, rolesByAlias, keysByAlias, applicationsByAlias, applicationNamesByAlias,
+        signInRequestsByAlias, added,
     } = names;
 
     function named(known, alias, what, step) {
@@ -218,13 +221,18 @@ export function createWorld(page, names = {
 
         keyNamed,
 
-        /** As `newUser`, for an application. */
-        newApplication(alias) {
+        /**
+         * As `newUser`, for an application. With `redirect: 'callback'`, it
+         * has a redirect URI under its URL, which turns sign-in with PKCE on.
+         */
+        newApplication(alias, { redirect } = {}) {
             const applicationName = `ui-${alias}-${suffix()}`;
+            // Made up: a driver answers for it, when the browser goes there
+            const applicationUrl = `https://${applicationName}.example.test/`;
             return remember('application', applicationsByAlias, alias, {
                 applicationName,
-                // Made up: a driver answers for it, when the browser goes there
-                applicationUrl: `https://${applicationName}.example.test/`,
+                applicationUrl,
+                redirectUri: redirect === 'callback' ? `${applicationUrl}callback` : null,
             });
         },
 
@@ -275,6 +283,17 @@ export function createWorld(page, names = {
             return found.applicationId;
         },
 
+        /**
+         * Remembers the sign-in request the `alias` application's page just
+         * made, with the verifier only that page knows, to check its answer.
+         */
+        nameSignInRequest(alias, request) {
+            signInRequestsByAlias.set(alias, request);
+        },
+
+        signInRequestOf: alias => named(
+            signInRequestsByAlias, alias, 'application', 'authorizePage.openFor'),
+
         /** The username and password behind `user: <name>`. */
         credentialsFor(name) {
             if (name === 'admin') {
@@ -292,6 +311,7 @@ export function createWorld(page, names = {
             keysByAlias.clear();
             applicationsByAlias.clear();
             applicationNamesByAlias.clear();
+            signInRequestsByAlias.clear();
 
             if (toDelete.length > 0) {
                 await deleteAll(toDelete);

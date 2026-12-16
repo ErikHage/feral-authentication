@@ -31,6 +31,7 @@ function pagesRouter() {
         routes: [
             loggedInSection('/dashboard'),
             loggedInSection('/admin'),
+            { path: '/authorize', component: page, meta: { requiresAuthenticated: true, inAppShell: false } },
             { path: '/:path(.*)*', component: page, meta: { requiresAuthenticated: false } },
         ],
     });
@@ -169,6 +170,15 @@ describe('App', () => {
             await flushPromises();
             expect(wrapper.find('.fr-app-shell').exists()).toBe(false);
             expect(wrapper.findComponent({ name: 'FrAppFrame' }).exists()).toBe(true);
+        });
+
+        // A stop on the way back to another application
+        it('shows a page that needs a login, but is not in the shell, in FrAppFrame', async () => {
+            const { wrapper } = await mountApp({ showAppBar: true, token, path: '/authorize' });
+
+            expect(wrapper.find('.fr-app-shell').exists()).toBe(false);
+            expect(wrapper.findComponent({ name: 'FrAppFrame' }).exists()).toBe(true);
+            expect(wrapper.text()).toContain('the page at /authorize');
         });
 
         it('has no username without a token', async () => {

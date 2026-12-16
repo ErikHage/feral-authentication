@@ -24,6 +24,11 @@ export const views = {
         name: 'Admin',
         path: '/admin',
     },
+    // Where an application sends its user to sign in with PKCE
+    authorize: {
+        name: 'Authorize',
+        path: '/authorize',
+    },
     notFound: {
         name: 'NotFound',
         path: '/:pathMatch(.*)*',

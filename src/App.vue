@@ -26,7 +26,8 @@
     <router-view/>
   </fr-app-shell>
 
-  <!-- Elsewhere (the login page, a page not found), FrAppFrame: the same bar
+  <!-- Elsewhere (the login page, a page not found, signing in to another
+       application), FrAppFrame: the same bar
        with the app's name and the theme menu, and the toasts. It keeps the
        theme under FrAppShell's prefix, so both frames show the one picked -->
   <fr-app-frame v-else title="Feral" subtitle="Authentication" storage-prefix="feral-authentication">
@@ -55,9 +56,12 @@ export default {
     // The frame follows the route, not the store: the guard lets only
     // someone logged in reach these pages. Switching frames remounts the
     // page, so following the store would remount a dashboard page as it logs
-    // out (loading it again with no token), and the login page as it logs in
+    // out (loading it again with no token), and the login page as it logs in.
+    // A page that needs a login but isn't the portal's own, such as the stop
+    // on the way back to another application, says so with inAppShell: false
     isLoggedInPage() {
-      return this.$route.matched.some(record => record.meta.requiresAuthenticated);
+      return this.$route.matched.some(record => record.meta.requiresAuthenticated)
+          && !this.$route.matched.some(record => record.meta.inAppShell === false);
     },
 
     ...mapState(useAuthenticationStore, [

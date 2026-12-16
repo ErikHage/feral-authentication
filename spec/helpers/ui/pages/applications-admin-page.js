@@ -1,6 +1,6 @@
 import { parseDslArgs } from '@feral-auth/ts-simple-dsl';
 
-import { application, key } from '../params';
+import { application, key, redirect } from '../params';
 import { shellComponents, routedPageSteps } from './routed-page';
 
 /**
@@ -12,11 +12,16 @@ export function createApplicationsAdminPage(world, driver) {
         ...shellComponents(world),
         ...routedPageSteps(driver),
 
-        /** Adds a new `application`, signed with the `key`, through the Add dialog. */
+        /**
+         * Adds a new `application`, signed with the `key`, through the Add
+         * dialog. With `redirect: callback`, it gets a redirect URI, so its
+         * users can sign in with PKCE.
+         */
         async addApplication(...args) {
-            const params = parseDslArgs(args, { application: application(), key: key() });
+            const params = parseDslArgs(args, { application: application(), key: key(), redirect: redirect() });
 
-            await driver.addApplication(world.newApplication(params.application), world.keyNamed(params.key));
+            await driver.addApplication(
+                world.newApplication(params.application, { redirect: params.redirect }), world.keyNamed(params.key));
         },
 
         /** Opens the Add dialog, and leaves it empty. No parameters. */

@@ -28,5 +28,18 @@ export const key = () => required();
 /** What a key pair signs with. Required: which one a key has is what a key test is about. */
 export const algorithm = () => required().allowedValues('RS256', 'EdDSA');
 
+/**
+ * Whether an application gets a redirect URI, which turns sign-in with PKCE
+ * on: `callback` sets it to the application's URL plus `callback`. Left out,
+ * the field stays empty, as in every test that doesn't sign in that way.
+ */
+export const redirect = () => optional().allowedValues('callback');
+
+/**
+ * Which redirect URI an application's sign-in request gives: the one it
+ * registered, or another, which the service must refuse.
+ */
+export const requestedRedirect = () => required().allowedValues('registered', 'other');
+
 /** Which password to log in with: the user's own, or a wrong one. Defaults to correct. */
 export const password = () => optional().allowedValues('correct', 'wrong').withDefault('correct');
