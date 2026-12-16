@@ -43,8 +43,8 @@ export default async function globalSetup() {
 
     if (users.status === 403) {
         throw new Error(`"${admin.username}" logged in, but may not list users. The user needs the `
-            + 'feral/admin role, and UI_APPLICATION_ID must be the application scoped `feral`, '
-            + 'since a session only carries the roles of its application\'s scope.');
+            + 'admin role in Feral Authentication, and UI_APPLICATION_ID must be Feral Authentication\'s id, '
+            + 'since a session only carries the roles of the application it logged in to.');
     }
     if (users.status !== 200) {
         throw new Error(`listing users as "${admin.username}" failed (${describe(users)}).`);

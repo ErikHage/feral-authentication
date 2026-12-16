@@ -4,7 +4,7 @@ import { selectField } from './select';
 /**
  * The admin pages' tables, as Playwright sees them: a Vuetify data table in
  * `main`, with an Actions column of icons. A row is found by a cell that
- * reads `key` exactly: a username, or a role's scope.
+ * reads `key` exactly: a username, or a role's name.
  *
  * Not a page driver: page drivers build one to share its locators.
  */
@@ -26,7 +26,7 @@ export function createDataTable(page) {
         /** Every cell but Actions, the one with buttons in it. */
         detailsIn: key => row(key).getByRole('cell').filter({ hasNot: page.getByRole('button') }),
 
-        /** An Actions icon, by its name: "Edit alice", "Delete feral/admin". */
+        /** An Actions icon button, by its name: "Edit alice", "Delete admin". */
         action: (key, name) => row(key).getByRole('button', { name, exact: true }),
 
         /**

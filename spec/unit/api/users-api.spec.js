@@ -99,15 +99,6 @@ describe('usersApi', () => {
             });
         });
 
-        it("fetches the logged-in user's roles", async () => {
-            axios.get.mockResolvedValue({ data: { userId: 'user-1', roles: [{ roleId: 'role-1' }] } });
-
-            const roles = await usersApi.fetchCurrentUserRoles('a-token');
-
-            expect(axios.get).toHaveBeenCalledWith(`${baseUrl}/users/current/roles`, auth);
-            expect(roles).toEqual({ userId: 'user-1', roles: [{ roleId: 'role-1' }] });
-        });
-
         it("updates only the logged-in user's first and last name", async () => {
             axios.put.mockResolvedValue({ data: { userId: 'user-1' } });
 
@@ -167,61 +158,5 @@ describe('usersApi', () => {
         await usersApi.deleteUser('a-token', 'user-1');
 
         expect(axios.delete).toHaveBeenCalledWith(`${baseUrl}/users/user-1`, auth);
-    });
-
-    describe('roles', () => {
-        it("fetches a user's roles", async () => {
-            axios.get.mockResolvedValue({ data: { roles: [{ roleId: 'role-1' }] } });
-
-            const roles = await usersApi.fetchUserRoles('a-token', 'user-1');
-
-            expect(axios.get).toHaveBeenCalledWith(`${baseUrl}/users/user-1/roles`, auth);
-            expect(roles).toEqual({ roles: [{ roleId: 'role-1' }] });
-        });
-
-        it("sets a user's roles", async () => {
-            axios.post.mockResolvedValue({ data: {} });
-
-            await usersApi.setUserRoles('a-token', 'user-1', ['role-1', 'role-2']);
-
-            expect(axios.post).toHaveBeenCalledWith(
-                `${baseUrl}/users/user-1/roles`, { roleIds: ['role-1', 'role-2'] }, auth);
-        });
-
-        it("clears a user's roles", async () => {
-            axios.delete.mockResolvedValue({ data: {} });
-
-            await usersApi.clearUserRoles('a-token', 'user-1');
-
-            expect(axios.delete).toHaveBeenCalledWith(`${baseUrl}/users/user-1/roles`, auth);
-        });
-    });
-
-    describe('applications', () => {
-        it("fetches a user's applications", async () => {
-            axios.get.mockResolvedValue({ data: [{ applicationId: 'app-1' }] });
-
-            const applications = await usersApi.fetchUserApplications('a-token', 'user-1');
-
-            expect(axios.get).toHaveBeenCalledWith(`${baseUrl}/users/user-1/applications`, auth);
-            expect(applications).toEqual([{ applicationId: 'app-1' }]);
-        });
-
-        it("sets a user's applications", async () => {
-            axios.post.mockResolvedValue({ data: {} });
-
-            await usersApi.setUserApplications('a-token', 'user-1', ['app-1']);
-
-            expect(axios.post).toHaveBeenCalledWith(
-                `${baseUrl}/users/user-1/applications`, { applicationIds: ['app-1'] }, auth);
-        });
-
-        it("clears a user's applications", async () => {
-            axios.delete.mockResolvedValue({ data: {} });
-
-            await usersApi.clearUserApplications('a-token', 'user-1');
-
-            expect(axios.delete).toHaveBeenCalledWith(`${baseUrl}/users/user-1/applications`, auth);
-        });
     });
 });

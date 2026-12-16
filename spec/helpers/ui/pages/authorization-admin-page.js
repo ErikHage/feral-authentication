@@ -1,111 +1,112 @@
-import { parseDslArgs } from '@feral-auth/ts-simple-dsl';
+import { optional, parseDslArgs } from '@feral-auth/ts-simple-dsl';
 
 import { application, role, user } from '../params';
 import { shellComponents, routedPageSteps } from './routed-page';
 
 /**
- * The authorization admin page, in words. The grant steps choose the user
- * first. The steps that add, cancel or save work on the user chosen with
- * `chooseUser`, who stays chosen after a save.
+ * The authorization admin page, in words. Each change step chooses the user
+ * first, and saves at once.
+ *
+ * A role step names a role the test added, by alias; or an existing one by
+ * its name, with the `application` it belongs to, e.g. `'role: admin',
+ * 'application: Feral Authentication'`.
  */
 export function createAuthorizationAdminPage(world, driver) {
     const usernameOf = alias => world.credentialsFor(alias).username;
-
-    // A role the test added, or an existing one named `scope/title`
-    const roleLabelOf = alias => {
-        if (alias.includes('/')) {
-            return alias;
-        }
-        const { scope, title } = world.roleNamed(alias);
-        return `${scope}/${title}`;
-    };
+    const roleParams = () => ({ user: user(), role: role(), application: optional() });
+    const roleOf = params => world.roleOf(
+        params.role, params.application === undefined ? undefined : world.applicationNameOf(params.application));
 
     return {
         ...shellComponents(world),
         ...routedPageSteps(driver),
 
-        /** Gives the `user` the `role`, through the Manage Roles card. */
-        async grantRole(...args) {
-            const params = parseDslArgs(args, { user: user(), role: role() });
-
-            await driver.grantRole(usernameOf(params.user), roleLabelOf(params.role));
-        },
-
-        /** Gives the `user` the `application`, through the Manage Applications card. */
-        async grantApplication(...args) {
-            const params = parseDslArgs(args, { user: user(), application: application() });
-
-            await driver.grantApplication(usernameOf(params.user), world.applicationNameOf(params.application));
-        },
-
-        /** Chooses the `user`, whose applications and roles the next steps change. */
+        /** Chooses the `user` from the list beside their access. */
         async chooseUser(...args) {
             const params = parseDslArgs(args, { user: user() });
 
             await driver.chooseUser(usernameOf(params.user));
         },
 
-        /** Adds the `application` to the chosen user's, without saving. */
-        async addApplication(...args) {
-            const params = parseDslArgs(args, { application: application() });
+        /** Reached from the users page's Manage access: the page shows the `user`'s access. */
+        async checkShowsUser(...args) {
+            const params = parseDslArgs(args, { user: user() });
 
-            await driver.addApplication(world.applicationNameOf(params.application));
+            await driver.showsUser(usernameOf(params.user));
         },
 
-        /** Adds the `role` to the chosen user's, without saving. */
-        async addRole(...args) {
-            const params = parseDslArgs(args, { role: role() });
+        /** Gives the `user` access to the `application`, through Grant an application. */
+        async grantApplication(...args) {
+            const params = parseDslArgs(args, { user: user(), application: application() });
 
-            await driver.addRole(roleLabelOf(params.role));
+            await driver.grantApplication(usernameOf(params.user), world.applicationNameOf(params.application));
         },
 
-        /** Presses Cancel in the Manage Roles card. No parameters. */
-        async cancelRoles(...args) {
-            parseDslArgs(args, {});
+        /** Removes the `user`'s access to the `application`, confirming in the Remove access dialog. */
+        async removeAccess(...args) {
+            const params = parseDslArgs(args, { user: user(), application: application() });
 
-            await driver.cancelRoles();
+            await driver.removeAccess(usernameOf(params.user), world.applicationNameOf(params.application));
         },
 
-        /** Presses Save in the Manage Roles card. No parameters. */
-        async saveRoles(...args) {
-            parseDslArgs(args, {});
+        /** Gives the `user` the `role`, by its switch. The user has its application already. */
+        async grantRole(...args) {
+            const params = parseDslArgs(args, roleParams());
 
-            await driver.saveRoles();
+            await driver.grantRole(usernameOf(params.user), roleOf(params));
         },
 
-        /** After `saveRoles`: the `role` is saved, and the user is still chosen. */
-        async checkRoleIsSaved(...args) {
-            const params = parseDslArgs(args, { role: role() });
+        /** Takes the `role` from the `user`, by its switch. */
+        async removeRole(...args) {
+            const params = parseDslArgs(args, roleParams());
 
-            await driver.showsTheSavedRoleKeepingTheUser(roleLabelOf(params.role));
+            await driver.removeRole(usernameOf(params.user), roleOf(params));
         },
 
-        /** The `role` added without saving is gone, and the user is still chosen. */
-        async checkRoleIsNotAdded(...args) {
-            const params = parseDslArgs(args, { role: role() });
-
-            await driver.dropsTheRoleKeepingTheUser(roleLabelOf(params.role));
-        },
-
-        /** The `application` added without saving is still there. */
-        async checkApplicationIsStillAdded(...args) {
-            const params = parseDslArgs(args, { application: application() });
-
-            await driver.stillAddsApplication(world.applicationNameOf(params.application));
-        },
-
-        /** Choosing the `user` shows they have the `role`. */
-        async checkUserHasRole(...args) {
-            const params = parseDslArgs(args, { user: user(), role: role() });
-
-            await driver.showsRole(usernameOf(params.user), roleLabelOf(params.role));
-        },
-
-        /** Choosing the `user` shows they have the `application`. */
+        /** Opening the page afresh shows the `user` with access to the `application`. */
         async checkUserHasApplication(...args) {
             const params = parseDslArgs(args, { user: user(), application: application() });
 
             await driver.showsApplication(usernameOf(params.user), world.applicationNameOf(params.application));
+        },
+
+        /** Opening the page afresh shows the `user` without access to the `application`. */
+        async checkUserLacksApplication(...args) {
+            const params = parseDslArgs(args, { user: user(), application: application() });
+
+            await driver.showsNoAccessTo(usernameOf(params.user), world.applicationNameOf(params.application));
+        },
+
+        /** Opening the page afresh shows the `user` holding the `role`. */
+        async checkUserHasRole(...args) {
+            const params = parseDslArgs(args, roleParams());
+
+            await driver.showsRole(usernameOf(params.user), roleOf(params), true);
+        },
+
+        /** Opening the page afresh shows the `user` not holding the `role`. */
+        async checkUserLacksRole(...args) {
+            const params = parseDslArgs(args, roleParams());
+
+            await driver.showsRole(usernameOf(params.user), roleOf(params), false);
+        },
+
+        /**
+         * On the logged-in admin's own access, the `user`: their admin role
+         * and their access to the `application`, this service's, are
+         * locked, saying why.
+         */
+        async checkOwnAdminAccessIsLocked(...args) {
+            const params = parseDslArgs(args, { user: user(), application: application() });
+
+            await driver.locksOwnAdminAccess(usernameOf(params.user), world.applicationNameOf(params.application));
+        },
+
+        /** Another admin, the `user`: their admin role and access to the `application` can be changed. */
+        async checkAdminAccessIsOpen(...args) {
+            const params = parseDslArgs(args, { user: user(), application: application() });
+
+            await driver.leavesAdminAccessOpen(usernameOf(params.user), world.applicationNameOf(params.application));
         },
     };
 }

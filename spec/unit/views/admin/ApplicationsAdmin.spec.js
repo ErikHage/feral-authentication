@@ -9,11 +9,11 @@ import { useApplicationsStore, useKeysStore } from '@/store';
 
 const feral = {
     applicationId: 'app-1', applicationName: 'Feral', applicationUrl: 'https://feral.test',
-    scope: 'feral', keyPairId: 'key-2', previousKeyPairId: 'key-1',
+    keyPairId: 'key-2', previousKeyPairId: 'key-1',
 };
 const harvest = {
     applicationId: 'app-2', applicationName: 'Harvest', applicationUrl: 'https://harvest.test',
-    scope: 'harvest', keyPairId: 'key-1', previousKeyPairId: null,
+    keyPairId: 'key-1', previousKeyPairId: null,
 };
 const keys = [
     { keyId: 'key-1', keyName: 'first', algorithm: 'RS256' },
@@ -67,10 +67,10 @@ describe('ApplicationsAdmin', () => {
         const { wrapper } = await mountPage();
 
         expect(tableHeaders(wrapper)).toEqual(
-            ['Application Name', 'Application Url', 'Scope', 'Key Id', 'Prev Key Id', 'Actions']);
+            ['Application Name', 'Application Url', 'Key Id', 'Prev Key Id', 'Actions']);
         expect(tableRows(wrapper)).toEqual([
-            ['Feral', 'https://feral.test', 'feral', 'key-2', 'key-1', ''],
-            ['Harvest', 'https://harvest.test', 'harvest', 'key-1', '', ''],
+            ['Feral', 'https://feral.test', 'key-2', 'key-1', ''],
+            ['Harvest', 'https://harvest.test', 'key-1', '', ''],
         ]);
     });
 
@@ -105,8 +105,8 @@ describe('ApplicationsAdmin', () => {
 
             const dialog = await openAddDialog(wrapper);
 
-            expect(['Name', 'Url', 'Scope'].map(label => inputLabelled(dialog, label).element.value))
-                .toEqual(['', '', '']);
+            expect(['Name', 'Url'].map(label => inputLabelled(dialog, label).element.value))
+                .toEqual(['', '']);
             expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('options')).toEqual(keys);
         });
 
@@ -123,7 +123,6 @@ describe('ApplicationsAdmin', () => {
             const dialog = await openAddDialog(wrapper);
             await inputLabelled(dialog, 'Name').setValue('Recipes');
             await inputLabelled(dialog, 'Url').setValue('https://recipes.test');
-            await inputLabelled(dialog, 'Scope').setValue('recipes');
             await wrapper.findComponent({ name: 'FrAutocomplete' }).setValue('key-2');
             // Create is enabled once the form has validated
             await flushPromises();
@@ -131,7 +130,7 @@ describe('ApplicationsAdmin', () => {
             await click(buttonLabelled(dialogTitled('Add Application'), 'Create'));
 
             expect(applicationsStore.createApplication).toHaveBeenCalledWith({
-                applicationName: 'Recipes', applicationUrl: 'https://recipes.test', scope: 'recipes', keyPairId: 'key-2',
+                applicationName: 'Recipes', applicationUrl: 'https://recipes.test', keyPairId: 'key-2',
             });
             expect(applicationsStore.fetchApplications).toHaveBeenCalledTimes(2);
             expect(findDialog('Add Application')).toBeUndefined();
@@ -145,7 +144,6 @@ describe('ApplicationsAdmin', () => {
 
             await inputLabelled(dialog, 'Name').setValue('Recipes');
             await inputLabelled(dialog, 'Url').setValue('https://recipes.test');
-            await inputLabelled(dialog, 'Scope').setValue('recipes');
             await flushPromises();
             expect(create().attributes('disabled')).toBeDefined();
 
@@ -163,7 +161,7 @@ describe('ApplicationsAdmin', () => {
             expect(applicationsStore.createApplication).not.toHaveBeenCalled();
         });
 
-        it.each(['Name', 'Url', 'Scope'])('says the %s is required once it is cleared', async label => {
+        it.each(['Name', 'Url'])('says the %s is required once it is cleared', async label => {
             const { wrapper } = await mountPage();
             const dialog = await openAddDialog(wrapper);
 

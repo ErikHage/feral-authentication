@@ -32,7 +32,6 @@
         <fr-stack>
           <fr-text-field v-model="form.applicationName" label="Name" required></fr-text-field>
           <fr-text-field v-model="form.applicationUrl" label="Url" required></fr-text-field>
-          <fr-text-field v-model="form.scope" label="Scope" required></fr-text-field>
           <fr-autocomplete
               v-model="form.keyPairId"
               :options="availableKeys"
@@ -75,13 +74,11 @@ export default {
       form: {
         applicationName: '',
         applicationUrl: '',
-        scope: '',
         keyPairId: '',
       },
       columns: [
         { label: 'Application Name', key: 'applicationName' },
         { label: 'Application Url', key: 'applicationUrl' },
-        { label: 'Scope', key: 'scope' },
         { label: 'Key Id', key: 'keyPairId' },
         { label: 'Prev Key Id', key: 'previousKeyPairId' },
         { label: 'Actions', key: 'actions', sortable: false },
@@ -118,7 +115,6 @@ export default {
       this.form = {
         applicationName: '',
         applicationUrl: '',
-        scope: '',
         keyPairId: '',
       };
     },

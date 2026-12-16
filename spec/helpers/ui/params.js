@@ -9,9 +9,9 @@ import { optional, required } from '@feral-auth/ts-simple-dsl';
 export const user = () => required();
 
 /**
- * A role the test added, by its alias, which is also its title. Where a step
- * only uses a role, it can also name an existing one as `scope/title`, e.g.
- * `feral/admin`.
+ * A role the test added, by its alias, which starts its name. Where a step
+ * only uses a role, it can also name an existing one as it is, e.g. `admin`,
+ * with the step's `application` saying whose role it is.
  */
 export const role = () => required();
 

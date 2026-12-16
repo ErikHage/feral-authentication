@@ -10,7 +10,6 @@ import ApplicationPicker from "@/views/dashboard/ApplicationPicker.vue";
 
 import ActiveSessions from "@/views/dashboard/ActiveSessions.vue";
 import AdminPage from "@/views/AdminPage.vue";
-import RolesAdmin from "@/views/admin/RolesAdmin.vue";
 import UsersAdmin from "@/views/admin/UsersAdmin.vue";
 import AuthorizationAdmin from "@/views/admin/AuthorizationAdmin.vue";
 import KeysAdmin from "@/views/admin/KeysAdmin.vue";
@@ -74,19 +73,11 @@ const routes = [
         name: views.admin.name,
         component: AdminPage,
         // As the dashboard does
-        redirect: { name: 'RolesAdmin' },
+        redirect: { name: 'UsersAdmin' },
         meta: {
             requiresAuthenticated: true,
         },
         children: [
-            {
-                path: 'roles',
-                name: 'RolesAdmin',
-                component: RolesAdmin,
-                meta: {
-                    requiresAuthenticated: true,
-                },
-            },
             {
                 path: 'users',
                 name: 'UsersAdmin',
@@ -96,7 +87,8 @@ const routes = [
                 },
             },
             {
-                path: 'authorization',
+                // The user whose access is shown, once one is chosen
+                path: 'authorization/:userId?',
                 name: 'AuthorizationAdmin',
                 component: AuthorizationAdmin,
                 meta: {

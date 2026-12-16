@@ -46,16 +46,6 @@ async function fetchCurrentUser(token) {
     return toUser(response.data);
 }
 
-async function fetchCurrentUserRoles(token) {
-    const response = await axios.get(`${feralAuthenticationServiceUrl.v0}/users/current/roles`, {
-        headers: {
-            'x-feral-auth-token': token,
-        },
-    });
-
-    return response.data;
-}
-
 // Only the names: the rest of a user's details aren't theirs to change
 async function updateCurrentUser(token, { firstName, lastName }) {
     const response = await axios.put(`${feralAuthenticationServiceUrl.v0}/users/current`,
@@ -114,85 +104,12 @@ async function deleteUser(token, userId) {
     });
 }
 
-async function fetchUserRoles(token, userId) {
-    const response = await axios.get(`${feralAuthenticationServiceUrl.v0}/users/${userId}/roles`,
-        {
-            headers: {
-                'x-feral-auth-token': token,
-            },
-        });
-    console.log('user roles', response.data);
-    return response.data;
-}
-
-async function setUserRoles(token, userId, roleIds) {
-    await axios.post(`${feralAuthenticationServiceUrl.v0}/users/${userId}/roles`,
-        {
-            roleIds,
-        },
-        {
-            headers: {
-                'x-feral-auth-token': token,
-            },
-        });
-}
-
-async function clearUserRoles(token, userId) {
-    await axios.delete(`${feralAuthenticationServiceUrl.v0}/users/${userId}/roles`,
-        {
-            headers: {
-                'x-feral-auth-token': token,
-            },
-        });
-}
-
-async function fetchUserApplications(token, userId) {
-    const response = await axios.get(`${feralAuthenticationServiceUrl.v0}/users/${userId}/applications`,
-        {
-            headers: {
-                'x-feral-auth-token': token,
-            },
-        });
-    console.log('user applications', response.data);
-    return response.data;
-}
-
-async function setUserApplications(token, userId, applicationIds) {
-    await axios.post(`${feralAuthenticationServiceUrl.v0}/users/${userId}/applications`,
-        {
-            applicationIds,
-        },
-        {
-            headers: {
-                'x-feral-auth-token': token,
-            },
-        });
-}
-
-async function clearUserApplications(token, userId) {
-    await axios.delete(`${feralAuthenticationServiceUrl.v0}/users/${userId}/applications`,
-        {
-            headers: {
-                'x-feral-auth-token': token,
-            },
-        });
-}
-
 export default {
     fetchUsers,
     fetchUser,
     fetchCurrentUser,
-    fetchCurrentUserRoles,
     updateCurrentUser,
     addUser,
     updateUser,
     deleteUser,
-
-    fetchUserRoles,
-    setUserRoles,
-    clearUserRoles,
-
-    fetchUserApplications,
-    setUserApplications,
-    clearUserApplications,
 };

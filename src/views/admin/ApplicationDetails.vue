@@ -1,6 +1,6 @@
 <template>
   <fr-page v-if="applicationDetails" title="Application Details">
-    <LoadErrors :messages="[applicationsLoadError, keysLoadError]"/>
+    <LoadErrors :messages="[applicationsLoadError, keysLoadError, rolesLoadError]"/>
     <fr-card>
       <fr-form v-model="formValid">
         <fr-stack>
@@ -18,11 +18,6 @@
               required
               v-model="applicationDetails.applicationUrl"
               label="Application Landing Page"
-          ></fr-text-field>
-          <fr-text-field
-              required
-              v-model="applicationDetails.scope"
-              label="Roles Scope"
           ></fr-text-field>
           <fr-text-field
               disabled
@@ -78,6 +73,65 @@
       </template>
     </fr-card>
 
+    <fr-card padding="none">
+      <fr-data-table
+          title="Roles"
+          :columns="roleColumns"
+          :items="roles"
+          item-value="roleId"
+          :loading="rolesLoading"
+      >
+        <template #actions>
+          <fr-btn @click="openRoleDialog()">Add</fr-btn>
+        </template>
+        <template #cell.actions="{ item }">
+          <fr-icon-btn icon="mdi-pencil" :label="`Edit ${item.name}`" @click="openRoleDialog(item)"/>
+          <fr-tooltip :text="isAdminRole(item) ? 'Every admin page needs this role' : ''">
+            <fr-icon-btn
+                icon="mdi-delete"
+                :label="`Delete ${item.name}`"
+                :disabled="isAdminRole(item)"
+                @click="askToDeleteRole(item)"
+            />
+          </fr-tooltip>
+        </template>
+      </fr-data-table>
+    </fr-card>
+
+    <fr-dialog
+        v-model="roleDialog"
+        :title="roleForm.roleId ? 'Edit Role' : 'Add Role'"
+        confirm-text="Save"
+        :confirm-disabled="!roleFormValid"
+        @cancel="roleDialog = false"
+        @confirm="saveRole"
+    >
+      <fr-form ref="roleForm" v-model="roleFormValid">
+        <fr-stack>
+          <fr-text-field
+              v-model="roleForm.name"
+              label="Name"
+              required
+              :rules="roleNameRules"
+              :disabled="isAdminRole(roleForm)"
+              :hint="isAdminRole(roleForm) ? 'Every admin page needs this role, by this name' : 'Such as users_read'"
+          ></fr-text-field>
+          <fr-textarea v-model="roleForm.description" label="Description" required></fr-textarea>
+        </fr-stack>
+      </fr-form>
+    </fr-dialog>
+
+    <fr-confirmation-dialog
+        v-model="deleteRoleDialog"
+        title="Delete Role"
+        :message="roleToDelete && `Delete the role ${roleToDelete.name}? Everyone who holds it loses it, and their sessions in ${savedDetails.applicationName} end now. This cannot be undone.`"
+        cancel-text="Cancel"
+        confirm-text="Delete"
+        confirm-color="danger"
+        @confirm="deleteChosenRole"
+        @cancel="roleToDelete = null"
+    />
+
     <fr-dialog
         v-model="dialog"
         title="Choose New Key"
@@ -102,9 +156,10 @@
 <script>
 import { mapActions, mapState } from "pinia";
 
-import { useApplicationsStore, useKeysStore } from "@/store";
+import { useApplicationsStore, useKeysStore, useRolesStore } from "@/store";
 import {
-  FrAutocomplete, FrBtn, FrCard, FrDialog, FrForm, FrPage, FrStack, FrTextField,
+  FrAutocomplete, FrBtn, FrCard, FrConfirmationDialog, FrDataTable, FrDialog, FrForm, FrIconBtn,
+  FrPage, FrStack, FrTextField, FrTextarea, FrTooltip,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 
@@ -112,7 +167,8 @@ export default {
   name: "ApplicationDetails",
 
   components: {
-    LoadErrors, FrAutocomplete, FrBtn, FrCard, FrDialog, FrForm, FrPage, FrStack, FrTextField,
+    LoadErrors, FrAutocomplete, FrBtn, FrCard, FrConfirmationDialog, FrDataTable, FrDialog, FrForm,
+    FrIconBtn, FrPage, FrStack, FrTextField, FrTextarea, FrTooltip,
   },
 
   data() {
@@ -129,12 +185,27 @@ export default {
       form: {
         newKeyId: '',
       },
+      roleDialog: false,
+      roleFormValid: null,
+      roleForm: { roleId: null, name: '', description: '' },
+      roleToDelete: null,
+      deleteRoleDialog: false,
+      // As the service checks it: tokens carry the name, and code compares it
+      roleNameRules: [
+        value => /^[a-z][a-z0-9_]*$/.test(value ?? '')
+            || 'Lower case letters, digits and underscores, starting with a letter',
+      ],
+      roleColumns: [
+        { label: 'Name', key: 'name' },
+        { label: 'Description', key: 'description' },
+        { label: 'Actions', key: 'actions', sortable: false },
+      ],
     };
   },
 
   computed: {
     isChanged() {
-      return ['applicationName', 'applicationUrl', 'scope']
+      return ['applicationName', 'applicationUrl']
           .some(field => this.applicationDetails[field] !== this.savedDetails[field]);
     },
 
@@ -145,6 +216,10 @@ export default {
     ...mapState(useKeysStore, [
       'availableKeys', 'keysLoadError',
     ]),
+
+    ...mapState(useRolesStore, {
+      roles: 'roles', rolesLoading: 'loading', rolesLoadError: 'rolesLoadError',
+    }),
   },
 
   methods: {
@@ -158,6 +233,53 @@ export default {
     ...mapActions(useKeysStore, [
       'fetchKeys',
     ]),
+
+    ...mapActions(useRolesStore, [
+      'fetchRolesOfApplication', 'addRole', 'updateRole', 'deleteRole',
+    ]),
+
+    // This service's own admin role, which every admin page needs
+    isAdminRole(role) {
+      return !!this.savedDetails?.isAuthenticationService && !!role.roleId
+          && this.roles.some(each => each.roleId === role.roleId && each.name === 'admin');
+    },
+
+    async openRoleDialog(role) {
+      this.roleForm = role
+          ? { roleId: role.roleId, name: role.name, description: role.description }
+          : { roleId: null, name: '', description: '' };
+      this.roleDialog = true;
+      // The dialog keeps its form between openings, so clear the last one's errors
+      await this.$nextTick();
+      this.$refs.roleForm.resetValidation();
+    },
+
+    // A failed save keeps the dialog open, to correct
+    async saveRole() {
+      if (!(await this.$refs.roleForm.validate())) {
+        return;
+      }
+      const saved = this.roleForm.roleId
+          ? await this.updateRole(this.roleForm)
+          : await this.addRole(this.savedDetails.applicationId, this.roleForm);
+      if (saved) {
+        this.roleDialog = false;
+        await this.fetchRolesOfApplication(this.savedDetails.applicationId);
+      }
+    },
+
+    askToDeleteRole(role) {
+      this.roleToDelete = role;
+      this.deleteRoleDialog = true;
+    },
+
+    async deleteChosenRole() {
+      const role = this.roleToDelete;
+      this.roleToDelete = null;
+      if (await this.deleteRole(role)) {
+        await this.fetchRolesOfApplication(this.savedDetails.applicationId);
+      }
+    },
 
     resetForm() {
       this.form = {
@@ -182,6 +304,10 @@ export default {
       this.savedDetails = this.selectedApplication.applicationDetails;
       // An unknown id has nothing to copy, so the page stays hidden
       this.applicationDetails = this.savedDetails && { ...this.savedDetails };
+      if (!this.savedDetails) {
+        return;
+      }
+      await this.fetchRolesOfApplication(this.savedDetails.applicationId);
 
       this.currentKeyDetails = this.availableKeys.find(key => key.keyId === this.applicationDetails.keyPairId);
       this.previousKeyDetails = this.availableKeys.find(key => key.keyId === this.applicationDetails.previousKeyPairId);

@@ -10,18 +10,18 @@ npm run test:ui
 ./stop-feral-authentication.sh
 ```
 
-The suite logs in as `feral-test-admin`, a local-only admin that the service's `scripts/init-test-data.sql` seeds. Copy `spec/helpers/ui/.env.ui.example` to `spec/helpers/ui/.env.ui` (gitignored), and fill in `UI_ADMIN_PASSWORD`. The user needs the `feral/admin` role and at least one application. Never use a real user's account: one that also exists on the live service would let a misdirected run log in there.
+The suite logs in as `feral-test-admin`, a local-only admin that the service's `scripts/init-test-data.sql` seeds. Copy `spec/helpers/ui/.env.ui.example` to `spec/helpers/ui/.env.ui` (gitignored), and fill in `UI_ADMIN_PASSWORD`. The user needs access to Feral Authentication and its `admin` role. Never use a real user's account: one that also exists on the live service would let a misdirected run log in there.
 
 Any value can also be set from the shell, which wins over the file:
 - `UI_APP_URL` (default `http://localhost:5173/auth/`)
 - `UI_AUTH_SERVICE_URL` (default `http://localhost:8003/api/feral-authentication-service/v0`)
-- `UI_APPLICATION_ID` (default: the app's own `VITE_APPLICATION_ID`, the application scoped `feral`)
+- `UI_APPLICATION_ID` (default: the app's own `VITE_APPLICATION_ID`, Feral Authentication's id)
 
 A preflight runs before any test. It checks that the service answers, that the admin can log in and list users, that the app answers, and that the page sees the service's answers (a CORS refusal hides them). If any of that fails, it stops with a message naming the fix.
 
 ## Safety: local services only
 
-The suite adds users, keys and applications, and grants users `feral/admin`. It must never run against the live service. Logging in as a local-only admin means a stray run fails at login, and three guards stop it before then:
+The suite adds users, keys, applications and roles, and grants users the `admin` role. It must never run against the live service. Logging in as a local-only admin means a stray run fails at login, and three guards stop it before then:
 
 1. **Local URLs only.** `setup/config.js` refuses a `UI_APP_URL` or `UI_AUTH_SERVICE_URL` whose host isn't `localhost`, `127.0.0.1` or `[::1]`.
 2. **The preflight checks where the app logs in.** The app in the browser calls whichever service it was built with, not `UI_AUTH_SERVICE_URL`. A production build (`vite build`, `vite preview`, `npm run serve`) reads `.env.production`, which names the live service. So the preflight logs in through the page, as a user who doesn't exist, and stops the run unless the request went to `UI_AUTH_SERVICE_URL`.
@@ -51,7 +51,7 @@ helpers/ui/drivers/assertions.js the only importer of expect
 - `helpers/ui/world.js` holds what a spec has named, shared by every page object in a test, and the drivers.
 - `helpers/ui/params.js` holds shared parameter declarations.
 - `helpers/ui/setup/` holds the config and the preflight.
-- `helpers/ui/support/service-client.js` is the only place that calls `fetch`. The preflight uses it, and so does cleanup, which deletes the users and roles a test added.
+- `helpers/ui/support/service-client.js` is the only place that calls `fetch`. The preflight uses it, and so does cleanup, which deletes what a test added.
 - `helpers/ui/support/network-guard.js` keeps each browser context to the local app and service (see Safety, above).
 - Steps are parsed with [`@feral-auth/ts-simple-dsl`](https://github.com/ErikHage/ts-simple-dsl).
 
@@ -60,7 +60,7 @@ helpers/ui/drivers/assertions.js the only importer of expect
 - `breadcrumbs`: the trail in the toolbar, section then page (`goToSection`, `checkLeadsToPage`), Applications then an application on its details (`goToApplications`, `checkLeadsToApplication`), and the last crumb alone on a phone (`checkShowsOnlyPage`). Vuetify disables the last crumb, so only the crumbs before it can be followed;
 - `nav`: the side drawer, with a `goTo…` step for each page, the rail steps (`collapseToRail`, `expand`, `checkIsRail`, `checkIsExpanded`), and `checkIsAbsent` for a visitor. The User group's Applications link is "My Applications" (`goToMyApplications`), so that the admin's Applications (`goToApplications`) has a name of its own.
 
-`/admin` and `/dashboard` have no page of their own: each opens its first page, so `rolesAdminPage.openArea()` and `applicationPickerPage.openArea()` go to them.
+`/admin` and `/dashboard` have no page of their own: each opens its first page, so `usersAdminPage.openArea()` and `applicationPickerPage.openArea()` go to them.
 
 `drivers/routed-page-driver.js` checks a page by its URL and by something only that page shows. A page with nothing else to do yet gets a page object of only those steps and components, over a plain routed driver in `drivers/drivers.js`. It gets its own driver file once it has steps of its own, as every page now has.
 
@@ -68,20 +68,25 @@ helpers/ui/drivers/assertions.js the only importer of expect
 
 **What a test adds is made up, and deleted afterwards.**
 - `usersAdminPage.addUser('user: bob')` adds a user through the page, with details unique to the run (the username is `ui-bob-<random>`).
-- `rolesAdminPage.addRole('role: tester')` adds a role titled `tester`, under the scope `ui-<random>`.
 - `keysAdminPage.generateKey('key: signing', 'algorithm: RS256')` generates a key pair named `ui-signing-<random>`, signing with RS256 or EdDSA. The algorithm is required, so a test says which kind of key it depends on. A key picker names each option for the key's name and algorithm, so choosing a key there also checks that the picker shows the algorithm.
-- `applicationsAdminPage.addApplication('application: game', 'key: signing')` adds an application named `ui-game-<random>`, under the scope `ui-<random>`. Its URL is made up (`https://ui-game-<random>.example.test/`). The single sign-on driver answers for it, so the browser can land there.
+- `applicationsAdminPage.addApplication('application: game', 'key: signing')` adds an application named `ui-game-<random>`. Its URL is made up (`https://ui-game-<random>.example.test/`). The single sign-on driver answers for it, so the browser can land there.
+- `applicationDetailsPage.addRole('application: game', 'role: player')` adds a role to the application whose details are shown, named `ui_player_<random>`. A role name is lower case letters, digits and underscores, so the alias must be too.
 
-The world remembers each one under its alias, so later steps can name it. When the test ends, pass or fail, the world deletes everything it named, newest first, over the API, as the admin. It clears a user's roles and applications first, since the service's tables don't cascade. It finds an application by its scope, which no test changes, so one a test renamed is still found. Key pairs go last: the service refuses to delete one an application still uses. A spec never cleans up for itself.
+The world remembers each one under its alias, so later steps can name it. When the test ends, pass or fail, the world deletes everything it named, newest first, over the API, as the admin. Deleting a user, role or application deletes its grants with it, so nothing a test granted stays behind, even a grant to the admin. A role goes before its application, which the service refuses to delete while it has roles: the role was added later, so newest first does that. Cleanup finds an application by its URL, which no test changes, so one a test renamed is still found. Key pairs go last: the service refuses to delete one an application still uses. A spec never cleans up for itself.
 
 Anything a failed cleanup leaves behind has a `ui-` name:
 
 ```sql
 SELECT key_id, key_name, date_created FROM key_pairs WHERE key_name LIKE 'ui-%';
 SELECT application_id, application_name, date_created FROM applications WHERE application_name LIKE 'ui-%';
+SELECT role_id, application_id, name FROM roles WHERE name LIKE 'ui\_%';
 ```
 
-Steps that only use a role or an application can name existing ones: `'role: feral/admin'` (scope/title), and `'application: Feral Authentication'` (its listed name).
+Steps that only use a role or an application can name existing ones: `'application: Feral Authentication'` (its listed name), and a role by its name with the application it belongs to, `'role: admin', 'application: Feral Authentication'`.
+
+**Every login goes through Feral Authentication.** A user the test adds can log in only once they have access to it, so a test that logs in as one grants it first (`authorizationAdminPage.grantApplication('user: bob', 'application: Feral Authentication')`). Granting a user any other application grants Feral Authentication too, when they lack it.
+
+**Changes on the authorization page save at once.** Each one reloads the user's access, and the driver waits for that reload (`drivers/service-calls.js`), so the next step doesn't act under it. A check opens the page afresh, by its URL, so it reads what the service holds.
 
 **Switching users: wait for the logout.** After `appBar.logOut()`, check `loginPage.checkIsShown()` before logging in as someone else: logging out has finished once the login page shows. Logging out clears the app's stores, so the next user starts from nothing, without a reload.
 
@@ -89,7 +94,7 @@ Steps that only use a role or an application can name existing ones: `'role: fer
 
 **Checking that something is absent.** A page that shows nothing looks the same before its data arrives as after. A driver checking for absence first waits for the service call that would have filled the page to be answered (`drivers/service-calls.js` records the app's calls from the start of each test), then reads the page once.
 
-The admin tables show 10 rows a page, in no particular order, so their drivers switch to showing all rows first (`drivers/data-table.js`). Selects that list many options render only those in view, so a driver opens one and scrolls its menu until the option is there. Typing would bring it into view too, but it selects every option that matches on the way.
+The admin tables show 10 rows a page, in no particular order, so their drivers switch to showing all rows first (`drivers/data-table.js`). Selects that list many options render only those in view, so a driver opens one and scrolls its menu until the option is there. Typing would bring it into view too, but it selects every option that matches on the way. An autocomplete narrows as you type and selects nothing until an option is clicked, so a driver types into one instead (Grant an application, on the authorization page).
 
 **Navigation is checked at the destination.** A step that clicks (`loginPage.logIn(...)`) asserts nothing about where it leads. The next step checks that, by URL and heading (`applicationPickerPage.checkIsShown()`).
 

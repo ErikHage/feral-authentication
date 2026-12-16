@@ -26,6 +26,20 @@ export function createProfilePageDriver(page) {
             marker: () => personalDetails,
         }),
 
+        /** The Access card has a card for the application, each role in it a chip. */
+        async showsAccess(application, roles) {
+            const what = `showing access to ${application} with ${roles.length ? roles.join(', ') : 'no roles'}`;
+            const card = main.getByRole('region', { name: application, exact: true });
+
+            await expectVisible(card, what);
+            for (const role of roles) {
+                await expectVisible(card.getByText(role, { exact: true }), what);
+            }
+            if (roles.length === 0) {
+                await expectVisible(card.getByText('No roles', { exact: true }), what);
+            }
+        },
+
         async showsUser({ firstName, lastName, username, email }) {
             const what = `showing ${username} their profile`;
 

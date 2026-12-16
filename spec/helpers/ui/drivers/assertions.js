@@ -53,6 +53,11 @@ export async function expectPressed(locator, what) {
     await expect(locator, failureMessage(what, `${locator} to be pressed`)).toHaveAttribute('aria-pressed', 'true');
 }
 
+/** A checkbox or switch that is on (`checked` true) or off. */
+export async function expectChecked(locator, checked, what) {
+    await expect(locator, failureMessage(what, `${locator} to be ${checked ? 'on' : 'off'}`)).toBeChecked({ checked });
+}
+
 export async function expectEnabled(locator, what) {
     await expect(locator, failureMessage(what, `${locator} to be enabled`)).toBeEnabled();
 }

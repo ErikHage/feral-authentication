@@ -21,11 +21,10 @@ export function createApplicationsAdminPageDriver(page) {
             marker: main => main.getByText('Manage Applications', { exact: true }),
         }),
 
-        async addApplication({ applicationName, applicationUrl, scope }, key) {
+        async addApplication({ applicationName, applicationUrl }, key) {
             await addButton.click();
             await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(applicationName);
             await dialog.getByLabel('Url').fill(applicationUrl);
-            await dialog.getByLabel('Scope').fill(scope);
             await chooseKey(page, selectField(page, dialog, 'Key'), key);
             await dialog.getByRole('button', { name: 'Create' }).click();
         },
@@ -38,16 +37,16 @@ export function createApplicationsAdminPageDriver(page) {
             const what = 'creating an application from an empty form';
 
             await expectValue(dialog.getByRole('textbox', { name: 'Name', exact: true }), '', what);
-            await expectValue(dialog.getByLabel('Scope'), '', what);
+            await expectValue(dialog.getByLabel('Url'), '', what);
             await expectDisabled(dialog.getByRole('button', { name: 'Create' }), what);
         },
 
         /** A new application: a key id, and no previous one. */
-        async listsNewApplication({ applicationName, applicationUrl, scope }) {
+        async listsNewApplication({ applicationName, applicationUrl }) {
             const what = `listing the application ${applicationName}`;
 
             await table.showRow(applicationName, what);
-            await expectText(table.detailsIn(applicationName), [applicationName, applicationUrl, scope, uuid, ''], what);
+            await expectText(table.detailsIn(applicationName), [applicationName, applicationUrl, uuid, ''], what);
         },
 
         async openDetails(applicationName) {

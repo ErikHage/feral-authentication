@@ -1,6 +1,7 @@
 import {
-    expectCount, expectDisabled, expectEnabled, expectMessageShown, expectUrl, expectValue, expectVisible,
+    expectCount, expectDisabled, expectEnabled, expectMessageShown, expectText, expectUrl, expectValue, expectVisible,
 } from './assertions';
+import { createDataTable } from './data-table';
 import { messageSaying } from './messages';
 import { chooseKey, selectField } from './select';
 import { urlOf } from './urls';
@@ -8,6 +9,7 @@ import { urlOf } from './urls';
 /**
  * An application's details page, as Playwright sees it. Its path holds the
  * application's id, so it's reached from the applications page, not opened.
+ * Under the details, its roles are a table whose rows are found by name.
  */
 export function createApplicationDetailsPageDriver(page) {
     const main = page.getByRole('main');
@@ -21,8 +23,20 @@ export function createApplicationDetailsPageDriver(page) {
         return page.locator(ids.map(id => `[id="${id}"]`).join(', ')).filter({ hasText: message });
     };
 
+    const roles = createDataTable(page);
+    const addRoleButton = main.getByRole('button', { name: 'Add', exact: true });
+
     // Dialogs open outside main
     const rotateDialog = page.getByRole('dialog').filter({ hasText: 'Choose New Key' });
+    const roleDialog = page.getByRole('dialog').filter({ hasText: /Add Role|Edit Role/ });
+    const roleSaveButton = roleDialog.getByRole('button', { name: 'Save' });
+    const roleNameField = roleDialog.getByRole('textbox', { name: 'Name', exact: true });
+    const deleteRoleDialog = page.getByRole('dialog').filter({ hasText: 'Delete Role' });
+
+    async function fillRole({ name, description }) {
+        await roleNameField.fill(name);
+        await roleDialog.getByRole('textbox', { name: 'Description', exact: true }).fill(description);
+    }
     const rotateSaveButton = rotateDialog.getByRole('button', { name: 'Save' });
 
     const openRotateDialog = () => main.getByRole('button', { name: 'Rotate Key' }).click();
@@ -30,14 +44,13 @@ export function createApplicationDetailsPageDriver(page) {
 
     return {
         /** The previous key's fields show only after a rotation. */
-        async showsApplication({ applicationName, applicationUrl, scope }, key, previousKey) {
+        async showsApplication({ applicationName, applicationUrl }, key, previousKey) {
             const what = `showing the details of ${applicationName}`;
 
             await expectUrl(page, new RegExp(`^${urlOf('admin/applications/')}[0-9a-f-]{36}$`), what);
             await expectVisible(heading, what);
             await expectValue(field('Application Name'), applicationName, what);
             await expectValue(field('Application Landing Page'), applicationUrl, what);
-            await expectValue(field('Roles Scope'), scope, what);
             await expectValue(field('Key Pair Name'), key.keyName, what);
             await expectValue(field('Key Pair Algorithm'), key.algorithm, what);
             if (previousKey === undefined) {
@@ -68,6 +81,89 @@ export function createApplicationDetailsPageDriver(page) {
 
         async canRotate({ keyName }) {
             await expectEnabled(rotateSaveButton, `rotating to ${keyName}`);
+        },
+
+        async addRole(role) {
+            await addRoleButton.click();
+            await fillRole(role);
+            await roleSaveButton.click();
+        },
+
+        async openAddRoleDialog() {
+            await addRoleButton.click();
+        },
+
+        /** In the open Add Role dialog: typed, not saved. */
+        fillRole,
+
+        async cannotSaveAnEmptyRole() {
+            const what = 'saving a role from an empty form';
+
+            await expectValue(roleNameField, '', what);
+            await expectDisabled(roleSaveButton, what);
+        },
+
+        /** The name field says what a role name may be, and Save is disabled. */
+        async refusesTheRoleName(name) {
+            const what = `naming a role ${name}`;
+
+            await expectVisible(
+                roleDialog.getByText('Lower case letters, digits and underscores, starting with a letter'), what);
+            await expectDisabled(roleSaveButton, what);
+        },
+
+        async listsRole({ name, description }) {
+            const what = `listing the role ${name}`;
+
+            await roles.showRow(name, what);
+            await expectText(roles.detailsIn(name), [name, description], what);
+        },
+
+        /** The role is still listed, once. */
+        async saysTheRoleNameIsTaken({ name }) {
+            const what = `adding the role ${name} a second time`;
+
+            await expectMessageShown(messageSaying(page,
+                `Couldn't add the role ${name}: the application has a role of that name already, or this is the admin role`), what);
+            await expectCount(roles.row(name), 1, what);
+        },
+
+        async changeRoleDescription({ name }, description) {
+            await roles.showRow(name, `editing the role ${name}`);
+            await roles.action(name, `Edit ${name}`).click();
+            await roleDialog.getByRole('textbox', { name: 'Description', exact: true }).fill(description);
+            await roleSaveButton.click();
+        },
+
+        async savesTheRoleDescription({ name }, description) {
+            const what = `changing the description of ${name}`;
+
+            await expectMessageShown(messageSaying(page, `Role ${name} saved`), what);
+            await expectText(roles.detailsIn(name), [name, description], what);
+        },
+
+        async deleteRole({ name }, applicationName) {
+            await roles.showRow(name, `deleting the role ${name}`);
+            await roles.action(name, `Delete ${name}`).click();
+            await expectText(deleteRoleDialog.getByText(/^Delete the role/),
+                `Delete the role ${name}? Everyone who holds it loses it, and their sessions in ${applicationName} `
+                + 'end now. This cannot be undone.', `confirming the deletion of ${name}`);
+            await deleteRoleDialog.getByRole('button', { name: 'Delete' }).click();
+        },
+
+        /** After `deleteRole`: the row was there, so waiting for it to go is safe. */
+        async noLongerListsRole({ name }) {
+            await expectCount(roles.row(name), 0, `deleting the role ${name}`);
+        },
+
+        /** This service's admin role: delete is disabled, and the Edit dialog won't rename it. */
+        async protectsTheAdminRole() {
+            const what = "keeping this service's admin role";
+
+            await roles.showRow('admin', what);
+            await expectDisabled(roles.action('admin', 'Delete admin'), what);
+            await roles.action('admin', 'Edit admin').click();
+            await expectDisabled(roleNameField, what);
         },
 
         async changeName(applicationName) {

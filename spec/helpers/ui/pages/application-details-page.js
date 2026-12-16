@@ -1,11 +1,12 @@
 import { optional, parseDslArgs, required } from '@feral-auth/ts-simple-dsl';
 
-import { application, key } from '../params';
+import { application, key, role } from '../params';
 import { shellComponents } from './routed-page';
 
 /**
  * An application's details page, in words. It's reached from the
- * applications page, through `applicationsAdminPage.openDetails`.
+ * applications page, through `applicationsAdminPage.openDetails`. The role
+ * steps name the `application` shown, whose roles they are.
  */
 export function createApplicationDetailsPage(world, driver) {
     return {
@@ -58,6 +59,104 @@ export function createApplicationDetailsPage(world, driver) {
             const params = parseDslArgs(args, { key: key() });
 
             await driver.canRotate(world.keyNamed(params.key));
+        },
+
+        /**
+         * Adds a new `role` to the `application` through the Add Role dialog.
+         * Its name starts with the alias, and is unique to the run.
+         */
+        async addRole(...args) {
+            const params = parseDslArgs(args, { application: application(), role: role() });
+
+            await driver.addRole(world.newRole(params.role, world.applicationNameOf(params.application)));
+        },
+
+        /** Adds the `role` again, under the same name. */
+        async addRoleAgain(...args) {
+            const params = parseDslArgs(args, { role: role() });
+
+            await driver.addRole(world.roleNamed(params.role));
+        },
+
+        /** Opens the Add Role dialog, and leaves it empty. No parameters. */
+        async startAddingRole(...args) {
+            parseDslArgs(args, {});
+
+            await driver.openAddRoleDialog();
+        },
+
+        /** Types the role `name`, exactly as given, into the open Add Role dialog, without saving. */
+        async typeRoleName(...args) {
+            const params = parseDslArgs(args, { name: required() });
+
+            await driver.fillRole({ name: params.name, description: 'A role with a name to check' });
+        },
+
+        /** The Add Role dialog's Save stays disabled until it is filled in. No parameters. */
+        async checkCannotSaveRoleYet(...args) {
+            parseDslArgs(args, {});
+
+            await driver.cannotSaveAnEmptyRole();
+        },
+
+        /** After `typeRoleName`: the dialog says what a role name may be, and won't save. */
+        async checkRoleNameIsRejected(...args) {
+            const params = parseDslArgs(args, { name: required() });
+
+            await driver.refusesTheRoleName(params.name);
+        },
+
+        /** The `role` is listed with its name and description. */
+        async checkRoleIsListed(...args) {
+            const params = parseDslArgs(args, { role: role() });
+
+            await driver.listsRole(world.roleNamed(params.role));
+        },
+
+        /** After `addRoleAgain`: the second `role` was refused, as the application has one of that name. */
+        async checkDuplicateRoleIsRejected(...args) {
+            const params = parseDslArgs(args, { role: role() });
+
+            await driver.saysTheRoleNameIsTaken(world.roleNamed(params.role));
+        },
+
+        /** Gives the `role` a new `description` through the Edit Role dialog. */
+        async changeRoleDescription(...args) {
+            const params = parseDslArgs(args, { role: role(), description: required() });
+
+            await driver.changeRoleDescription(world.roleNamed(params.role), params.description);
+        },
+
+        /** After `changeRoleDescription`: the `role` is listed with the new `description`. */
+        async checkRoleDescriptionIsSaved(...args) {
+            const params = parseDslArgs(args, { role: role(), description: required() });
+
+            await driver.savesTheRoleDescription(world.roleNamed(params.role), params.description);
+        },
+
+        /** Deletes the `role`, confirming in the Delete Role dialog, which names what it ends. */
+        async deleteRole(...args) {
+            const params = parseDslArgs(args, { role: role() });
+            const details = world.roleNamed(params.role);
+
+            await driver.deleteRole(details, details.applicationName);
+        },
+
+        /** After `deleteRole`: the `role` is no longer listed. */
+        async checkRoleIsDeleted(...args) {
+            const params = parseDslArgs(args, { role: role() });
+
+            await driver.noLongerListsRole(world.roleNamed(params.role));
+        },
+
+        /**
+         * On this service's own application: its `admin` role can't be
+         * deleted or renamed. No parameters.
+         */
+        async checkAdminRoleIsProtected(...args) {
+            parseDslArgs(args, {});
+
+            await driver.protectsTheAdminRole();
         },
 
         /** Types a new name, called `name`, without saving. */

@@ -2,9 +2,9 @@ import { test } from '../../helpers/ui/ui-test';
 
 test.describe('Profile page', () => {
     // As bob, a user without the admin role, so the admin's own name is never
-    // edited
+    // edited. Every login goes through Feral Authentication, so he has that
     test.beforeEach(async ({
-        loginPage, applicationPickerPage, usersAdminPage,
+        loginPage, applicationPickerPage, usersAdminPage, authorizationAdminPage,
     }) => {
         await loginPage.open();
         await loginPage.logIn('user: admin');
@@ -12,7 +12,9 @@ test.describe('Profile page', () => {
         await applicationPickerPage.nav.goToUsers();
         await usersAdminPage.addUser('user: bob');
         await usersAdminPage.checkUserIsListed('user: bob');
-        await usersAdminPage.appBar.logOut();
+        await usersAdminPage.nav.goToAuthorization();
+        await authorizationAdminPage.grantApplication('user: bob', 'application: Feral Authentication');
+        await authorizationAdminPage.appBar.logOut();
         await loginPage.checkIsShown();
         await loginPage.logIn('user: bob');
         await applicationPickerPage.checkIsShown();
@@ -21,6 +23,10 @@ test.describe('Profile page', () => {
 
     test('shows the user their details', async ({ profilePage }) => {
         await profilePage.checkShowsUser('user: bob');
+    });
+
+    test('shows the user the applications they may log in to, with their roles in each', async ({ profilePage }) => {
+        await profilePage.checkShowsAccess('application: Feral Authentication');
     });
 
     test('saves a new first name', async ({ profilePage }) => {
@@ -50,7 +56,7 @@ test.describe('Profile page', () => {
 
 test.describe('Profile page, after switching users', () => {
     test('shows the next user to log in their own details', async ({
-        loginPage, applicationPickerPage, usersAdminPage, profilePage,
+        loginPage, applicationPickerPage, usersAdminPage, authorizationAdminPage, profilePage,
     }) => {
         await loginPage.open();
         await loginPage.logIn('user: admin');
@@ -58,7 +64,9 @@ test.describe('Profile page, after switching users', () => {
         await applicationPickerPage.nav.goToUsers();
         await usersAdminPage.addUser('user: bob');
         await usersAdminPage.checkUserIsListed('user: bob');
-        await usersAdminPage.nav.goToProfile();
+        await usersAdminPage.nav.goToAuthorization();
+        await authorizationAdminPage.grantApplication('user: bob', 'application: Feral Authentication');
+        await authorizationAdminPage.nav.goToProfile();
         await profilePage.checkIsShown();
         await profilePage.appBar.logOut();
         await loginPage.checkIsShown();

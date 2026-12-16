@@ -99,7 +99,7 @@ describe('App', () => {
             const links = wrapper.findAll('nav#app-nav a').map(link => link.attributes('aria-label'));
             expect(links).toEqual([
                 'My Applications', 'Profile', 'Sessions',
-                'Roles', 'Users', 'Authorization', 'Keys', 'Applications',
+                'Users', 'Authorization', 'Keys', 'Applications',
             ]);
         });
 
@@ -121,7 +121,7 @@ describe('App', () => {
 
             expect(crumbs.findAll('li:not([aria-hidden])').map(item => item.text())).toEqual(['Admin', 'Applications', 'Game']);
             expect(crumbs.findAll('a').map(link => link.attributes('href')))
-                .toEqual(['/admin/roles', '/admin/applications']);
+                .toEqual(['/admin/users', '/admin/applications']);
         });
 
         it("shows the user's menu, under their username from the token", async () => {

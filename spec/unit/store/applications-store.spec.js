@@ -14,8 +14,8 @@ vi.mock('@/api/applications-api', () => ({
     },
 }));
 
-const feral = { applicationId: 'app-1', applicationName: 'Feral', scope: 'feral', keyPairId: 'key-1' };
-const harvest = { applicationId: 'app-2', applicationName: 'Harvest', scope: 'harvest', keyPairId: 'key-2' };
+const feral = { applicationId: 'app-1', applicationName: 'Feral', keyPairId: 'key-1' };
+const harvest = { applicationId: 'app-2', applicationName: 'Harvest', keyPairId: 'key-2' };
 
 describe('useApplicationsStore', () => {
     let store;
@@ -103,7 +103,7 @@ describe('useApplicationsStore', () => {
     });
 
     describe('createApplication', () => {
-        const newApplication = { applicationName: 'New', applicationUrl: 'https://new.test', scope: 'new', keyPairId: 'key-1' };
+        const newApplication = { applicationName: 'New', applicationUrl: 'https://new.test', keyPairId: 'key-1' };
 
         it('creates the application with the stored token, and names it in the message', async () => {
             applicationsApi.createApplication.mockResolvedValue({ applicationId: 'app-3' });
@@ -150,7 +150,7 @@ describe('useApplicationsStore', () => {
             expect(lastMessage()).toEqual({ color: 'success', text: 'Application Feral 2 saved' });
         });
 
-        it('says another application has the name or scope, when the service finds one (409)', async () => {
+        it('says another application has the name, when the service finds one (409)', async () => {
             applicationsApi.updateApplication.mockRejectedValue(httpError(409));
 
             const saved = await store.updateApplication(changed);
@@ -158,7 +158,7 @@ describe('useApplicationsStore', () => {
             expect(saved).toBe(false);
             expect(lastMessage()).toEqual({
                 color: 'error',
-                text: "Couldn't save the application Feral 2: another application has that name or scope",
+                text: "Couldn't save the application Feral 2: another application has that name",
             });
         });
 

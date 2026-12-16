@@ -22,9 +22,6 @@ export function createNav(world, driver) {
         /** Follows the Sessions link. No parameters. */
         goToSessions: goTo('sessions'),
 
-        /** Follows the Roles link. No parameters. */
-        goToRoles: goTo('roles'),
-
         /** Follows the Users link. No parameters. */
         goToUsers: goTo('users'),
 

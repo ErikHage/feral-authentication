@@ -3,8 +3,9 @@ import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
 import { buttonLabelled, fieldLabelled, fieldLabels, inputLabelled, typeInto } from '../../../helpers/fields';
 import { dialogTitled, findDialog } from '../../../helpers/dialogs';
+import { rowWith, tableHeaders, tableRows } from '../../../helpers/tables';
 import ApplicationDetails from '@/views/admin/ApplicationDetails.vue';
-import { useApplicationsStore, useKeysStore } from '@/store';
+import { useApplicationsStore, useKeysStore, useRolesStore } from '@/store';
 
 const keys = [
     { keyId: 'key-1', keyName: 'first', algorithm: 'RS256' },
@@ -13,12 +14,14 @@ const keys = [
 ];
 const rotated = {
     applicationId: 'app-1', applicationName: 'Feral', applicationUrl: 'https://feral.test',
-    scope: 'feral', keyPairId: 'key-2', previousKeyPairId: 'key-1',
+    keyPairId: 'key-2', previousKeyPairId: 'key-1', isAuthenticationService: true,
 };
 const neverRotated = {
     applicationId: 'app-2', applicationName: 'Harvest', applicationUrl: 'https://harvest.test',
-    scope: 'harvest', keyPairId: 'key-1', previousKeyPairId: null,
+    keyPairId: 'key-1', previousKeyPairId: null, isAuthenticationService: false,
 };
+const admin = { roleId: 'role-1', applicationId: 'app-1', name: 'admin', description: 'Administers this service' };
+const usersRead = { roleId: 'role-2', applicationId: 'app-1', name: 'users_read', description: 'Reads users' };
 
 async function mountDetails(applicationId = 'app-1', { state = {} } = {}) {
     // Copies, so a test that changes a stored application can't change the next one's
@@ -26,6 +29,7 @@ async function mountDetails(applicationId = 'app-1', { state = {} } = {}) {
         initialState: {
             application: { applications: [{ ...rotated }, { ...neverRotated }], ...state },
             key: { availableKeys: keys },
+            role: { roles: [admin, usersRead] },
         },
     });
     const applicationsStore = useApplicationsStore(pinia);
@@ -41,7 +45,7 @@ async function mountDetails(applicationId = 'app-1', { state = {} } = {}) {
     });
     await flushPromises();
 
-    return { wrapper, applicationsStore, keysStore: useKeysStore(pinia) };
+    return { wrapper, applicationsStore, keysStore: useKeysStore(pinia), rolesStore: useRolesStore(pinia) };
 }
 
 async function click(target) {
@@ -58,24 +62,30 @@ describe('ApplicationDetails', () => {
         vi.restoreAllMocks();
     });
 
-    it('loads the keys and applications, then selects the one in the url', async () => {
-        const { applicationsStore, keysStore } = await mountDetails('app-2');
+    it("loads the keys and applications, then selects the one in the url and loads its roles", async () => {
+        const { applicationsStore, keysStore, rolesStore } = await mountDetails('app-2');
 
         expect(keysStore.fetchKeys).toHaveBeenCalledTimes(1);
         expect(applicationsStore.fetchApplications).toHaveBeenCalledTimes(1);
         expect(applicationsStore.selectApplication).toHaveBeenCalledWith('app-2');
+        expect(rolesStore.fetchRolesOfApplication).toHaveBeenCalledWith('app-2');
     });
 
-    it('shows the details, with only the name, landing page and scope editable', async () => {
+    it('loads no roles for an unknown application', async () => {
+        const { rolesStore } = await mountDetails('app-9');
+
+        expect(rolesStore.fetchRolesOfApplication).not.toHaveBeenCalled();
+    });
+
+    it('shows the details, with only the name and landing page editable', async () => {
         const { wrapper } = await mountDetails();
 
-        const details = ['Application Id', 'Application Name', 'Application Landing Page', 'Roles Scope', 'Key Pair Id']
+        const details = ['Application Id', 'Application Name', 'Application Landing Page', 'Key Pair Id']
             .map(label => [label, inputLabelled(wrapper, label).element.value, inputLabelled(wrapper, label).element.disabled]);
         expect(details).toEqual([
             ['Application Id', 'app-1', true],
             ['Application Name', 'Feral', false],
             ['Application Landing Page', 'https://feral.test', false],
-            ['Roles Scope', 'feral', false],
             ['Key Pair Id', 'key-2', true],
         ]);
     });
@@ -99,7 +109,7 @@ describe('ApplicationDetails', () => {
         const { wrapper } = await mountDetails('app-2');
 
         expect(fieldLabels(wrapper)).toEqual([
-            'Application Id', 'Application Name', 'Application Landing Page', 'Roles Scope',
+            'Application Id', 'Application Name', 'Application Landing Page',
             'Key Pair Id', 'Key Pair Name', 'Key Pair Algorithm',
         ]);
     });
@@ -123,11 +133,11 @@ describe('ApplicationDetails', () => {
 
     it('puts back the saved details when Reset is pressed', async () => {
         const { wrapper } = await mountDetails();
-        await typeInto(wrapper, 'Roles Scope', 'feral-2');
+        await typeInto(wrapper, 'Application Name', 'Feral 2');
 
         await click(buttonLabelled(wrapper, 'Reset'));
 
-        expect(inputLabelled(wrapper, 'Roles Scope').element.value).toBe('feral');
+        expect(inputLabelled(wrapper, 'Application Name').element.value).toBe('Feral');
     });
 
     describe('saving', () => {
@@ -140,16 +150,16 @@ describe('ApplicationDetails', () => {
         it('is possible once a valid change is typed', async () => {
             const { wrapper } = await mountDetails();
 
-            await typeInto(wrapper, 'Roles Scope', 'feral-2');
+            await typeInto(wrapper, 'Application Name', 'Feral 2');
 
             expect(buttonLabelled(wrapper, 'Save').attributes('disabled')).toBeUndefined();
         });
 
         it('is not possible once the change is typed back as it was', async () => {
             const { wrapper } = await mountDetails();
-            await typeInto(wrapper, 'Roles Scope', 'feral-2');
+            await typeInto(wrapper, 'Application Name', 'Feral 2');
 
-            await typeInto(wrapper, 'Roles Scope', 'feral');
+            await typeInto(wrapper, 'Application Name', 'Feral');
 
             expect(buttonLabelled(wrapper, 'Save').attributes('disabled')).toBeDefined();
         });
@@ -157,7 +167,6 @@ describe('ApplicationDetails', () => {
         it.each([
             ['Application Name', 'This field is required'],
             ['Application Landing Page', 'This field is required'],
-            ['Roles Scope', 'This field is required'],
         ])('is not possible with an empty %s', async (label, message) => {
             const { wrapper } = await mountDetails();
 
@@ -170,32 +179,156 @@ describe('ApplicationDetails', () => {
         it('saves the changes, then reloads', async () => {
             const { wrapper, applicationsStore } = await mountDetails();
             applicationsStore.updateApplication.mockResolvedValue(true);
-            await typeInto(wrapper, 'Roles Scope', 'feral-2');
+            await typeInto(wrapper, 'Application Name', 'Feral 2');
 
             await click(buttonLabelled(wrapper, 'Save'));
 
-            expect(applicationsStore.updateApplication).toHaveBeenCalledWith({ ...rotated, scope: 'feral-2' });
+            expect(applicationsStore.updateApplication).toHaveBeenCalledWith({ ...rotated, applicationName: 'Feral 2' });
             expect(applicationsStore.selectApplication).toHaveBeenCalledTimes(2);
         });
 
         it('keeps the change when the save fails', async () => {
             const { wrapper, applicationsStore } = await mountDetails();
             applicationsStore.updateApplication.mockResolvedValue(false);
-            await typeInto(wrapper, 'Roles Scope', 'feral-2');
+            await typeInto(wrapper, 'Application Name', 'Feral 2');
 
             await click(buttonLabelled(wrapper, 'Save'));
 
             expect(applicationsStore.selectApplication).toHaveBeenCalledTimes(1);
-            expect(inputLabelled(wrapper, 'Roles Scope').element.value).toBe('feral-2');
+            expect(inputLabelled(wrapper, 'Application Name').element.value).toBe('Feral 2');
             expect(buttonLabelled(wrapper, 'Save').attributes('disabled')).toBeUndefined();
         });
 
         it('keeps the stored application as it is until saved', async () => {
             const { wrapper, applicationsStore } = await mountDetails();
 
-            await typeInto(wrapper, 'Roles Scope', 'feral-2');
+            await typeInto(wrapper, 'Application Name', 'Feral 2');
 
-            expect(applicationsStore.applications[0].scope).toBe('feral');
+            expect(applicationsStore.applications[0].applicationName).toBe('Feral');
+        });
+    });
+
+    describe('roles', () => {
+        async function openAddRole(wrapper) {
+            await click(buttonLabelled(wrapper, 'Add'));
+            return dialogTitled('Add Role');
+        }
+
+        it("lists the application's roles", async () => {
+            const { wrapper } = await mountDetails();
+
+            expect(tableHeaders(wrapper)).toEqual(['Name', 'Description', 'Actions']);
+            expect(tableRows(wrapper)).toEqual([
+                ['admin', 'Administers this service', ''],
+                ['users_read', 'Reads users', ''],
+            ]);
+        });
+
+        it("shows why the roles couldn't be loaded", async () => {
+            const { wrapper } = await mountDetails('app-1', {});
+            useRolesStore().rolesLoadError = "Couldn't load the roles: the service failed (500)";
+            await flushPromises();
+
+            expect(wrapper.findComponent({ name: 'FrAlert' }).text()).toContain("Couldn't load the roles: the service failed (500)");
+        });
+
+        it('adds a role to the application, closes and reloads the roles', async () => {
+            const { wrapper, rolesStore } = await mountDetails();
+            rolesStore.addRole.mockResolvedValue(true);
+            const dialog = await openAddRole(wrapper);
+            await inputLabelled(dialog, 'Name').setValue('users_write');
+            await inputLabelled(dialog, 'Description').setValue('Changes users');
+            await flushPromises();
+
+            await click(buttonLabelled(dialog, 'Save'));
+
+            expect(rolesStore.addRole).toHaveBeenCalledWith('app-1', { roleId: null, name: 'users_write', description: 'Changes users' });
+            expect(rolesStore.fetchRolesOfApplication).toHaveBeenCalledTimes(2);
+            expect(findDialog('Add Role')).toBeUndefined();
+        });
+
+        it('keeps the dialog open, with what was typed, when the add fails', async () => {
+            const { wrapper, rolesStore } = await mountDetails();
+            rolesStore.addRole.mockResolvedValue(false);
+            const dialog = await openAddRole(wrapper);
+            await inputLabelled(dialog, 'Name').setValue('users_write');
+            await inputLabelled(dialog, 'Description').setValue('Changes users');
+            await flushPromises();
+
+            await click(buttonLabelled(dialog, 'Save'));
+
+            expect(rolesStore.fetchRolesOfApplication).toHaveBeenCalledTimes(1);
+            expect(inputLabelled(dialogTitled('Add Role'), 'Name').element.value).toBe('users_write');
+        });
+
+        // Tokens carry the name, and applications compare it in code
+        it.each(['Users', 'users-read', '1users', 'users read'])(
+            'refuses the name %j, saying what a name may be', async name => {
+                const { wrapper, rolesStore } = await mountDetails();
+                const dialog = await openAddRole(wrapper);
+                await inputLabelled(dialog, 'Name').setValue(name);
+                await inputLabelled(dialog, 'Description').setValue('Something');
+                await flushPromises();
+
+                await click(buttonLabelled(dialog, 'Save'));
+
+                expect(fieldLabelled(dialog, 'Name').text())
+                    .toContain('Lower case letters, digits and underscores, starting with a letter');
+                expect(rolesStore.addRole).not.toHaveBeenCalled();
+            });
+
+        it("edits a role's name and description", async () => {
+            const { wrapper, rolesStore } = await mountDetails();
+            rolesStore.updateRole.mockResolvedValue(true);
+            await click(rowWith(wrapper, 'users_read').find('[aria-label="Edit users_read"]'));
+            const dialog = dialogTitled('Edit Role');
+            expect(inputLabelled(dialog, 'Name').element.value).toBe('users_read');
+            await inputLabelled(dialog, 'Name').setValue('users_list');
+            await flushPromises();
+
+            await click(buttonLabelled(dialog, 'Save'));
+
+            expect(rolesStore.updateRole).toHaveBeenCalledWith({ roleId: 'role-2', name: 'users_list', description: 'Reads users' });
+            expect(findDialog('Edit Role')).toBeUndefined();
+        });
+
+        it("keeps this service's admin role from being renamed or deleted", async () => {
+            const { wrapper } = await mountDetails();
+
+            expect(rowWith(wrapper, 'admin').find('[aria-label="Delete admin"]').attributes('disabled')).toBeDefined();
+            await click(rowWith(wrapper, 'admin').find('[aria-label="Edit admin"]'));
+            expect(inputLabelled(dialogTitled('Edit Role'), 'Name').element.disabled).toBe(true);
+        });
+
+        it("lets another application's admin role be renamed and deleted", async () => {
+            const { wrapper } = await mountDetails('app-2');
+
+            expect(rowWith(wrapper, 'admin').find('[aria-label="Delete admin"]').attributes('disabled')).toBeUndefined();
+            await click(rowWith(wrapper, 'admin').find('[aria-label="Edit admin"]'));
+            expect(inputLabelled(dialogTitled('Edit Role'), 'Name').element.disabled).toBe(false);
+        });
+
+        it('deletes a role once confirmed, then reloads the roles', async () => {
+            const { wrapper, rolesStore } = await mountDetails();
+            rolesStore.deleteRole.mockResolvedValue(true);
+            await click(rowWith(wrapper, 'users_read').find('[aria-label="Delete users_read"]'));
+            const dialog = dialogTitled('Delete Role');
+            expect(dialog.text()).toContain('their sessions in Feral end now');
+
+            await click(buttonLabelled(dialog, 'Delete'));
+
+            expect(rolesStore.deleteRole).toHaveBeenCalledWith(usersRead);
+            expect(rolesStore.fetchRolesOfApplication).toHaveBeenCalledTimes(2);
+        });
+
+        it('deletes nothing when cancelled', async () => {
+            const { wrapper, rolesStore } = await mountDetails();
+            await click(rowWith(wrapper, 'users_read').find('[aria-label="Delete users_read"]'));
+
+            await click(buttonLabelled(dialogTitled('Delete Role'), 'Cancel'));
+
+            expect(rolesStore.deleteRole).not.toHaveBeenCalled();
+            expect(findDialog('Delete Role')).toBeUndefined();
         });
     });
 

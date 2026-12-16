@@ -7,7 +7,6 @@ import ApplicationPicker from '@/views/dashboard/ApplicationPicker.vue';
 import UserProfile from '@/views/dashboard/UserProfile.vue';
 import ActiveSessions from '@/views/dashboard/ActiveSessions.vue';
 import AdminPage from '@/views/AdminPage.vue';
-import RolesAdmin from '@/views/admin/RolesAdmin.vue';
 import UsersAdmin from '@/views/admin/UsersAdmin.vue';
 import AuthorizationAdmin from '@/views/admin/AuthorizationAdmin.vue';
 import KeysAdmin from '@/views/admin/KeysAdmin.vue';
@@ -26,9 +25,9 @@ const protectedPaths = [
     '/dashboard/profile',
     '/dashboard/sessions',
     '/admin',
-    '/admin/roles',
     '/admin/users',
     '/admin/authorization',
+    '/admin/authorization/user-1',
     '/admin/keys',
     '/admin/applications',
     '/admin/applications/app-1',
@@ -37,7 +36,7 @@ const protectedPaths = [
 // Each shell, only navigation on its own, and the first page it opens at
 const shells = [
     ['/dashboard', '/dashboard/applications'],
-    ['/admin', '/admin/roles'],
+    ['/admin', '/admin/users'],
 ];
 const pagePaths = protectedPaths.filter(path => !shells.some(([shell]) => shell === path));
 
@@ -52,9 +51,10 @@ describe('router', () => {
             ['/dashboard/applications', 'ApplicationPicker', [DashboardPage, ApplicationPicker]],
             ['/dashboard/profile', 'UserProfile', [DashboardPage, UserProfile]],
             ['/dashboard/sessions', 'ActiveSessions', [DashboardPage, ActiveSessions]],
-            ['/admin/roles', 'RolesAdmin', [AdminPage, RolesAdmin]],
             ['/admin/users', 'UsersAdmin', [AdminPage, UsersAdmin]],
             ['/admin/authorization', 'AuthorizationAdmin', [AdminPage, AuthorizationAdmin]],
+            ['/admin/authorization/user-1', 'AuthorizationAdmin', [AdminPage, AuthorizationAdmin]],
+            ['/admin/roles', 'NotFound', [NotFoundPage]],
             ['/admin/keys', 'KeysAdmin', [AdminPage, KeysAdmin]],
             ['/admin/applications', 'ApplicationsAdmin', [AdminPage, ApplicationsAdmin]],
             ['/admin/applications/app-1', 'ApplicationDetails', [AdminPage, ApplicationDetails]],

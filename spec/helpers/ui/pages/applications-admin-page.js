@@ -40,11 +40,11 @@ export function createApplicationsAdminPage(world, driver) {
             await driver.listsNewApplication(world.applicationNamed(params.application));
         },
 
-        /** Opens the `application`'s details page. */
+        /** Opens the `application`'s details page: one the test added, or an existing one by name. */
         async openDetails(...args) {
             const params = parseDslArgs(args, { application: application() });
 
-            await driver.openDetails(world.applicationNamed(params.application).applicationName);
+            await driver.openDetails(world.applicationNameOf(params.application));
         },
     };
 }

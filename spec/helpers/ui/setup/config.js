@@ -18,7 +18,7 @@ if (existsSync(envFile)) {
 
 const withTrailingSlash = url => (url.endsWith('/') ? url : `${url}/`);
 
-// The suite adds users, grants feral/admin and leaves keys behind, so it only
+// The suite adds users, grants the admin role and leaves keys behind, so it only
 // ever runs against services on this machine
 const localHosts = ['localhost', '127.0.0.1', '[::1]'];
 
@@ -38,7 +38,7 @@ export const authServiceUrl = localOnly('UI_AUTH_SERVICE_URL', process.env.UI_AU
     || 'http://localhost:8003/api/feral-authentication-service/v0');
 
 // The application the app logs in to (its VITE_APPLICATION_ID). It must be
-// the one scoped `feral`, or the admin's token carries no admin role
+// Feral Authentication, or the admin's token carries no admin role
 export const applicationId = process.env.UI_APPLICATION_ID
     || 'e3304693-9a9f-48a0-ad03-f45bb3b73884';
 

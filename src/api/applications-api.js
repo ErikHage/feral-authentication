@@ -12,8 +12,10 @@ async function fetchApplications(token) {
     return response.data;
 }
 
-async function createApplication(token, application) {
-    const response = await axios.post(`${feralAuthenticationServiceUrl.v0}/applications`, application, {
+async function createApplication(token, { applicationName, applicationUrl, keyPairId }) {
+    const response = await axios.post(`${feralAuthenticationServiceUrl.v0}/applications`, {
+        applicationName, applicationUrl, keyPairId,
+    }, {
         headers: {
             'x-feral-auth-token': token,
         },
@@ -23,9 +25,9 @@ async function createApplication(token, application) {
 
 // Only the fields an application's details page edits: its key pair changes
 // by rotation
-async function updateApplication(token, { applicationId, applicationName, applicationUrl, scope }) {
+async function updateApplication(token, { applicationId, applicationName, applicationUrl }) {
     const response = await axios.put(`${feralAuthenticationServiceUrl.v0}/applications/${applicationId}`, {
-        applicationName, applicationUrl, scope,
+        applicationName, applicationUrl,
     }, {
         headers: {
             'x-feral-auth-token': token,

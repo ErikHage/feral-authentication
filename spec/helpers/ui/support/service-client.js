@@ -53,16 +53,14 @@ export const listUsers = token => call('GET', '/users', { token });
 
 export const deleteUser = (token, userId) => call('DELETE', `/users/${userId}`, { token });
 
-export const clearUserRoles = (token, userId) => call('DELETE', `/users/${userId}/roles`, { token });
-
-export const clearUserApplications = (token, userId) => call('DELETE', `/users/${userId}/applications`, { token });
-
+/** Every application's roles. */
 export const listRoles = token => call('GET', '/roles', { token });
 
 export const deleteRole = (token, roleId) => call('DELETE', `/roles/${roleId}`, { token });
 
 export const listApplications = token => call('GET', '/applications', { token });
 
+/** Refused with 409 while the application has roles. */
 export const deleteApplication = (token, applicationId) => call('DELETE', `/applications/${applicationId}`, { token });
 
 export const listKeys = token => call('GET', '/keys', { token });

@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { admin } from './setup/config';
 import { createDrivers } from './drivers/drivers';
 import {
-    clearUserApplications, clearUserRoles, deleteApplication, deleteKey, deleteRole, deleteUser, listApplications,
-    listKeys, listRoles, listUsers, login, logout,
+    deleteApplication, deleteKey, deleteRole, deleteUser, listApplications, listKeys, listRoles, listUsers, login,
+    logout,
 } from './support/service-client';
 
 const suffix = () => randomUUID().slice(0, 8);
@@ -15,34 +15,29 @@ const capitalized = word => word.charAt(0).toUpperCase() + word.slice(1);
  * How cleanup finds and deletes each kind of thing a test adds: none of them
  * has an id the test can see, so each is looked up in its list first.
  *
- * The service's tables have no foreign keys, so nothing blocks a delete, and
- * nothing cascades from it either: a user's grants are cleared first, or
- * they'd stay behind.
+ * Deleting a user, a role or an application deletes its grants with it. The
+ * service refuses to delete an application that still has roles, so a role
+ * goes before its application: it was added after it, and cleanup deletes
+ * newest first.
  */
 const kinds = {
     user: {
         list: listUsers,
         matches: (user, listed) => listed.username === user.username,
-        async remove(token, listed) {
-            const replies = [
-                await clearUserRoles(token, listed.userId),
-                await clearUserApplications(token, listed.userId),
-                await deleteUser(token, listed.userId),
-            ];
-            return replies.find(failed) ?? replies[2];
-        },
+        remove: (token, listed) => deleteUser(token, listed.userId),
         describe: user => `the user ${user.username}`,
     },
     role: {
         list: listRoles,
-        matches: (role, listed) => listed.scope === role.scope && listed.title === role.title,
+        // Its name is unique to the run, whichever application it is in
+        matches: (role, listed) => listed.name === role.name,
         remove: (token, listed) => deleteRole(token, listed.roleId),
-        describe: role => `the role ${role.scope}/${role.title}`,
+        describe: role => `the role ${role.name}`,
     },
     application: {
         list: listApplications,
-        // By scope, which no test changes, so a renamed application is found too
-        matches: (application, listed) => listed.scope === application.scope,
+        // By URL, which no test changes, so a renamed application is found too
+        matches: (application, listed) => listed.applicationUrl === application.applicationUrl,
         remove: (token, listed) => deleteApplication(token, listed.applicationId),
         describe: application => `the application ${application.applicationName}`,
     },
@@ -136,7 +131,7 @@ export function createWorld(page, names = {
     }
 
     const userNamed = alias => named(usersByAlias, alias, 'user', 'usersAdminPage.addUser');
-    const roleNamed = alias => named(rolesByAlias, alias, 'role', 'rolesAdminPage.addRole');
+    const roleNamed = alias => named(rolesByAlias, alias, 'role', 'applicationDetailsPage.addRole');
     const keyNamed = alias => named(keysByAlias, alias, 'key', 'keysAdminPage.generateKey');
     const applicationNamed = alias => named(
         applicationsByAlias, alias, 'application', 'applicationsAdminPage.addApplication');
@@ -172,19 +167,41 @@ export function createWorld(page, names = {
 
         userNamed,
 
-        /** As `newUser`, for a role: the title is `alias`, under a scope unique to this run. */
-        newRole(alias) {
-            if (alias.includes('/')) {
-                throw new Error(`"${alias}" names an existing role; a new role's alias is just its title`);
+        /**
+         * As `newUser`, for a role of the application listed as
+         * `applicationName`. Its name is `ui_<alias>_<random>`, so `alias`
+         * must be a role name itself: lower case letters, digits and
+         * underscores, starting with a letter.
+         */
+        newRole(alias, applicationName) {
+            if (!/^[a-z][a-z0-9_]*$/.test(alias)) {
+                throw new Error(`"${alias}" can't start a role name: use lower case letters, digits and underscores`);
             }
             return remember('role', rolesByAlias, alias, {
-                scope: `ui-${suffix()}`,
-                title: alias,
+                name: `ui_${alias}_${suffix()}`,
                 description: `Added by the UI tests as ${alias}`,
+                applicationName,
             });
         },
 
         roleNamed,
+
+        /**
+         * A role the test added, by alias; or else an existing role, named
+         * as it is, of the application listed as `applicationName`, which
+         * the step must then give.
+         */
+        roleOf(nameOrAlias, applicationName) {
+            if (rolesByAlias.has(nameOrAlias)) {
+                return roleNamed(nameOrAlias);
+            }
+            if (applicationName === undefined) {
+                throw new Error(`no role called "${nameOrAlias}" in this test -- add one first with `
+                    + `applicationDetailsPage.addRole('role: ${nameOrAlias}'), or name its application `
+                    + `to use an existing one ('application: Feral Authentication')`);
+            }
+            return { name: nameOrAlias, applicationName };
+        },
 
         /**
          * As `newUser`, for a key pair that signs with `algorithm`. Its
@@ -208,7 +225,6 @@ export function createWorld(page, names = {
                 applicationName,
                 // Made up: a driver answers for it, when the browser goes there
                 applicationUrl: `https://${applicationName}.example.test/`,
-                scope: `ui-${suffix()}`,
             });
         },
 

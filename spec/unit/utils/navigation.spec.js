@@ -7,7 +7,6 @@ describe('navigation', () => {
             ['My Applications', '/dashboard/applications'],
             ['Profile', '/dashboard/profile'],
             ['Sessions', '/dashboard/sessions'],
-            ['Roles', '/admin/roles'],
             ['Users', '/admin/users'],
             ['Authorization', '/admin/authorization'],
             ['Keys', '/admin/keys'],
@@ -19,8 +18,8 @@ describe('navigation', () => {
         ['/dashboard/applications', 'ApplicationPicker'],
         ['/admin/applications', 'ApplicationsAdmin'],
         ['/admin/applications/app-1', 'ApplicationsAdmin'],
-        ['/admin/roles', 'RolesAdmin'],
-        ['/admin/rolesx', ''],
+        ['/admin/authorization/user-1', 'AuthorizationAdmin'],
+        ['/admin/usersx', ''],
         ['/login', ''],
     ])('makes %s the link %j', (path, value) => {
         expect(activeViewFor(path)).toBe(value);
@@ -29,13 +28,13 @@ describe('navigation', () => {
     describe('crumbsFor', () => {
         const game = { applicationId: 'app-1', applicationName: 'Game' };
         const user = { title: 'User', to: '/dashboard/applications' };
-        const admin = { title: 'Admin', to: '/admin/roles' };
+        const admin = { title: 'Admin', to: '/admin/users' };
         const applications = { title: 'Applications', to: '/admin/applications' };
 
         it.each([
             ['/dashboard/applications', [user, { title: 'My Applications' }]],
             ['/dashboard/sessions', [user, { title: 'Sessions' }]],
-            ['/admin/roles', [admin, { title: 'Roles' }]],
+            ['/admin/users', [admin, { title: 'Users' }]],
             ['/admin/applications', [admin, { title: 'Applications' }]],
         ])("leads from the section, linked to its first page, to %s's page", (path, crumbs) => {
             expect(crumbsFor(path, game, false)).toEqual(crumbs);

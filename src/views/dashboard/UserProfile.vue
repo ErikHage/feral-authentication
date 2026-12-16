@@ -48,24 +48,29 @@
       </fr-col>
 
       <fr-col cols="12" md="6">
-        <fr-card title="Authorization">
-          <fr-row>
+        <fr-card title="Access">
+          <fr-stack>
             <fr-card
-                class="ma-2"
-                v-for="scope in Object.keys(userRolesMap)"
-                :key="scope"
+                v-for="application in applications"
+                :key="application.applicationId"
                 tonal
-                :subtitle="scope"
+                title-size="small"
+                :title="application.applicationName"
+                role="region"
+                :aria-label="application.applicationName"
             >
-              <fr-inline>
+              <fr-inline wrap>
                 <fr-chip
-                    v-for="role in userRolesMap[scope]"
+                    v-for="role in application.roles"
                     :key="role.roleId"
-                >{{ role.title }}
+                    v-fr-tooltip="role.description"
+                >{{ role.name }}
                 </fr-chip>
+                <fr-text v-if="application.roles.length === 0" muted>No roles</fr-text>
               </fr-inline>
             </fr-card>
-          </fr-row>
+            <fr-text v-if="applications.length === 0" muted>You can't log in to any application yet.</fr-text>
+          </fr-stack>
         </fr-card>
       </fr-col>
     </fr-row>
@@ -81,7 +86,8 @@
 import { mapActions, mapState } from "pinia";
 import { useUsersStore } from "@/store";
 import {
-  FrBtn, FrCard, FrChip, FrCol, FrForm, FrInline, FrPage, FrRow, FrStack, FrTextField,
+  FrBtn, FrCard, FrChip, FrCol, FrForm, FrInline, FrPage, FrRow, FrStack, FrText, FrTextField,
+  vFrTooltip,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 
@@ -89,16 +95,20 @@ export default {
   name: 'UserProfile',
 
   components: {
-    LoadErrors, FrBtn, FrCard, FrChip, FrCol, FrForm, FrInline, FrPage, FrRow, FrStack, FrTextField,
+    LoadErrors, FrBtn, FrCard, FrChip, FrCol, FrForm, FrInline, FrPage, FrRow, FrStack, FrText,
+    FrTextField,
   },
+
+  // The app doesn't install the library's plugin, which would register it
+  directives: { frTooltip: vFrTooltip },
 
   data() {
     return {
       // The stored user, and the copy the form edits until Save
       savedDetails: null,
       userDetails: null,
-      userRoles: [],
-      userRolesMap: {},
+      // Each application the user may log in to, with their roles in it
+      applications: [],
       // Vuetify's: null until every field has been checked, then true or false
       formValid: null,
     };
@@ -126,8 +136,7 @@ export default {
       if (!this.currentUser) {
         return;
       }
-      this.userRoles = this.currentUser.roles;
-      this.userRolesMap = this.currentUser.rolesByScope;
+      this.applications = this.currentUser.applications ?? [];
       this.savedDetails = this.currentUser.details;
       this.userDetails = { ...this.savedDetails };
     },

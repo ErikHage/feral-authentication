@@ -4,6 +4,7 @@ import { mountWithPlugins } from '../../../helpers/mount';
 import { buttonLabelled, fieldLabelled, inputLabelled } from '../../../helpers/fields';
 import { dialogTitled, findDialog } from '../../../helpers/dialogs';
 import { rowWith, tableHeaders, tableRows } from '../../../helpers/tables';
+import { linkRouter } from '../../../helpers/routers';
 import UsersAdmin from '@/views/admin/UsersAdmin.vue';
 import { useUsersStore } from '@/store';
 
@@ -21,10 +22,11 @@ const formLabels = ['First Name', 'Last Name', 'Email', 'Username', 'Password'];
 
 async function mountPage({ state = {} } = {}) {
     const pinia = createTestingPinia({ initialState: { user: { users: [alice, bob], ...state } } });
-    const wrapper = mountWithPlugins(UsersAdmin, { attachTo: document.body, global: { plugins: [pinia] } });
+    const router = linkRouter();
+    const wrapper = mountWithPlugins(UsersAdmin, { attachTo: document.body, global: { plugins: [pinia, router] } });
     await flushPromises();
 
-    return { wrapper, store: useUsersStore(pinia) };
+    return { wrapper, router, store: useUsersStore(pinia) };
 }
 
 async function click(target) {
@@ -170,6 +172,14 @@ describe('UsersAdmin', () => {
 
             expect(password().attributes('type')).toBe('text');
         });
+    });
+
+    it("leads from a user's key button to their access", async () => {
+        const { wrapper } = await mountPage();
+
+        const manage = rowWith(wrapper, 'bob').find('[aria-label="Manage access of bob"]');
+
+        expect(manage.attributes('href')).toBe('/admin/authorization/user-2');
     });
 
     describe('editing a user', () => {

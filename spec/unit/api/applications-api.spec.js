@@ -20,19 +20,21 @@ describe('applicationsApi', () => {
         expect(applications).toEqual([{ applicationId: 'app-1' }]);
     });
 
-    it('creates an application', async () => {
-        const application = { applicationName: 'app', applicationUrl: 'https://app.test', scope: 'app', keyPairId: 'key-1' };
+    it('creates an application from its name, landing page and key, and nothing else', async () => {
+        const application = { applicationName: 'app', applicationUrl: 'https://app.test', keyPairId: 'key-1', extra: 'x' };
         axios.post.mockResolvedValue({ data: { applicationId: 'app-1' } });
 
         const created = await applicationsApi.createApplication('a-token', application);
 
-        expect(axios.post).toHaveBeenCalledWith(`${baseUrl}/applications`, application, auth);
+        expect(axios.post).toHaveBeenCalledWith(`${baseUrl}/applications`, {
+            applicationName: 'app', applicationUrl: 'https://app.test', keyPairId: 'key-1',
+        }, auth);
         expect(created).toEqual({ applicationId: 'app-1' });
     });
 
-    it("updates an application's name, landing page and scope, and nothing else", async () => {
+    it("updates an application's name and landing page, and nothing else", async () => {
         const application = {
-            applicationId: 'app-1', applicationName: 'app', applicationUrl: 'https://app.test', scope: 'app',
+            applicationId: 'app-1', applicationName: 'app', applicationUrl: 'https://app.test',
             keyPairId: 'key-1', previousKeyPairId: 'key-0',
         };
         axios.put.mockResolvedValue({ data: { applicationId: 'app-1' } });
@@ -40,7 +42,7 @@ describe('applicationsApi', () => {
         const updated = await applicationsApi.updateApplication('a-token', application);
 
         expect(axios.put).toHaveBeenCalledWith(`${baseUrl}/applications/app-1`, {
-            applicationName: 'app', applicationUrl: 'https://app.test', scope: 'app',
+            applicationName: 'app', applicationUrl: 'https://app.test',
         }, auth);
         expect(updated).toEqual({ applicationId: 'app-1' });
     });

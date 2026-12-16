@@ -10,7 +10,6 @@ import { createKeysAdminPage } from './pages/keys-admin-page';
 import { createLoginPage } from './pages/login-page';
 import { createNotFoundPage } from './pages/not-found-page';
 import { createProfilePage } from './pages/profile-page';
-import { createRolesAdminPage } from './pages/roles-admin-page';
 import { createSessionsPage } from './pages/sessions-page';
 import { createUsersAdminPage } from './pages/users-admin-page';
 
@@ -53,7 +52,6 @@ export const test = base.extend({
     profilePage: pageFixture('profilePage', createProfilePage),
     sessionsPage: pageFixture('sessionsPage', createSessionsPage),
 
-    rolesAdminPage: pageFixture('rolesAdminPage', createRolesAdminPage),
     usersAdminPage: pageFixture('usersAdminPage', createUsersAdminPage),
     authorizationAdminPage: pageFixture('authorizationAdminPage', createAuthorizationAdminPage),
     keysAdminPage: pageFixture('keysAdminPage', createKeysAdminPage),

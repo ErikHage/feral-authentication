@@ -1,6 +1,6 @@
 import { optional, parseDslArgs, required } from '@feral-auth/ts-simple-dsl';
 
-import { user } from '../params';
+import { application, user } from '../params';
 import { shellComponents, routedPageSteps } from './routed-page';
 
 /** The logged-in user's profile page, in words. */
@@ -74,6 +74,17 @@ export function createProfilePage(world, driver) {
             await driver.showsTheNextUser(
                 world.credentialsFor(params.user).username,
                 world.credentialsFor(params.previous).username);
+        },
+
+        /**
+         * The Access card shows the `application`, with the user's `roles`
+         * in it, a comma-separated list of names as they are, or none.
+         */
+        async checkShowsAccess(...args) {
+            const params = parseDslArgs(args, { application: application(), roles: optional().withDefault('') });
+            const roles = params.roles.split(',').map(name => name.trim()).filter(name => name !== '');
+
+            await driver.showsAccess(world.applicationNameOf(params.application), roles);
         },
 
         /** The page shows a `user` without the admin role their details. */

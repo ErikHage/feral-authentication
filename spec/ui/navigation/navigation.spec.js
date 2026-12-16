@@ -8,18 +8,18 @@ test.describe('Navigation', () => {
     });
 
     test('opens the admin area and the dashboard at their first pages', async ({
-        applicationPickerPage, rolesAdminPage,
+        applicationPickerPage, usersAdminPage,
     }) => {
-        await rolesAdminPage.openArea();
-        await rolesAdminPage.checkIsShown();
+        await usersAdminPage.openArea();
+        await usersAdminPage.checkIsShown();
 
         await applicationPickerPage.openArea();
         await applicationPickerPage.checkIsShown();
     });
 
-    test("opens My Applications at the app's root", async ({ applicationPickerPage, rolesAdminPage }) => {
-        await applicationPickerPage.nav.goToRoles();
-        await rolesAdminPage.checkIsShown();
+    test("opens My Applications at the app's root", async ({ applicationPickerPage, usersAdminPage }) => {
+        await applicationPickerPage.nav.goToUsers();
+        await usersAdminPage.checkIsShown();
 
         await applicationPickerPage.openAppRoot();
 
@@ -49,13 +49,10 @@ test.describe('Navigation', () => {
     });
 
     test('the Admin group reaches each of its pages', async ({
-        applicationPickerPage, rolesAdminPage, usersAdminPage,
+        applicationPickerPage, usersAdminPage,
         authorizationAdminPage, keysAdminPage, applicationsAdminPage,
     }) => {
-        await applicationPickerPage.nav.goToRoles();
-        await rolesAdminPage.checkIsShown();
-
-        await rolesAdminPage.nav.goToUsers();
+        await applicationPickerPage.nav.goToUsers();
         await usersAdminPage.checkIsShown();
 
         await usersAdminPage.nav.goToAuthorization();

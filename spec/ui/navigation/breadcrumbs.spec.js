@@ -14,13 +14,13 @@ test.describe('Breadcrumbs', () => {
         await sessionsPage.breadcrumbs.checkLeadsToPage('section: User', 'page: Sessions');
     });
 
-    test("return to the section's first page", async ({ applicationPickerPage, keysAdminPage, rolesAdminPage }) => {
+    test("return to the section's first page", async ({ applicationPickerPage, keysAdminPage, usersAdminPage }) => {
         await applicationPickerPage.nav.goToKeys();
         await keysAdminPage.checkIsShown();
 
         await keysAdminPage.breadcrumbs.goToSection('section: Admin');
 
-        await rolesAdminPage.checkIsShown();
+        await usersAdminPage.checkIsShown();
     });
 
     test.describe('on an application', () => {

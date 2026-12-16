@@ -36,11 +36,14 @@ export function createApplicationPickerPage(world, driver) {
             await driver.offersApplication(world.applicationNameOf(params.application));
         },
 
-        /** The logged-in user, granted no applications, is offered none. No parameters. */
-        async checkOffersNoApplications(...args) {
-            parseDslArgs(args, {});
+        /**
+         * The user who logged in after another logged out is offered only
+         * the `application`, their one: none of the previous user's.
+         */
+        async checkOffersOnly(...args) {
+            const params = parseDslArgs(args, { application: application() });
 
-            await driver.offersNoApplications();
+            await driver.offersOnly([world.applicationNameOf(params.application)]);
         },
     };
 }

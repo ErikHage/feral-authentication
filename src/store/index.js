@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 
 import authenticationApi from '@/api/authentication-api';
 import rolesApi from "@/api/roles-api";
+import accessApi from "@/api/access-api";
 import usersApi from "@/api/users-api";
 import sessionsApi from "@/api/sessions-api";
 import keysApi from "@/api/keys-api";
@@ -119,35 +120,55 @@ export const useAuthenticationStore = defineStore('authentication', {
     },
 });
 
+// The roles of one application at a time: its details page manages them
 export const useRolesStore = defineStore('role', {
     actions: {
-        async fetchRoles() {
+        async fetchRolesOfApplication(applicationId) {
             try {
                 this.loading = true;
                 this.rolesLoadError = null;
-                this.roles = await rolesApi.fetchRoles(storageUtils.tryToLoadTokenFromStorage());
+                this.roles = await rolesApi.fetchRolesOfApplication(
+                    storageUtils.tryToLoadTokenFromStorage(), applicationId);
             } catch (err) {
                 console.log(err);
                 this.rolesLoadError = failureMessage(err, "Couldn't load the roles");
             }
             this.loading = false;
         },
-        async addRole(role) {
+        // Each of these three resolves to whether it saved
+        async addRole(applicationId, role) {
             try {
-                await rolesApi.addRole(storageUtils.tryToLoadTokenFromStorage(), role);
-                notify('success', `Role ${role.scope}/${role.title} Added`);
+                await rolesApi.addRole(storageUtils.tryToLoadTokenFromStorage(), applicationId, role);
+                notify('success', `Role ${role.name} added`);
+                return true;
             } catch (err) {
                 console.log(err);
-                notify('error', failureMessage(err, `Couldn't add the role ${role.scope}/${role.title}`));
+                notify('error', failureMessage(err, `Couldn't add the role ${role.name}`, roleRefusals));
+                return false;
             }
         },
-        async deleteRole(roleId) {
+        async updateRole(role) {
             try {
-                await rolesApi.deleteRole(storageUtils.tryToLoadTokenFromStorage(), roleId);
-                notify('success', 'Role Deleted.');
+                await rolesApi.updateRole(storageUtils.tryToLoadTokenFromStorage(), role);
+                notify('success', `Role ${role.name} saved`);
+                return true;
             } catch (err) {
                 console.log(err);
-                notify('error', failureMessage(err, "Couldn't delete the role"));
+                notify('error', failureMessage(err, `Couldn't save the role ${role.name}`, roleRefusals));
+                return false;
+            }
+        },
+        async deleteRole(role) {
+            try {
+                await rolesApi.deleteRole(storageUtils.tryToLoadTokenFromStorage(), role.roleId);
+                notify('success', `Role ${role.name} deleted`);
+                return true;
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't delete the role ${role.name}`, {
+                    409: 'the admin role of this service cannot be deleted',
+                }));
+                return false;
             }
         },
     },
@@ -160,6 +181,12 @@ export const useRolesStore = defineStore('role', {
     },
 });
 
+// Why the service refuses a role's name
+const roleRefusals = {
+    400: 'a role name is lower case letters, digits and underscores, starting with a letter',
+    409: 'the application has a role of that name already, or this is the admin role',
+};
+
 // Each store's latest selectUser, so an earlier, slower one can't overwrite
 // the user chosen after it
 const latestSelections = new WeakMap();
@@ -171,16 +198,6 @@ function startSelection(store) {
 }
 
 const isLatestSelection = (store, selection) => latestSelections.get(store) === selection;
-
-function groupedByScope(roles) {
-    return roles.reduce((acc, role) => {
-        if (!acc[role.scope]) {
-            acc[role.scope] = [];
-        }
-        acc[role.scope].push(role);
-        return acc;
-    }, {});
-}
 
 export const useUsersStore = defineStore('user', {
     actions: {
@@ -219,26 +236,20 @@ export const useUsersStore = defineStore('user', {
                 notify('success', 'User deleted successfully.');
             } catch (err) {
                 console.log(err);
-                notify('error', failureMessage(err, "Couldn't delete the user"));
+                notify('error', failureMessage(err, "Couldn't delete the user", {
+                    409: 'they are the last admin',
+                }));
             }
         },
         async selectUser(userId) {
             const selection = startSelection(this);
             try {
-                const token = storageUtils.tryToLoadTokenFromStorage();
                 const userDetails = this.users.find(user => user.userId === userId)
-                    ?? await usersApi.fetchUser(token, userId);
-                const userRoles = await usersApi.fetchUserRoles(token, userId);
-                const userApplications = await usersApi.fetchUserApplications(token, userId);
+                    ?? await usersApi.fetchUser(storageUtils.tryToLoadTokenFromStorage(), userId);
                 if (!isLatestSelection(this, selection)) {
                     return;
                 }
-                this.selectedUser = {
-                    details: userDetails,
-                    roles: userRoles.roles,
-                    rolesByScope: groupedByScope(userRoles.roles),
-                    applications: userApplications,
-                };
+                this.selectedUser = { details: userDetails };
                 this.selectedUserLoadError = null;
             } catch (err) {
                 console.log(err);
@@ -255,8 +266,8 @@ export const useUsersStore = defineStore('user', {
                 const token = storageUtils.tryToLoadTokenFromStorage();
                 this.currentUserLoadError = null;
                 const details = await usersApi.fetchCurrentUser(token);
-                const { roles } = await usersApi.fetchCurrentUserRoles(token);
-                this.currentUser = { details, roles, rolesByScope: groupedByScope(roles) };
+                const { applications } = await accessApi.fetchCurrentAccess(token);
+                this.currentUser = { details, applications };
             } catch (err) {
                 console.log(err);
                 this.currentUser = null;
@@ -281,51 +292,6 @@ export const useUsersStore = defineStore('user', {
             this.selectedUser = null;
             this.selectedUserLoadError = null;
         },
-        // Each of these four resolves to whether it saved
-        async setUserRoles(userId, roleIds) {
-            try {
-                await usersApi.setUserRoles(storageUtils.tryToLoadTokenFromStorage(), userId, roleIds);
-                notify('success', 'User Roles Updated!');
-                return true;
-            } catch (err) {
-                console.log(err);
-                notify('error', failureMessage(err, "Couldn't update the user's roles"));
-                return false;
-            }
-        },
-        async clearUserRoles(userId) {
-            try {
-                await usersApi.clearUserRoles(storageUtils.tryToLoadTokenFromStorage(), userId);
-                notify('success', 'User Roles Updated!');
-                return true;
-            } catch (err) {
-                console.log(err);
-                notify('error', failureMessage(err, "Couldn't update the user's roles"));
-                return false;
-            }
-        },
-        async setUserApplications(userId, applicationIds) {
-            try {
-                await usersApi.setUserApplications(storageUtils.tryToLoadTokenFromStorage(), userId, applicationIds);
-                notify('success', 'User Applications Updated!');
-                return true;
-            } catch (err) {
-                console.log(err);
-                notify('error', failureMessage(err, "Couldn't update the user's applications"));
-                return false;
-            }
-        },
-        async clearUserApplications(userId) {
-            try {
-                await usersApi.clearUserApplications(storageUtils.tryToLoadTokenFromStorage(), userId);
-                notify('success', 'User Applications Updated!');
-                return true;
-            } catch (err) {
-                console.log(err);
-                notify('error', failureMessage(err, "Couldn't update the user's applications"));
-                return false;
-            }
-        },
     },
     state: () => {
         return {
@@ -338,6 +304,127 @@ export const useUsersStore = defineStore('user', {
             currentUserLoadError: null,
         };
     }
+});
+
+// One user's access, for the authorization page: the applications they may
+// log in to, their roles in each, and every role each of those applications
+// has, held or not
+export const useAccessStore = defineStore('access', {
+    actions: {
+        async loadAccess(userId) {
+            const selection = startSelection(this);
+            try {
+                const token = storageUtils.tryToLoadTokenFromStorage();
+                const access = await accessApi.fetchAccess(token, userId);
+                const roles = await Promise.all(access.applications.map(
+                    application => rolesApi.fetchRolesOfApplication(token, application.applicationId)));
+                if (!isLatestSelection(this, selection)) {
+                    return;
+                }
+                this.access = access;
+                this.rolesByApplication = Object.fromEntries(access.applications.map(
+                    (application, index) => [application.applicationId, roles[index]]));
+                this.accessLoadError = null;
+            } catch (err) {
+                console.log(err);
+                if (!isLatestSelection(this, selection)) {
+                    return;
+                }
+                this.access = null;
+                this.rolesByApplication = {};
+                this.accessLoadError = failureMessage(err, "Couldn't load the user's access");
+            }
+        },
+        clearAccess() {
+            // A load still running is dropped too
+            startSelection(this);
+            this.access = null;
+            this.rolesByApplication = {};
+            this.accessLoadError = null;
+        },
+        hasApplication(applicationId) {
+            return this.access?.applications.some(each => each.applicationId === applicationId) ?? false;
+        },
+        /**
+         * Every login goes through this service's own application, so a user
+         * without access to it gets it too. Resolves to whether it saved
+         */
+        async grantApplication(userId, application, authenticationService) {
+            const token = storageUtils.tryToLoadTokenFromStorage();
+            const alsoGrant = authenticationService
+                && application.applicationId !== authenticationService.applicationId
+                && !this.hasApplication(authenticationService.applicationId);
+            try {
+                if (alsoGrant) {
+                    await accessApi.grantApplication(token, userId, authenticationService.applicationId);
+                }
+                await accessApi.grantApplication(token, userId, application.applicationId);
+                notify('success', alsoGrant
+                    ? `Granted ${application.applicationName}, and ${authenticationService.applicationName}, which every login goes through`
+                    : `Granted ${application.applicationName}`);
+                return await this.reloadAfterChange(userId);
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't grant ${application.applicationName}`));
+                // A first grant may have gone through
+                await this.reloadAfterChange(userId);
+                return false;
+            }
+        },
+        async removeApplication(userId, application) {
+            try {
+                await accessApi.removeApplication(storageUtils.tryToLoadTokenFromStorage(), userId, application.applicationId);
+                notify('success', `Removed access to ${application.applicationName}`);
+                return await this.reloadAfterChange(userId);
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't remove access to ${application.applicationName}`, {
+                    409: 'that would leave no admin, or end your own access',
+                }));
+                return false;
+            }
+        },
+        async grantRole(userId, role) {
+            try {
+                await accessApi.grantRole(storageUtils.tryToLoadTokenFromStorage(), userId, role.roleId);
+                notify('success', `Granted the role ${role.name}`);
+                return await this.reloadAfterChange(userId);
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't grant the role ${role.name}`, {
+                    409: 'the user has no access to its application',
+                }));
+                return false;
+            }
+        },
+        async removeRole(userId, role) {
+            try {
+                await accessApi.removeRole(storageUtils.tryToLoadTokenFromStorage(), userId, role.roleId);
+                notify('success', `Removed the role ${role.name}`);
+                return await this.reloadAfterChange(userId);
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't remove the role ${role.name}`, {
+                    409: 'that would leave no admin, or remove your own admin role',
+                }));
+                return false;
+            }
+        },
+        // Shows what was saved, unless another user was chosen meanwhile
+        async reloadAfterChange(userId) {
+            if (this.access?.userId === userId) {
+                await this.loadAccess(userId);
+            }
+            return true;
+        },
+    },
+    state: () => {
+        return {
+            access: null,
+            rolesByApplication: {},
+            accessLoadError: null,
+        };
+    },
 });
 
 export const useSessionsStore = defineStore('session', {
@@ -462,7 +549,7 @@ export const useApplicationsStore = defineStore('application', {
                 console.log(err);
                 notify('error', failureMessage(err,
                     `Couldn't save the application ${application.applicationName}`,
-                    { 409: 'another application has that name or scope' }));
+                    { 409: 'another application has that name' }));
                 return false;
             }
         },
@@ -501,7 +588,9 @@ export const useApplicationsStore = defineStore('application', {
 });
 
 function resetDataStores() {
-    for (const useStore of [useRolesStore, useUsersStore, useSessionsStore, useKeysStore, useApplicationsStore]) {
+    for (const useStore of [
+        useRolesStore, useUsersStore, useAccessStore, useSessionsStore, useKeysStore, useApplicationsStore,
+    ]) {
         useStore().$reset();
     }
 }

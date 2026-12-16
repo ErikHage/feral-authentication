@@ -25,7 +25,6 @@ const destinations = {
     myApplications: 'My Applications',
     profile: 'Profile',
     sessions: 'Sessions',
-    roles: 'Roles',
     users: 'Users',
     authorization: 'Authorization',
     keys: 'Keys',

@@ -1,128 +1,141 @@
-import { expectCount, expectEventually, expectVisible } from './assertions';
+import {
+    expectChecked, expectCount, expectDisabled, expectEnabled, expectEventually, expectText, expectUrl, expectVisible,
+} from './assertions';
 import { createRoutedPageDriver } from './routed-page-driver';
-import { chooseOption, selectField } from './select';
+import { openPath, urlOf } from './urls';
+
+const escaped = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * The authorization admin page, as Playwright sees it: a user select, and
- * once a user is chosen, a card (a region) each for their applications and
- * roles. Each card has a select, a plus button that adds the choice as a
- * chip, and Save. A chip is a button that removes what it names.
+ * The authorization admin page, as Playwright sees it: an aside of users,
+ * each a link to their access, beside the chosen user's access. That is a
+ * card (a region) named "Access of <username>", with the Grant an
+ * application field, then a card per application they have, named for it,
+ * with a switch per role of the application and Remove access.
+ *
+ * Each change saves at once, then reloads the user's access. A step waits
+ * for that reload, so the next step doesn't act under it.
  */
 export function createAuthorizationAdminPageDriver(page, serviceCalls) {
     const main = page.getByRole('main');
-    const userSelect = selectField(page, main, 'Select User');
+    const users = main.getByRole('complementary', { name: 'Users' });
+    const filter = users.getByRole('textbox', { name: 'Filter users' });
+    // Each link reads the username, then the name
+    const userLink = username => users.getByRole('link', { name: new RegExp(`^${escaped(username)}\\b`) });
 
-    const applicationsCard = main.getByRole('region', { name: 'Manage Applications' });
-    const rolesCard = main.getByRole('region', { name: 'Manage Roles' });
-    const chipIn = (cardLocator, text) => cardLocator.getByRole('button', { name: `Remove ${text}`, exact: true });
-    const plusIn = cardLocator => cardLocator.getByRole('button', { name: /^Add the / });
+    const accessOf = username => main.getByRole('region', { name: `Access of ${username}`, exact: true });
+    const card = application => main.getByRole('region', { name: application, exact: true });
+    // Vuetify's switch is a checkbox to assistive tech
+    const roleSwitch = (application, role) => card(application).getByRole('checkbox', { name: role, exact: true });
+    const grantField = main.getByRole('combobox', { name: 'Grant an application', exact: true });
+    const removeDialog = page.getByRole('dialog').filter({ hasText: 'Remove access' });
 
-    // Loading a user ends with their applications, so one more of those
-    // answered means the page has loaded a user again
-    const userLoads = () => serviceCalls.countAnswered('GET', /\/users\/[^/]+\/applications$/, 200);
+    const accessLoads = () => serviceCalls.countAnswered('GET', /\/users\/[^/]+\/access$/, 200);
 
-    const choose = (select, option) => chooseOption(page, select, option);
-
-    async function selectUser(username) {
-        await choose(userSelect, username);
+    /** Runs `change`, then waits for the user's access to be loaded again. */
+    async function saving(change, what) {
+        const loadsBefore = accessLoads();
+        await change();
+        await expectEventually(() => accessLoads() > loadsBefore, "the user's access to be reloaded", what);
     }
 
-    /** Adds `option` in the card as a chip, without saving. */
-    async function add(cardLocator, option) {
-        // "Select Application To Add", "Select Role To Add"
-        await choose(selectField(page, cardLocator, /To Add$/), option);
-        await plusIn(cardLocator).click();
-        await expectVisible(chipIn(cardLocator, option), `adding ${option}`);
+    async function chooseUser(username) {
+        await filter.fill(username);
+        await userLink(username).click();
+        await expectVisible(accessOf(username), `choosing ${username}`);
     }
 
     /**
-     * Saves the card. A save reloads the user, and resets the card to what
-     * the service then holds. Waits for that, so the next step doesn't act
-     * under it.
+     * Opens the page afresh, so it shows what the service holds, not what it
+     * last showed. By its URL, not a reload: a reload just after a link is
+     * followed can reload the page being left.
      */
-    async function save(cardLocator, what) {
-        const loadsBefore = userLoads();
-        await cardLocator.getByRole('button', { name: 'Save' }).click();
-        await expectEventually(() => userLoads() > loadsBefore, 'the user to be reloaded', what);
-    }
-
-    /** Adds `option` in the card as a chip, and saves. */
-    async function grant(cardLocator, option) {
-        await add(cardLocator, option);
-        await save(cardLocator, `saving ${option}`);
+    async function reloadAndChoose(username) {
+        await openPath(page, 'admin/authorization');
+        await chooseUser(username);
     }
 
     return {
         ...createRoutedPageDriver(page, {
             name: 'the authorization admin page',
             path: 'admin/authorization',
-            marker: main => main.getByText('Manage Authorization', { exact: true }),
+            marker: main => main.getByText('Choose a user to see and change their access', { exact: false }),
         }),
 
-        async grantRole(username, role) {
-            await selectUser(username);
-            await grant(rolesCard, role);
+        chooseUser,
+
+        /** Reached from a user's Manage access: their id is in the URL, and their access shown. */
+        async showsUser(username) {
+            const what = `showing the access of ${username}`;
+
+            await expectUrl(page, new RegExp(`^${escaped(urlOf('admin/authorization/'))}[0-9a-f-]{36}$`), what);
+            await expectVisible(accessOf(username), what);
+            await expectVisible(userLink(username).and(page.locator('[aria-current]:not([aria-current="false"])')), what);
         },
 
         async grantApplication(username, application) {
-            await selectUser(username);
-            await grant(applicationsCard, application);
+            await chooseUser(username);
+            await grantField.fill(application);
+            await page.getByRole('option', { name: application, exact: true }).click();
+            await saving(() => main.getByRole('button', { name: 'Grant', exact: true }).click(),
+                `granting ${application} to ${username}`);
+            await expectVisible(card(application), `granting ${application} to ${username}`);
         },
 
-        async chooseUser(username) {
-            await selectUser(username);
+        async removeAccess(username, application) {
+            const what = `removing ${username}'s access to ${application}`;
+
+            await chooseUser(username);
+            await card(application).getByRole('button', { name: 'Remove access' }).click();
+            await expectText(removeDialog.getByText(/loses access to/),
+                `${username} loses access to ${application}, and every role in it. Their sessions there end now.`, what);
+            await saving(() => removeDialog.getByRole('button', { name: 'Remove access' }).click(), what);
         },
 
-        async addApplication(application) {
-            await add(applicationsCard, application);
+        async grantRole(username, { name, applicationName }) {
+            await chooseUser(username);
+            await saving(() => roleSwitch(applicationName, name).click(), `granting ${username} the role ${name}`);
         },
 
-        async addRole(role) {
-            await add(rolesCard, role);
-        },
-
-        async cancelRoles() {
-            await rolesCard.getByRole('button', { name: 'Cancel' }).click();
-        },
-
-        async saveRoles() {
-            await save(rolesCard, 'saving the roles');
-        },
-
-        /** After `saveRoles`, which waited for the reload: the chip is the service's. */
-        async showsTheSavedRoleKeepingTheUser(role) {
-            const what = `saving the role ${role}`;
-
-            await expectVisible(chipIn(rolesCard, role), what);
-            await expectVisible(applicationsCard, what);
-        },
-
-        async dropsTheRoleKeepingTheUser(role) {
-            const what = `cancelling the role ${role}`;
-
-            // The chip was on screen, so its going is the sign Cancel is done
-            await expectCount(chipIn(rolesCard, role), 0, what);
-            await expectVisible(rolesCard, what);
-        },
-
-        async stillAddsApplication(application) {
-            await expectVisible(chipIn(applicationsCard, application),
-                `keeping ${application}, unsaved, after the roles card's Cancel or Save`);
-        },
-
-        // Each opens the page afresh first, so the chips are what the service
-        // holds, not what this page last showed
-
-        async showsRole(username, role) {
-            await page.reload();
-            await selectUser(username);
-            await expectVisible(chipIn(rolesCard, role), `showing ${username}'s role ${role}`);
+        async removeRole(username, { name, applicationName }) {
+            await chooseUser(username);
+            await saving(() => roleSwitch(applicationName, name).click(), `removing the role ${name} from ${username}`);
         },
 
         async showsApplication(username, application) {
-            await page.reload();
-            await selectUser(username);
-            await expectVisible(chipIn(applicationsCard, application), `showing ${username}'s application ${application}`);
+            await reloadAndChoose(username);
+            await expectVisible(card(application), `showing ${username}'s access to ${application}`);
+        },
+
+        /** Once the access shows, so the card's absence is the service's answer. */
+        async showsNoAccessTo(username, application) {
+            await reloadAndChoose(username);
+            await expectCount(card(application), 0, `showing ${username} without access to ${application}`);
+        },
+
+        async showsRole(username, { name, applicationName }, held) {
+            await reloadAndChoose(username);
+            await expectChecked(roleSwitch(applicationName, name), held,
+                `showing ${username} ${held ? 'with' : 'without'} the role ${name}`);
+        },
+
+        /** The admin's own admin role and access to this service are locked, saying why. */
+        async locksOwnAdminAccess(username, application) {
+            const what = `showing ${username} their own access to ${application}`;
+
+            await reloadAndChoose(username);
+            await expectDisabled(roleSwitch(application, 'admin'), what);
+            await expectVisible(card(application).getByText("You can't remove your own admin role"), what);
+            await expectDisabled(card(application).getByRole('button', { name: 'Remove access' }), what);
+        },
+
+        /** Another user's admin role and access to this service can be changed. */
+        async leavesAdminAccessOpen(username, application) {
+            const what = `showing ${username}'s access to ${application}`;
+
+            await reloadAndChoose(username);
+            await expectEnabled(roleSwitch(application, 'admin'), what);
+            await expectEnabled(card(application).getByRole('button', { name: 'Remove access' }), what);
         },
     };
 }

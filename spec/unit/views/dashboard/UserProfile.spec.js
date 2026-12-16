@@ -14,21 +14,24 @@ const alice = {
     lastLogin: '2026-10-01T12:00:00Z',
     isSuspended: 'N',
 };
-const roles = [
-    { roleId: 'role-1', scope: 'feral', title: 'admin' },
-    { roleId: 'role-2', scope: 'feral', title: 'user' },
-    { roleId: 'role-3', scope: 'harvest', title: 'user' },
+const applications = [
+    {
+        applicationId: 'app-1', applicationName: 'Feral Authentication', roles: [
+            { roleId: 'role-1', name: 'admin', description: 'Administers this service' },
+            { roleId: 'role-2', name: 'users_read', description: 'Reads users' },
+        ],
+    },
+    { applicationId: 'app-2', applicationName: 'Harvest', roles: [] },
 ];
 
-async function mountProfile({ state = {} } = {}) {
+async function mountProfile({ state = {}, granted = applications } = {}) {
     const pinia = createTestingPinia({ initialState: { user: state } });
     const usersStore = useUsersStore(pinia);
     usersStore.loadCurrentUser.mockImplementation(async () => {
         usersStore.currentUser = {
             // A copy, so a test that changes the stored user can't change the next one's
             details: { ...alice },
-            roles,
-            rolesByScope: { feral: roles.slice(0, 2), harvest: roles.slice(2) },
+            applications: granted,
         };
     });
 
@@ -74,19 +77,25 @@ describe('UserProfile', () => {
         ]);
     });
 
-    it("shows the user's roles as chips, grouped by scope", async () => {
+    it("shows each application the user may log in to, with their roles in it as chips", async () => {
         const { wrapper } = await mountProfile();
 
-        const scopes = wrapper.findAllComponents({ name: 'FrCard' })
-            .filter(card => card.props('tonal'))
-            .map(card => [
-                card.props('subtitle'),
-                card.findAllComponents({ name: 'FrChip' }).map(chip => chip.text()),
-            ]);
-        expect(scopes).toEqual([
-            ['feral', ['admin', 'user']],
-            ['harvest', ['user']],
+        const granted = wrapper.findAll('[role="region"]').map(region => [
+            region.attributes('aria-label'),
+            region.findAllComponents({ name: 'FrChip' }).map(chip => chip.text()),
         ]);
+        expect(granted).toEqual([
+            ['Feral Authentication', ['admin', 'users_read']],
+            ['Harvest', []],
+        ]);
+        expect(wrapper.find('[aria-label="Harvest"]').text()).toContain('No roles');
+    });
+
+    it('says when the user may log in to no application', async () => {
+        const { wrapper } = await mountProfile({ granted: [] });
+
+        expect(wrapper.find('[role="region"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain("You can't log in to any application yet.");
     });
 
     describe('saving', () => {

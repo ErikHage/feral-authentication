@@ -20,7 +20,6 @@ export const sections = [
     {
         label: 'Admin',
         items: [
-            { value: 'RolesAdmin', title: 'Roles', icon: 'mdi-shield-account', to: admin('roles') },
             { value: 'UsersAdmin', title: 'Users', icon: 'mdi-account-multiple', to: admin('users') },
             { value: 'AuthorizationAdmin', title: 'Authorization', icon: 'mdi-account-key', to: admin('authorization') },
             { value: 'KeysAdmin', title: 'Keys', icon: 'mdi-key', to: admin('keys') },

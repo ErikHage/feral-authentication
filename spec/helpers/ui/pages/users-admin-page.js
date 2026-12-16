@@ -12,6 +12,23 @@ export function createUsersAdminPage(world, driver) {
         ...shellComponents(world),
         ...routedPageSteps(driver),
 
+        /**
+         * Goes to the admin area's own URL, `/admin`, which opens this, its
+         * first page. `checkIsShown` checks it did. No parameters.
+         */
+        async openArea(...args) {
+            parseDslArgs(args, {});
+
+            await driver.openArea();
+        },
+
+        /** Follows the `user`'s Manage access button to their access. */
+        async manageAccess(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.manageAccess(world.userNamed(params.user).username);
+        },
+
         /** Adds a new `user`, with made-up details, through the Add dialog. */
         async addUser(...args) {
             const params = parseDslArgs(args, { user: user() });

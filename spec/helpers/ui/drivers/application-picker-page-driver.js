@@ -7,7 +7,9 @@ export function createApplicationPickerPageDriver(page, serviceCalls) {
     const main = page.getByRole('main');
     // Each application is a card titled with its name, over its logo
     const card = name => main.getByText(name, { exact: true });
-    const logos = main.getByRole('img', { name: 'Logo' });
+    // FrImage nests the picture, named Logo too, in a figure of that name:
+    // the innermost is one per card
+    const logos = main.getByRole('img', { name: 'Logo' }).filter({ hasNot: page.getByRole('img') });
     // The list loaded since the last logout: the next user's, not one loaded
     // for the user before. Not since the last login, which may not be
     // answered yet when a driver first looks
@@ -41,16 +43,19 @@ export function createApplicationPickerPageDriver(page, serviceCalls) {
         },
 
         /**
-         * Offers no applications, for a user granted none who logs in after
-         * someone else logged out, without a reload: their own list comes back
-         * empty, and nothing is left of the previous user's.
+         * Offers only `names`, for a user who logs in after someone else
+         * logged out, without a reload: their own list, and nothing left of
+         * the previous user's.
          */
-        async offersNoApplications() {
-            const what = 'offering no applications to a user who has none';
+        async offersOnly(names) {
+            const what = `offering only ${names.join(', ')} to the user who logged in next`;
 
-            await expectEventually(listAnsweredSinceLogout,'the service to answer the list of applications', what);
+            await expectEventually(listAnsweredSinceLogout, 'the service to answer the list of applications', what);
             await expectUrl(page, urlOf('dashboard/applications'), what);
-            await expectCount(logos, 0, what);
+            for (const name of names) {
+                await expectVisible(card(name), what);
+            }
+            await expectCount(logos, names.length, what);
         },
     };
 }
