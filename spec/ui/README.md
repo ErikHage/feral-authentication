@@ -79,7 +79,7 @@ Anything a failed cleanup leaves behind has a `ui-` name:
 ```sql
 SELECT key_id, key_name, date_created FROM key_pairs WHERE key_name LIKE 'ui-%';
 SELECT application_id, application_name, date_created FROM applications WHERE application_name LIKE 'ui-%';
-SELECT role_id, application_id, name FROM roles WHERE name LIKE 'ui\_%';
+SELECT role_id, application_id, role_name FROM roles WHERE role_name LIKE 'ui\_%';
 ```
 
 Steps that only use a role or an application can name existing ones: `'application: Feral Authentication'` (its listed name), and a role by its name with the application it belongs to, `'role: admin', 'application: Feral Authentication'`.
