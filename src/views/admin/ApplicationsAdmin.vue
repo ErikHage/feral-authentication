@@ -32,6 +32,11 @@
         <fr-stack>
           <fr-text-field v-model="form.applicationName" label="Name" required></fr-text-field>
           <fr-text-field v-model="form.applicationUrl" label="Url" required></fr-text-field>
+          <fr-text-field
+              v-model="form.redirectUri"
+              label="Redirect URI"
+              hint="Optional. Where sign-in with PKCE returns, matched exactly"
+          ></fr-text-field>
           <fr-autocomplete
               v-model="form.keyPairId"
               :options="availableKeys"
@@ -74,6 +79,7 @@ export default {
       form: {
         applicationName: '',
         applicationUrl: '',
+        redirectUri: '',
         keyPairId: '',
       },
       columns: [
@@ -115,6 +121,7 @@ export default {
       this.form = {
         applicationName: '',
         applicationUrl: '',
+        redirectUri: '',
         keyPairId: '',
       };
     },

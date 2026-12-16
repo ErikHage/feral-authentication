@@ -20,31 +20,85 @@ describe('applicationsApi', () => {
         expect(applications).toEqual([{ applicationId: 'app-1' }]);
     });
 
-    it('creates an application from its name, landing page and key, and nothing else', async () => {
-        const application = { applicationName: 'app', applicationUrl: 'https://app.test', keyPairId: 'key-1', extra: 'x' };
+    it('creates an application from its name, landing page, key and redirect URI, and nothing else', async () => {
+        const application = {
+            applicationName: 'app', applicationUrl: 'https://app.test', keyPairId: 'key-1',
+            redirectUri: 'https://app.test/callback', extra: 'x',
+        };
         axios.post.mockResolvedValue({ data: { applicationId: 'app-1' } });
 
         const created = await applicationsApi.createApplication('a-token', application);
 
         expect(axios.post).toHaveBeenCalledWith(`${baseUrl}/applications`, {
             applicationName: 'app', applicationUrl: 'https://app.test', keyPairId: 'key-1',
+            redirectUri: 'https://app.test/callback',
         }, auth);
         expect(created).toEqual({ applicationId: 'app-1' });
     });
 
-    it("updates an application's name and landing page, and nothing else", async () => {
+    // No redirect URI keeps sign-in with PKCE off
+    it.each([
+        ['empty', ''],
+        ['only spaces', '  '],
+        ['missing', undefined],
+    ])('creates an application with no redirect URI when the field is %s', async (_, redirectUri) => {
+        axios.post.mockResolvedValue({ data: {} });
+
+        await applicationsApi.createApplication('a-token', {
+            applicationName: 'app', applicationUrl: 'https://app.test', keyPairId: 'key-1', redirectUri,
+        });
+
+        expect(axios.post.mock.calls[0][1]).toHaveProperty('redirectUri', null);
+    });
+
+    // The service matches it exactly
+    it('sends a redirect URI without the spaces around it', async () => {
+        axios.post.mockResolvedValue({ data: {} });
+
+        await applicationsApi.createApplication('a-token', {
+            applicationName: 'app', applicationUrl: 'https://app.test', keyPairId: 'key-1',
+            redirectUri: ' https://app.test/callback ',
+        });
+
+        expect(axios.post.mock.calls[0][1].redirectUri).toBe('https://app.test/callback');
+    });
+
+    it("updates an application's name, landing page and redirect URI, and nothing else", async () => {
         const application = {
             applicationId: 'app-1', applicationName: 'app', applicationUrl: 'https://app.test',
-            keyPairId: 'key-1', previousKeyPairId: 'key-0',
+            redirectUri: 'https://app.test/callback', keyPairId: 'key-1', previousKeyPairId: 'key-0',
         };
         axios.put.mockResolvedValue({ data: { applicationId: 'app-1' } });
 
         const updated = await applicationsApi.updateApplication('a-token', application);
 
         expect(axios.put).toHaveBeenCalledWith(`${baseUrl}/applications/app-1`, {
-            applicationName: 'app', applicationUrl: 'https://app.test',
+            applicationName: 'app', applicationUrl: 'https://app.test', redirectUri: 'https://app.test/callback',
         }, auth);
         expect(updated).toEqual({ applicationId: 'app-1' });
+    });
+
+    // The service turns sign-in with PKCE off for a null
+    it('clears the redirect URI when the field is emptied', async () => {
+        axios.put.mockResolvedValue({ data: {} });
+
+        await applicationsApi.updateApplication('a-token', {
+            applicationId: 'app-1', applicationName: 'app', applicationUrl: 'https://app.test', redirectUri: '',
+        });
+
+        expect(axios.put.mock.calls[0][1]).toHaveProperty('redirectUri', null);
+    });
+
+    // An application loaded from a service that doesn't know redirect URIs
+    // has none to send, and the service keeps what it has
+    it('sends no redirect URI when the application has none at all', async () => {
+        axios.put.mockResolvedValue({ data: {} });
+
+        await applicationsApi.updateApplication('a-token', {
+            applicationId: 'app-1', applicationName: 'app', applicationUrl: 'https://app.test',
+        });
+
+        expect(JSON.parse(JSON.stringify(axios.put.mock.calls[0][1]))).not.toHaveProperty('redirectUri');
     });
 
     it('rotates an application to a new key', async () => {

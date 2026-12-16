@@ -12,9 +12,16 @@ async function fetchApplications(token) {
     return response.data;
 }
 
-async function createApplication(token, { applicationName, applicationUrl, keyPairId }) {
+// An empty field means no redirect URI, which keeps sign-in with PKCE off.
+// The service matches the URI exactly, so stray spaces would make it unusable
+function redirectUriToSend(redirectUri) {
+    const trimmed = redirectUri?.trim();
+    return trimmed === '' ? null : trimmed;
+}
+
+async function createApplication(token, { applicationName, applicationUrl, keyPairId, redirectUri }) {
     const response = await axios.post(`${feralAuthenticationServiceUrl.v0}/applications`, {
-        applicationName, applicationUrl, keyPairId,
+        applicationName, applicationUrl, keyPairId, redirectUri: redirectUriToSend(redirectUri) ?? null,
     }, {
         headers: {
             'x-feral-auth-token': token,
@@ -24,10 +31,10 @@ async function createApplication(token, { applicationName, applicationUrl, keyPa
 }
 
 // Only the fields an application's details page edits: its key pair changes
-// by rotation
-async function updateApplication(token, { applicationId, applicationName, applicationUrl }) {
+// by rotation. With no redirectUri at all, the service keeps the stored one
+async function updateApplication(token, { applicationId, applicationName, applicationUrl, redirectUri }) {
     const response = await axios.put(`${feralAuthenticationServiceUrl.v0}/applications/${applicationId}`, {
-        applicationName, applicationUrl,
+        applicationName, applicationUrl, redirectUri: redirectUriToSend(redirectUri),
     }, {
         headers: {
             'x-feral-auth-token': token,

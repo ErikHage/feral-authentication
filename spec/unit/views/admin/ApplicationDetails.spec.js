@@ -14,11 +14,12 @@ const keys = [
 ];
 const rotated = {
     applicationId: 'app-1', applicationName: 'Feral', applicationUrl: 'https://feral.test',
-    keyPairId: 'key-2', previousKeyPairId: 'key-1', isAuthenticationService: true,
+    redirectUri: null, keyPairId: 'key-2', previousKeyPairId: 'key-1', isAuthenticationService: true,
 };
 const neverRotated = {
     applicationId: 'app-2', applicationName: 'Harvest', applicationUrl: 'https://harvest.test',
-    keyPairId: 'key-1', previousKeyPairId: null, isAuthenticationService: false,
+    redirectUri: 'https://harvest.test/callback', keyPairId: 'key-1', previousKeyPairId: null,
+    isAuthenticationService: false,
 };
 const admin = { roleId: 'role-1', applicationId: 'app-1', name: 'admin', description: 'Administers this service' };
 const usersRead = { roleId: 'role-2', applicationId: 'app-1', name: 'users_read', description: 'Reads users' };
@@ -77,17 +78,24 @@ describe('ApplicationDetails', () => {
         expect(rolesStore.fetchRolesOfApplication).not.toHaveBeenCalled();
     });
 
-    it('shows the details, with only the name and landing page editable', async () => {
-        const { wrapper } = await mountDetails();
+    it('shows the details, with only the name, landing page and redirect URI editable', async () => {
+        const { wrapper } = await mountDetails('app-2');
 
-        const details = ['Application Id', 'Application Name', 'Application Landing Page', 'Key Pair Id']
+        const details = ['Application Id', 'Application Name', 'Application Landing Page', 'Redirect URI', 'Key Pair Id']
             .map(label => [label, inputLabelled(wrapper, label).element.value, inputLabelled(wrapper, label).element.disabled]);
         expect(details).toEqual([
-            ['Application Id', 'app-1', true],
-            ['Application Name', 'Feral', false],
-            ['Application Landing Page', 'https://feral.test', false],
-            ['Key Pair Id', 'key-2', true],
+            ['Application Id', 'app-2', true],
+            ['Application Name', 'Harvest', false],
+            ['Application Landing Page', 'https://harvest.test', false],
+            ['Redirect URI', 'https://harvest.test/callback', false],
+            ['Key Pair Id', 'key-1', true],
         ]);
+    });
+
+    it('shows an empty redirect URI for an application with sign-in with PKCE off', async () => {
+        const { wrapper } = await mountDetails();
+
+        expect(inputLabelled(wrapper, 'Redirect URI').element.value).toBe('');
     });
 
     it('names the current and previous keys', async () => {
@@ -109,7 +117,7 @@ describe('ApplicationDetails', () => {
         const { wrapper } = await mountDetails('app-2');
 
         expect(fieldLabels(wrapper)).toEqual([
-            'Application Id', 'Application Name', 'Application Landing Page',
+            'Application Id', 'Application Name', 'Application Landing Page', 'Redirect URI',
             'Key Pair Id', 'Key Pair Name', 'Key Pair Algorithm',
         ]);
     });
@@ -185,6 +193,39 @@ describe('ApplicationDetails', () => {
 
             expect(applicationsStore.updateApplication).toHaveBeenCalledWith({ ...rotated, applicationName: 'Feral 2' });
             expect(applicationsStore.selectApplication).toHaveBeenCalledTimes(2);
+        });
+
+        it('saves a new redirect URI', async () => {
+            const { wrapper, applicationsStore } = await mountDetails();
+            applicationsStore.updateApplication.mockResolvedValue(true);
+            await typeInto(wrapper, 'Redirect URI', 'https://feral.test/callback');
+
+            await click(buttonLabelled(wrapper, 'Save'));
+
+            expect(applicationsStore.updateApplication).toHaveBeenCalledWith({
+                ...rotated, redirectUri: 'https://feral.test/callback',
+            });
+        });
+
+        // Which turns sign-in with PKCE off
+        it('saves a cleared redirect URI', async () => {
+            const { wrapper, applicationsStore } = await mountDetails('app-2');
+            applicationsStore.updateApplication.mockResolvedValue(true);
+            await typeInto(wrapper, 'Redirect URI', '');
+
+            await click(buttonLabelled(wrapper, 'Save'));
+
+            expect(applicationsStore.updateApplication).toHaveBeenCalledWith({ ...neverRotated, redirectUri: '' });
+        });
+
+        // The field gives an empty string where the service gave null
+        it('is not possible once a redirect URI is typed into an empty field and cleared again', async () => {
+            const { wrapper } = await mountDetails();
+            await typeInto(wrapper, 'Redirect URI', 'https://feral.test/callback');
+
+            await typeInto(wrapper, 'Redirect URI', '');
+
+            expect(buttonLabelled(wrapper, 'Save').attributes('disabled')).toBeDefined();
         });
 
         it('keeps the change when the save fails', async () => {

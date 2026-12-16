@@ -535,7 +535,8 @@ export const useApplicationsStore = defineStore('application', {
                 notify('success', `Application ${application.applicationName} created`);
             } catch (err) {
                 console.log(err);
-                notify('error', failureMessage(err, `Couldn't create the application ${application.applicationName}`));
+                notify('error', failureMessage(err,
+                    `Couldn't create the application ${application.applicationName}`, applicationRefusals));
             }
             this.loading = false;
         },
@@ -548,8 +549,7 @@ export const useApplicationsStore = defineStore('application', {
             } catch (err) {
                 console.log(err);
                 notify('error', failureMessage(err,
-                    `Couldn't save the application ${application.applicationName}`,
-                    { 409: 'another application has that name' }));
+                    `Couldn't save the application ${application.applicationName}`, applicationRefusals));
                 return false;
             }
         },
@@ -586,6 +586,12 @@ export const useApplicationsStore = defineStore('application', {
         };
     },
 });
+
+// Why the service refuses an application. A redirect URI is its only 400
+const applicationRefusals = {
+    400: 'the redirect URI must be a full https URL, or http on localhost, with no #fragment',
+    409: 'another application has that name',
+};
 
 function resetDataStores() {
     for (const useStore of [

@@ -105,8 +105,8 @@ describe('ApplicationsAdmin', () => {
 
             const dialog = await openAddDialog(wrapper);
 
-            expect(['Name', 'Url'].map(label => inputLabelled(dialog, label).element.value))
-                .toEqual(['', '']);
+            expect(['Name', 'Url', 'Redirect URI'].map(label => inputLabelled(dialog, label).element.value))
+                .toEqual(['', '', '']);
             expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('options')).toEqual(keys);
         });
 
@@ -130,10 +130,25 @@ describe('ApplicationsAdmin', () => {
             await click(buttonLabelled(dialogTitled('Add Application'), 'Create'));
 
             expect(applicationsStore.createApplication).toHaveBeenCalledWith({
-                applicationName: 'Recipes', applicationUrl: 'https://recipes.test', keyPairId: 'key-2',
+                applicationName: 'Recipes', applicationUrl: 'https://recipes.test', redirectUri: '', keyPairId: 'key-2',
             });
             expect(applicationsStore.fetchApplications).toHaveBeenCalledTimes(2);
             expect(findDialog('Add Application')).toBeUndefined();
+        });
+
+        it('creates the application with a redirect URI, when one is given', async () => {
+            const { wrapper, applicationsStore } = await mountPage();
+            const dialog = await openAddDialog(wrapper);
+            await inputLabelled(dialog, 'Name').setValue('Recipes');
+            await inputLabelled(dialog, 'Url').setValue('https://recipes.test');
+            await inputLabelled(dialog, 'Redirect URI').setValue('https://recipes.test/callback');
+            await wrapper.findComponent({ name: 'FrAutocomplete' }).setValue('key-2');
+            await flushPromises();
+
+            await click(buttonLabelled(dialogTitled('Add Application'), 'Create'));
+
+            expect(applicationsStore.createApplication).toHaveBeenCalledWith(
+                expect.objectContaining({ redirectUri: 'https://recipes.test/callback' }));
         });
 
         it('keeps Create disabled until every field is filled', async () => {

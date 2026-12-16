@@ -135,6 +135,15 @@ describe('useApplicationsStore', () => {
             expect(store.loading).toBe(false);
             expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't create the application New: the service failed (500)" });
         });
+
+        it("says why the service can't take the redirect URI (400)", async () => {
+            applicationsApi.createApplication.mockRejectedValue(httpError(400));
+
+            await store.createApplication(newApplication);
+
+            expect(lastMessage().text).toBe("Couldn't create the application New: "
+                + 'the redirect URI must be a full https URL, or http on localhost, with no #fragment');
+        });
     });
 
     describe('updateApplication', () => {
@@ -169,6 +178,16 @@ describe('useApplicationsStore', () => {
 
             expect(saved).toBe(false);
             expect(lastMessage().text).toBe("Couldn't save the application Feral 2: the service failed (500)");
+        });
+
+        it("says why the service can't take the redirect URI (400)", async () => {
+            applicationsApi.updateApplication.mockRejectedValue(httpError(400));
+
+            const saved = await store.updateApplication(changed);
+
+            expect(saved).toBe(false);
+            expect(lastMessage().text).toBe("Couldn't save the application Feral 2: "
+                + 'the redirect URI must be a full https URL, or http on localhost, with no #fragment');
         });
     });
 

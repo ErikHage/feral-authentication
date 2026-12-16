@@ -20,6 +20,11 @@
               label="Application Landing Page"
           ></fr-text-field>
           <fr-text-field
+              v-model="applicationDetails.redirectUri"
+              label="Redirect URI"
+              hint="Where sign-in with PKCE returns, matched exactly. Empty turns it off"
+          ></fr-text-field>
+          <fr-text-field
               disabled
               v-model="applicationDetails.keyPairId"
               label="Key Pair Id"
@@ -204,9 +209,10 @@ export default {
   },
 
   computed: {
+    // A redirect URI cleared is the same as none stored
     isChanged() {
-      return ['applicationName', 'applicationUrl']
-          .some(field => this.applicationDetails[field] !== this.savedDetails[field]);
+      return ['applicationName', 'applicationUrl', 'redirectUri']
+          .some(field => (this.applicationDetails[field] || null) !== (this.savedDetails[field] || null));
     },
 
     ...mapState(useApplicationsStore, [
