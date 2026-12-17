@@ -8,7 +8,7 @@
     </fr-alert>
     <fr-inline v-else>
       <fr-spinner></fr-spinner>
-      <fr-text>Signing you in to the application…</fr-text>
+      <fr-text>Signing you in to {{ applicationName ?? 'the application' }}…</fr-text>
     </fr-inline>
   </fr-page>
 </template>
@@ -17,6 +17,7 @@
 import { mapActions, mapState } from "pinia";
 import { FrAlert, FrBtn, FrInline, FrPage, FrSpinner, FrText } from "@feral-auth/vue-components";
 
+import applicationsApi from "@/api/applications-api";
 import authorizationCodesApi from "@/api/authorization-codes-api";
 import { useAuthenticationStore } from "@/store";
 import { failureMessage } from "@/store/alerts";
@@ -38,6 +39,8 @@ export default {
   data: () => ({
     // Set when the browser stays here: { title, message }
     refusal: null,
+    // The application's name, once found among the user's own applications
+    applicationName: null,
     applicationsPath: `${views.dashboard.path}/applications`,
   }),
 
@@ -51,6 +54,21 @@ export default {
     ...mapActions(useAuthenticationStore, [
       'endExpiredSession',
     ]),
+
+    /**
+     * Names the application while the service answers. Only an application the
+     * user has access to is found, and the service refuses any other. Never
+     * waited for: when it fails or comes late, the page says "the application".
+     */
+    async nameApplication() {
+      try {
+        const applications = await applicationsApi.fetchApplicationsForUser(this.token);
+        const clientId = this.$route.query.client_id;
+        this.applicationName = applications.find(each => each.applicationId === clientId)?.applicationName ?? null;
+      } catch (err) {
+        console.log(err);
+      }
+    },
 
     async authorize() {
       let redirectUrl;
@@ -93,6 +111,7 @@ export default {
   },
 
   mounted() {
+    this.nameApplication();
     this.authorize();
   },
 }

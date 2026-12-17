@@ -4,12 +4,16 @@ import { mountWithPlugins } from '../../helpers/mount';
 import { linkRouter } from '../../helpers/routers';
 import { httpError, noAnswer } from '../../helpers/http-errors';
 import AuthorizePage from '@/views/AuthorizePage.vue';
+import applicationsApi from '@/api/applications-api';
 import authorizationCodesApi from '@/api/authorization-codes-api';
 import { leaveFor } from '@/utils/browser';
 import { useAuthenticationStore } from '@/store';
 
 vi.mock('@/api/authorization-codes-api', () => ({
     default: { authorize: vi.fn() },
+}));
+vi.mock('@/api/applications-api', () => ({
+    default: { fetchApplicationsForUser: vi.fn() },
 }));
 vi.mock('@/utils/browser', () => ({
     leaveFor: vi.fn(),
@@ -27,9 +31,15 @@ function refusal(error, description) {
     return err;
 }
 
-// The page, signed in, as the guard leaves it. `answer` is what the service does
-async function mountPage(answer) {
+// The user's own applications, as the service lists them
+const billing = { applicationId: 'app-1', applicationName: 'Billing' };
+const payroll = { applicationId: 'app-2', applicationName: 'Payroll' };
+
+// The page, signed in, as the guard leaves it. `answer` is what the service
+// does with the request, and `applications` what it lists as the user's
+async function mountPage(answer, applications = async () => []) {
     authorizationCodesApi.authorize.mockImplementation(answer);
+    applicationsApi.fetchApplicationsForUser.mockImplementation(applications);
     const pinia = createTestingPinia({ initialState: { authentication: { token: 'a-token', isAuthenticated: true } } });
     const router = linkRouter();
     await router.push({ path: '/authorize', query });
@@ -56,6 +66,38 @@ describe('AuthorizePage', () => {
 
         expect(wrapper.text()).toContain('Signing you in to the application');
         expect(wrapper.findComponent({ name: 'FrSpinner' }).exists()).toBe(true);
+    });
+
+    describe("naming the application while the service answers", () => {
+        const pending = () => new Promise(() => {});
+
+        it('names it when it is one of the user\'s applications', async () => {
+            const { wrapper } = await mountPage(pending, async () => [payroll, billing]);
+
+            expect(applicationsApi.fetchApplicationsForUser).toHaveBeenCalledWith('a-token');
+            expect(wrapper.text()).toContain('Signing you in to Billing…');
+        });
+
+        it('says "the application" when the user has no access to it', async () => {
+            const { wrapper } = await mountPage(pending, async () => [payroll]);
+
+            expect(wrapper.text()).toContain('Signing you in to the application…');
+        });
+
+        it('says "the application" when the user\'s applications can\'t be loaded', async () => {
+            const { wrapper } = await mountPage(pending, async () => {
+                throw httpError(500);
+            });
+
+            expect(wrapper.text()).toContain('Signing you in to the application…');
+        });
+
+        // The name is only for show: the sign-in doesn't wait for it
+        it('asks for the code without waiting for the name', async () => {
+            await mountPage(async () => 'https://app.test/callback?code=c', pending);
+
+            expect(leaveFor).toHaveBeenCalledWith('https://app.test/callback?code=c');
+        });
     });
 
     it("asks the service for a code with the portal's token and the application's request", async () => {
