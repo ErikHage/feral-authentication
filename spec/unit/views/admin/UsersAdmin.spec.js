@@ -328,4 +328,20 @@ describe('UsersAdmin', () => {
             expect(store.fetchUsers).toHaveBeenCalledTimes(2);
         });
     });
+
+    // Each action's icon is named by a tooltip, which wraps its button
+    it('gives each action a tooltip, by what the user can do', async () => {
+        const { wrapper } = await mountPage();
+
+        const tooltipsIn = username => rowWith(wrapper, username).findAllComponents({ name: 'FrTooltip' })
+            .map(tooltip => [tooltip.props('text'), tooltip.find('button, a').attributes('aria-label')]);
+
+        expect(tooltipsIn('alice')).toEqual([
+            ['Manage access', 'Manage access of alice'],
+            ['Edit', 'Edit alice'],
+            ['Suspend', 'Suspend alice'],
+            ['Delete', 'Delete alice'],
+        ]);
+        expect(tooltipsIn('bob').map(([text]) => text)).toEqual(['Manage access', 'Edit', 'Reinstate', 'Delete']);
+    });
 });

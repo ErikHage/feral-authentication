@@ -13,22 +13,31 @@
           <fr-btn @click="openDialog()">Add</fr-btn>
           <fr-btn @click="refreshData()">Refresh</fr-btn>
         </template>
+        <!-- The icons alone don't say what they do, so each has a tooltip -->
         <template #cell.actions="{ item }">
-          <fr-icon-btn icon="mdi-account-key" :label="`Manage access of ${item.username}`" :to="`/admin/authorization/${item.userId}`"/>
-          <fr-icon-btn icon="mdi-pencil" :label="`Edit ${item.username}`" @click="openDialog(item)"/>
-          <fr-icon-btn
-              v-if="item.isSuspended === 'Y'"
-              icon="mdi-account-check"
-              :label="`Reinstate ${item.username}`"
-              @click="reinstateUserById(item.userId)"
-          />
-          <fr-icon-btn
-              v-else
-              icon="mdi-account-cancel"
-              :label="`Suspend ${item.username}`"
-              @click="openSuspendDialog(item)"
-          />
-          <fr-icon-btn icon="mdi-delete" :label="`Delete ${item.username}`" @click="openDeleteDialog(item)"/>
+          <fr-tooltip text="Manage access">
+            <fr-icon-btn icon="mdi-account-key" :label="`Manage access of ${item.username}`" :to="`/admin/authorization/${item.userId}`"/>
+          </fr-tooltip>
+          <fr-tooltip text="Edit">
+            <fr-icon-btn icon="mdi-pencil" :label="`Edit ${item.username}`" @click="openDialog(item)"/>
+          </fr-tooltip>
+          <fr-tooltip v-if="item.isSuspended === 'Y'" text="Reinstate">
+            <fr-icon-btn
+                icon="mdi-account-check"
+                :label="`Reinstate ${item.username}`"
+                @click="reinstateUserById(item.userId)"
+            />
+          </fr-tooltip>
+          <fr-tooltip v-else text="Suspend">
+            <fr-icon-btn
+                icon="mdi-account-cancel"
+                :label="`Suspend ${item.username}`"
+                @click="openSuspendDialog(item)"
+            />
+          </fr-tooltip>
+          <fr-tooltip text="Delete">
+            <fr-icon-btn icon="mdi-delete" :label="`Delete ${item.username}`" @click="openDeleteDialog(item)"/>
+          </fr-tooltip>
         </template>
       </fr-data-table>
     </fr-card>
@@ -111,7 +120,7 @@ import { mapActions, mapState } from "pinia";
 import { useUsersStore } from "@/store";
 import {
   FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrText,
-  FrTextField,
+  FrTextField, FrTooltip,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 
@@ -120,7 +129,7 @@ export default {
 
   components: {
     LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable,
-    FrText, FrTextField,
+    FrText, FrTextField, FrTooltip,
   },
 
   data() {
