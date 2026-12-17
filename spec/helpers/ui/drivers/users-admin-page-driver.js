@@ -1,5 +1,5 @@
 import {
-    expectCount, expectDisabled, expectMessageShown, expectText, expectValue,
+    expectCount, expectDisabled, expectMessageShown, expectText, expectValue, expectVisible,
 } from './assertions';
 import { createDataTable } from './data-table';
 import { messageSaying } from './messages';
@@ -18,6 +18,16 @@ export function createUsersAdminPageDriver(page) {
     // Dialogs open outside main
     const userDialog = page.getByRole('dialog').filter({ hasText: /Add User|Edit User/ });
     const deleteDialog = page.getByRole('dialog').filter({ hasText: 'Delete User' });
+    const suspendDialog = page.getByRole('dialog').filter({ hasText: 'Suspend User' });
+
+    /** After a suspension or reinstatement: the service's message, then the row as it reads now. */
+    async function listsUserWithSuspension({ firstName, lastName, email, username }, suspended, message, what) {
+        await expectMessageShown(messageSaying(page, message), what);
+        await table.showRow(username, what);
+        await expectText(table.detailsIn(username),
+            [firstName, lastName, username, email, neverOrATime, suspended ? 'Y' : 'N'], what);
+        await expectVisible(table.action(username, `${suspended ? 'Reinstate' : 'Suspend'} ${username}`), what);
+    }
 
     return {
         ...createRoutedPageDriver(page, {
@@ -87,6 +97,27 @@ export function createUsersAdminPageDriver(page) {
             await table.action(username, `Delete ${username}`).click();
             await expectText(deleteDialog.getByRole('cell'), username, `confirming the deletion of ${username}`);
             await deleteDialog.getByRole('button', { name: 'Delete' }).click();
+        },
+
+        async suspendUser(username) {
+            await table.showRow(username, `suspending ${username}`);
+            await table.action(username, `Suspend ${username}`).click();
+            await expectText(suspendDialog.getByRole('cell'), username, `confirming the suspension of ${username}`);
+            await suspendDialog.getByRole('button', { name: 'Suspend' }).click();
+        },
+
+        async listsUserAsSuspended(user) {
+            await listsUserWithSuspension(user, true, 'User suspended.', `suspending the user ${user.username}`);
+        },
+
+        /** Reinstating asks nothing first. */
+        async reinstateUser(username) {
+            await table.showRow(username, `reinstating ${username}`);
+            await table.action(username, `Reinstate ${username}`).click();
+        },
+
+        async listsUserAsReinstated(user) {
+            await listsUserWithSuspension(user, false, 'User reinstated.', `reinstating the user ${user.username}`);
         },
 
         /** After `deleteUser`: the row was there, so waiting for it to go is safe. */

@@ -247,6 +247,26 @@ export const useUsersStore = defineStore('user', {
                 }));
             }
         },
+        async suspendUser(userId) {
+            try {
+                await usersApi.suspendUser(storageUtils.tryToLoadTokenFromStorage(), userId);
+                notify('success', 'User suspended.');
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, "Couldn't suspend the user", {
+                    409: 'they are the last admin',
+                }));
+            }
+        },
+        async reinstateUser(userId) {
+            try {
+                await usersApi.reinstateUser(storageUtils.tryToLoadTokenFromStorage(), userId);
+                notify('success', 'User reinstated.');
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, "Couldn't reinstate the user"));
+            }
+        },
         async selectUser(userId) {
             const selection = startSelection(this);
             try {

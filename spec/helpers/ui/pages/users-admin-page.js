@@ -71,6 +71,34 @@ export function createUsersAdminPage(world, driver) {
             await driver.listsTheUserRenamed(world.userNamed(params.user).username, params.firstName);
         },
 
+        /** Suspends the `user`, confirming in the Suspend dialog. */
+        async suspendUser(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.suspendUser(world.userNamed(params.user).username);
+        },
+
+        /** After `suspendUser`: the `user` is listed as suspended, and may be reinstated. */
+        async checkUserIsSuspended(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.listsUserAsSuspended(world.userNamed(params.user));
+        },
+
+        /** Reinstates the suspended `user`. */
+        async reinstateUser(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.reinstateUser(world.userNamed(params.user).username);
+        },
+
+        /** After `reinstateUser`: the `user` is listed as not suspended, and may be suspended again. */
+        async checkUserIsReinstated(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.listsUserAsReinstated(world.userNamed(params.user));
+        },
+
         /** Deletes the `user`, confirming in the Delete dialog. */
         async deleteUser(...args) {
             const params = parseDslArgs(args, { user: user() });

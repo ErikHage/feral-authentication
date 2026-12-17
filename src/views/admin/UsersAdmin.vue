@@ -16,6 +16,18 @@
         <template #cell.actions="{ item }">
           <fr-icon-btn icon="mdi-account-key" :label="`Manage access of ${item.username}`" :to="`/admin/authorization/${item.userId}`"/>
           <fr-icon-btn icon="mdi-pencil" :label="`Edit ${item.username}`" @click="openDialog(item)"/>
+          <fr-icon-btn
+              v-if="item.isSuspended === 'Y'"
+              icon="mdi-account-check"
+              :label="`Reinstate ${item.username}`"
+              @click="reinstateUserById(item.userId)"
+          />
+          <fr-icon-btn
+              v-else
+              icon="mdi-account-cancel"
+              :label="`Suspend ${item.username}`"
+              @click="openSuspendDialog(item)"
+          />
           <fr-icon-btn icon="mdi-delete" :label="`Delete ${item.username}`" @click="openDeleteDialog(item)"/>
         </template>
       </fr-data-table>
@@ -48,6 +60,27 @@
           ></fr-text-field>
         </fr-stack>
       </fr-form>
+    </fr-dialog>
+
+    <fr-dialog
+        v-model="suspendDialog"
+        title="Suspend User"
+        confirm-text="Suspend"
+        confirm-color="danger"
+        @cancel="closeSuspendDialog"
+        @confirm="suspendUserById(userToSuspend?.userId)"
+    >
+      <fr-stack>
+        <fr-table>
+          <tbody>
+          <tr>
+            <th>Username</th>
+            <td>{{ this.userToSuspend?.username }}</td>
+          </tr>
+          </tbody>
+        </fr-table>
+        <fr-text color="danger">They are signed out of every application, and can't sign in until reinstated.</fr-text>
+      </fr-stack>
     </fr-dialog>
 
     <fr-dialog
@@ -95,6 +128,8 @@ export default {
       dialog: false,
       deleteDialog: false,
       userToDelete: null,
+      suspendDialog: false,
+      userToSuspend: null,
       showPassword: false,
       isEditMode: false,
       // Vuetify's: null until every field has been checked, then true or false
@@ -130,7 +165,9 @@ export default {
       'fetchUsers',
       'addUser',
       'updateUser',
-      'deleteUser'
+      'deleteUser',
+      'suspendUser',
+      'reinstateUser',
     ]),
 
     refreshData() {
@@ -166,6 +203,24 @@ export default {
     closeDeleteDialog() {
       this.deleteDialog = false;
       this.userToDelete = null;
+    },
+    openSuspendDialog(user) {
+      this.suspendDialog = true;
+      this.userToSuspend = user;
+    },
+    closeSuspendDialog() {
+      this.suspendDialog = false;
+      this.userToSuspend = null;
+    },
+    async suspendUserById(userId) {
+      await this.suspendUser(userId);
+      this.closeSuspendDialog();
+      await this.fetchUsers();
+    },
+    // Harmless, so it needs no dialog
+    async reinstateUserById(userId) {
+      await this.reinstateUser(userId);
+      await this.fetchUsers();
     },
     resetForm() {
       this.form = {

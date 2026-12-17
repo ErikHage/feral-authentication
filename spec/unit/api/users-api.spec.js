@@ -159,4 +159,20 @@ describe('usersApi', () => {
 
         expect(axios.delete).toHaveBeenCalledWith(`${baseUrl}/users/user-1`, auth);
     });
+
+    it('suspends a user', async () => {
+        axios.put.mockResolvedValue({ data: '' });
+
+        await usersApi.suspendUser('a-token', 'user-1');
+
+        expect(axios.put).toHaveBeenCalledWith(`${baseUrl}/users/user-1/suspension`, {}, auth);
+    });
+
+    it('reinstates a user', async () => {
+        axios.delete.mockResolvedValue({ data: '' });
+
+        await usersApi.reinstateUser('a-token', 'user-1');
+
+        expect(axios.delete).toHaveBeenCalledWith(`${baseUrl}/users/user-1/suspension`, auth);
+    });
 });

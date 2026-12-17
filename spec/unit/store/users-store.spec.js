@@ -14,6 +14,8 @@ vi.mock('@/api/users-api', () => ({
         addUser: vi.fn(),
         updateUser: vi.fn(),
         deleteUser: vi.fn(),
+        suspendUser: vi.fn(),
+        reinstateUser: vi.fn(),
     },
 }));
 
@@ -97,6 +99,8 @@ describe('useUsersStore', () => {
         ['addUser', [alice], [alice], 'User added successfully!', "Couldn't add the user"],
         ['updateUser', [alice], [alice], 'User updated successfully!', "Couldn't update the user"],
         ['deleteUser', ['user-1'], ['user-1'], 'User deleted successfully.', "Couldn't delete the user"],
+        ['suspendUser', ['user-1'], ['user-1'], 'User suspended.', "Couldn't suspend the user"],
+        ['reinstateUser', ['user-1'], ['user-1'], 'User reinstated.', "Couldn't reinstate the user"],
     ])('%s', (action, args, apiArgs, successMessage, whatFailed) => {
         it('calls the service with the stored token and says it succeeded', async () => {
             usersApi[action].mockResolvedValue({});
@@ -123,6 +127,15 @@ describe('useUsersStore', () => {
         await store.deleteUser('user-1');
 
         expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't delete the user: they are the last admin" });
+    });
+
+    // Suspending the last admin would leave nobody to reinstate them
+    it('says the last admin cannot be suspended, when the service refuses (409)', async () => {
+        usersApi.suspendUser.mockRejectedValue(httpError(409));
+
+        await store.suspendUser('user-1');
+
+        expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't suspend the user: they are the last admin" });
     });
 
     // Their access is the access store's: this is only who they are

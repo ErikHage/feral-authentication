@@ -104,6 +104,23 @@ async function deleteUser(token, userId) {
     });
 }
 
+// Signs the user out of every application, until reinstated
+async function suspendUser(token, userId) {
+    await axios.put(`${feralAuthenticationServiceUrl.v0}/users/${userId}/suspension`, {}, {
+        headers: {
+            'x-feral-auth-token': token,
+        },
+    });
+}
+
+async function reinstateUser(token, userId) {
+    await axios.delete(`${feralAuthenticationServiceUrl.v0}/users/${userId}/suspension`, {
+        headers: {
+            'x-feral-auth-token': token,
+        },
+    });
+}
+
 export default {
     fetchUsers,
     fetchUser,
@@ -112,4 +129,6 @@ export default {
     addUser,
     updateUser,
     deleteUser,
+    suspendUser,
+    reinstateUser,
 };

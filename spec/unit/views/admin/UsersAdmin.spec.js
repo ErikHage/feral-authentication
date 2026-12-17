@@ -276,4 +276,56 @@ describe('UsersAdmin', () => {
             expect(findDialog('Delete User')).toBeUndefined();
         });
     });
+
+    // Alice isn't suspended, and bob is
+    describe('suspending a user', () => {
+        it('offers to suspend a user who is not suspended, and to reinstate one who is', async () => {
+            const { wrapper } = await mountPage();
+
+            expect(rowWith(wrapper, 'alice').find('[aria-label="Suspend alice"]').exists()).toBe(true);
+            expect(rowWith(wrapper, 'alice').find('[aria-label="Reinstate alice"]').exists()).toBe(false);
+            expect(rowWith(wrapper, 'bob').find('[aria-label="Reinstate bob"]').exists()).toBe(true);
+            expect(rowWith(wrapper, 'bob').find('[aria-label="Suspend bob"]').exists()).toBe(false);
+        });
+
+        it('asks first, naming the user and what suspending does', async () => {
+            const { wrapper } = await mountPage();
+
+            await click(rowWith(wrapper, 'alice').find('[aria-label="Suspend alice"]'));
+
+            const dialog = dialogTitled('Suspend User');
+            expect(tableRows(dialog)).toEqual([['alice']]);
+            expect(dialog.text()).toContain("They are signed out of every application, and can't sign in until reinstated.");
+        });
+
+        it('suspends the user, closes and reloads', async () => {
+            const { wrapper, store } = await mountPage();
+            await click(rowWith(wrapper, 'alice').find('[aria-label="Suspend alice"]'));
+
+            await click(buttonLabelled(dialogTitled('Suspend User'), 'Suspend'));
+
+            expect(store.suspendUser).toHaveBeenCalledWith('user-1');
+            expect(store.fetchUsers).toHaveBeenCalledTimes(2);
+            expect(findDialog('Suspend User')).toBeUndefined();
+        });
+
+        it('suspends nobody when cancelled', async () => {
+            const { wrapper, store } = await mountPage();
+            await click(rowWith(wrapper, 'alice').find('[aria-label="Suspend alice"]'));
+
+            await click(buttonLabelled(dialogTitled('Suspend User'), 'Cancel'));
+
+            expect(store.suspendUser).not.toHaveBeenCalled();
+            expect(findDialog('Suspend User')).toBeUndefined();
+        });
+
+        it('reinstates a suspended user at once, and reloads', async () => {
+            const { wrapper, store } = await mountPage();
+
+            await click(rowWith(wrapper, 'bob').find('[aria-label="Reinstate bob"]'));
+
+            expect(store.reinstateUser).toHaveBeenCalledWith('user-2');
+            expect(store.fetchUsers).toHaveBeenCalledTimes(2);
+        });
+    });
 });
