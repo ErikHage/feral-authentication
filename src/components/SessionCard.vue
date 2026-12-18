@@ -14,11 +14,11 @@
       <!-- A sign-in lasts days and renews its session; the session's 15 minutes would mislead -->
       <template v-if="session.signIn">
         <fr-text-field :model-value="device" label="Device" readonly/>
-        <fr-text-field :model-value="session.signIn.startedAt" label="Signed in" readonly/>
-        <fr-text-field :model-value="session.signIn.idleExpiresAt" label="Ends if unused" readonly/>
-        <fr-text-field :model-value="session.signIn.expiresAt" label="Ends" readonly/>
+        <fr-text-field :model-value="localTime(session.signIn.startedAt)" label="Signed in" readonly/>
+        <fr-text-field :model-value="localTime(session.signIn.idleExpiresAt)" label="Ends if unused" readonly/>
+        <fr-text-field :model-value="localTime(session.signIn.expiresAt)" label="Ends" readonly/>
       </template>
-      <fr-text-field v-else :model-value="session.expiration" label="Expiration" readonly/>
+      <fr-text-field v-else :model-value="localTime(session.expiration)" label="Expiration" readonly/>
     </fr-stack>
     <template #actions>
       <fr-btn color="danger" :disabled="current" @click="$emit('end', session.sessionId)">{{ endLabel }}</fr-btn>
@@ -29,6 +29,7 @@
 <script>
 import { FrBtn, FrCard, FrIcon, FrStack, FrTextField } from "@feral-auth/vue-components";
 import { deviceLabel } from "@/utils/devices";
+import { localTime } from "@/utils/dates";
 
 /**
  * One session, as the user's own sessions page and an admin's page of a
@@ -50,6 +51,10 @@ export default {
   },
 
   emits: ['end'],
+
+  methods: {
+    localTime,
+  },
 
   computed: {
     device() {

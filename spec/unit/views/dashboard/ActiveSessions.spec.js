@@ -59,7 +59,8 @@ describe('ActiveSessions', () => {
     it("shows each session's application, roles and expiration", async () => {
         const { wrapper } = await mountSessions();
 
-        expect(valuesIn(cardFor(wrapper, 'session-2'))).toEqual(['Harvest', 'harvest/user', '2026-10-19T14:00:00Z']);
+        // 14:00 UTC, in New York, the suite's time zone
+        expect(valuesIn(cardFor(wrapper, 'session-2'))).toEqual(['Harvest', 'harvest/user', 'Oct 19, 2026, 10:00 AM']);
     });
 
     // Read-only, not disabled: the values can be selected and copied, and are read at full contrast
@@ -85,7 +86,7 @@ describe('ActiveSessions', () => {
         expect(card.findAll('label').map(label => label.text())).toEqual(
             ['Application', 'Authorization', 'Device', 'Signed in', 'Ends if unused', 'Ends']);
         expect(valuesIn(card)).toEqual(['Harvest', 'harvest/user', 'Firefox on Android',
-            '2026-10-01T09:00:00.000Z', '2026-10-29T09:00:00.000Z', '2026-10-31T09:00:00.000Z']);
+            'Oct 1, 2026, 5:00 AM', 'Oct 29, 2026, 5:00 AM', 'Oct 31, 2026, 5:00 AM']);
     });
 
     it("shows the application's id when it isn't one of the user's", async () => {

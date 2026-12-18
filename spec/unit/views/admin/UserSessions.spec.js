@@ -68,9 +68,10 @@ describe('UserSessions', () => {
     it('shows a sign-in with its device, and a login session with its expiration', async () => {
         const { wrapper } = await mountPage();
 
+        // In New York, the suite's time zone
         expect(valuesIn(cardFor(wrapper, 'session-2'))).toEqual(['Harvest', 'harvest/user', 'Chrome on Windows',
-            '2026-10-01T09:00:00.000Z', '2026-10-29T09:00:00.000Z', '2026-10-31T09:00:00.000Z']);
-        expect(valuesIn(cardFor(wrapper, 'session-3'))).toEqual(['Feral', '', '2026-10-19T14:00:00Z']);
+            'Oct 1, 2026, 5:00 AM', 'Oct 29, 2026, 5:00 AM', 'Oct 31, 2026, 5:00 AM']);
+        expect(valuesIn(cardFor(wrapper, 'session-3'))).toEqual(['Feral', '', 'Oct 19, 2026, 10:00 AM']);
     });
 
     it('ends a session through the admin route, then reloads', async () => {
