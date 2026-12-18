@@ -33,7 +33,7 @@ export function createKeysAdminPage(world, driver) {
             await driver.listsTheAlgorithm(world.keyNamed(params.key));
         },
 
-        /** The `key`'s expiration is listed as the moment that was entered, in UTC. */
+        /** The `key`'s expiration is listed as the local time that was entered. */
         async checkExpirationIsAsEntered(...args) {
             const params = parseDslArgs(args, { key: key() });
 

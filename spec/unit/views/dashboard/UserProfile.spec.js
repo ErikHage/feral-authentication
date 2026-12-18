@@ -72,7 +72,8 @@ describe('UserProfile', () => {
             ['Last Name', 'Smith', false],
             ['Username', 'alice', true],
             ['Email', 'alice@example.test', true],
-            ['Last Login', '2026-10-01T12:00:00Z', true],
+            // 12:00 UTC, in New York, the suite's time zone
+            ['Last Login', 'Oct 1, 2026, 8:00 AM', true],
             ['Suspended', 'N', true],
         ]);
     });

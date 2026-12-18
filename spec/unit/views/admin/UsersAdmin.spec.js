@@ -62,7 +62,8 @@ describe('UsersAdmin', () => {
         expect(tableHeaders(wrapper)).toEqual(
             ['First Name', 'Last Name', 'Username', 'Email', 'Last Login', 'Suspended', 'Actions']);
         expect(tableRows(wrapper)).toEqual([
-            ['Alice', 'Smith', 'alice', 'alice@example.test', '2026-10-01T12:00:00Z', 'N', ''],
+            // 12:00 UTC, in New York, the suite's time zone
+            ['Alice', 'Smith', 'alice', 'alice@example.test', 'Oct 1, 2026, 8:00 AM', 'N', ''],
             ['Bob', 'Jones', 'bob', 'bob@example.test', '-', 'Y', ''],
         ]);
     });

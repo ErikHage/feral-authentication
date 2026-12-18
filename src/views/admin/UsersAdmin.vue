@@ -14,6 +14,8 @@
           <fr-btn @click="refreshData()">Refresh</fr-btn>
         </template>
         <!-- The icons alone don't say what they do, so each has a tooltip -->
+        <!-- Shown in local time; sorted by the service's value, which sorts as time does -->
+        <template #cell.lastLogin="{ item }">{{ localTime(item.lastLogin) }}</template>
         <template #cell.actions="{ item }">
           <fr-tooltip text="Manage access">
             <fr-icon-btn icon="mdi-account-key" :label="`Manage access of ${item.username}`" :to="`/admin/authorization/${item.userId}`"/>
@@ -126,6 +128,7 @@ import {
   FrTextField, FrTooltip,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
+import { localTime } from "@/utils/dates";
 
 export default {
   name: "UsersAdmin",
@@ -173,6 +176,8 @@ export default {
   },
 
   methods: {
+    localTime,
+
     ...mapActions(useUsersStore, [
       'fetchUsers',
       'addUser',

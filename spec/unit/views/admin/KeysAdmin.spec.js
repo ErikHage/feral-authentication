@@ -43,8 +43,9 @@ describe('KeysAdmin', () => {
 
         expect(tableHeaders(wrapper)).toEqual(['Key Id', 'Key Name', 'Algorithm', 'Expiration']);
         expect(tableRows(wrapper)).toEqual([
-            ['key-1', 'first', 'RS256', '2027-01-01T00:00:00.000Z'],
-            ['key-2', 'second', 'EdDSA', '2027-06-01T00:00:00.000Z'],
+            // Midnight UTC, the evening before in New York, the suite's time zone
+            ['key-1', 'first', 'RS256', 'Dec 31, 2026, 7:00 PM'],
+            ['key-2', 'second', 'EdDSA', 'May 31, 2027, 8:00 PM'],
         ]);
     });
 

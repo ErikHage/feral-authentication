@@ -13,6 +13,8 @@
           <fr-btn @click="openGenerateDialog">Generate</fr-btn>
           <fr-btn @click="refresh">Refresh</fr-btn>
         </template>
+        <!-- Shown in local time; sorted by the service's value, which sorts as time does -->
+        <template #cell.expiration="{ item }">{{ localTime(item.expiration) }}</template>
       </fr-data-table>
     </fr-card>
 
@@ -58,6 +60,7 @@ import {
   FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrPage, FrSegmentedControl, FrStack, FrTextField,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
+import { localTime } from "@/utils/dates";
 
 export default {
   name: "KeysAdmin",
@@ -93,6 +96,8 @@ export default {
   },
 
   methods: {
+    localTime,
+
     ...mapActions(useKeysStore, [
       'fetchKeys',
       'generateKey',

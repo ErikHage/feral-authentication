@@ -27,7 +27,7 @@
               ></fr-text-field>
               <fr-text-field
                   disabled
-                  v-model="userDetails.lastLogin"
+                  :model-value="localTime(userDetails.lastLogin)"
                   label="Last Login"
               ></fr-text-field>
               <fr-text-field
@@ -90,6 +90,7 @@ import {
   vFrTooltip,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
+import { localTime } from "@/utils/dates";
 
 export default {
   name: 'UserProfile',
@@ -126,6 +127,8 @@ export default {
   },
 
   methods: {
+    localTime,
+
     ...mapActions(useUsersStore, [
       'loadCurrentUser',
       'updateCurrentUser',

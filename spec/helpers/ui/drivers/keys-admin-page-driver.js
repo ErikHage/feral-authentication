@@ -49,19 +49,26 @@ export function createKeysAdminPageDriver(page) {
             await expectText(algorithmOf(keyName), algorithm, what);
         },
 
-        /** The table lists the expiration entered in local time as that moment in UTC. */
+        /**
+         * The table lists the expiration entered in local time as the same
+         * local time, after its trip to the service and back in UTC.
+         */
         async listsTheExpirationAsEntered({ keyName, expiration }) {
             const what = `listing the expiration of the key ${keyName}`;
-            // The browser's own reading of the local time, and its offset
-            const { inUtc, offsetMinutes } = await page.evaluate(local => {
+            // The browser's own writing of the local time, re-declared from the
+            // app's, and its offset
+            const { asShown, offsetMinutes } = await page.evaluate(local => {
                 const date = new Date(local);
-                return { inUtc: date.toISOString(), offsetMinutes: date.getTimezoneOffset() };
+                const asShown = new Intl.DateTimeFormat(navigator.language, { dateStyle: 'medium', timeStyle: 'short' })
+                    .format(date)
+                    .replace(/\u202f/g, ' ');
+                return { asShown, offsetMinutes: date.getTimezoneOffset() };
             }, expiration);
 
             expectThat(offsetMinutes !== 0, 'a browser timezone off UTC, or a wrong shift is invisible',
                 'UTC', what);
             await table.showRow(keyName, what);
-            await expectText(expirationOf(keyName), inUtc, what);
+            await expectText(expirationOf(keyName), asShown, what);
         },
 
         async openGenerateDialog() {

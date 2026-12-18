@@ -6,8 +6,9 @@ import { messageSaying } from './messages';
 import { createRoutedPageDriver } from './routed-page-driver';
 import { openPath } from './urls';
 
-// The Last Login column: "-" until the user first logs in
-const neverOrATime = /^(-|\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})$/;
+// The Last Login column: "-" until the user first logs in, then a local time
+// as en-US writes it, Playwright's default locale: "Dec 18, 2026, 1:05 PM"
+const neverOrATime = /^(-|[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M)$/;
 
 /** The users admin page, as Playwright sees it. Its table's rows are found by username. */
 export function createUsersAdminPageDriver(page) {
