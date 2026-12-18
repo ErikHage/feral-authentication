@@ -182,6 +182,14 @@ describe('UsersAdmin', () => {
         expect(manage.attributes('href')).toBe('/admin/authorization/user-2');
     });
 
+    it("leads from a user's sessions button to their sessions", async () => {
+        const { wrapper } = await mountPage();
+
+        const sessions = rowWith(wrapper, 'bob').find('[aria-label="Sessions of bob"]');
+
+        expect(sessions.attributes('href')).toBe('/admin/users/user-2/sessions');
+    });
+
     describe('editing a user', () => {
         it("opens the form with the user's details, only the name editable, and no password", async () => {
             const { wrapper } = await mountPage();
@@ -338,10 +346,11 @@ describe('UsersAdmin', () => {
 
         expect(tooltipsIn('alice')).toEqual([
             ['Manage access', 'Manage access of alice'],
+            ['Sessions', 'Sessions of alice'],
             ['Edit', 'Edit alice'],
             ['Suspend', 'Suspend alice'],
             ['Delete', 'Delete alice'],
         ]);
-        expect(tooltipsIn('bob').map(([text]) => text)).toEqual(['Manage access', 'Edit', 'Reinstate', 'Delete']);
+        expect(tooltipsIn('bob').map(([text]) => text)).toEqual(['Manage access', 'Sessions', 'Edit', 'Reinstate', 'Delete']);
     });
 });

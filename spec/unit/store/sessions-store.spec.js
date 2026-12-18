@@ -8,6 +8,8 @@ vi.mock('@/api/sessions-api', () => ({
     default: {
         fetchSessionsForCurrentUser: vi.fn(),
         deleteSessionById: vi.fn(),
+        fetchSessionsOfUser: vi.fn(),
+        deleteAnySessionById: vi.fn(),
     },
 }));
 
@@ -34,6 +36,8 @@ describe('useSessionsStore', () => {
             sessions: [],
             loading: false,
             sessionsLoadError: null,
+            userSessions: [],
+            userSessionsLoadError: null,
         });
     });
 
@@ -87,6 +91,58 @@ describe('useSessionsStore', () => {
             await store.deleteSessionById('session-1');
 
             expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't revoke the session: it wasn't found" });
+        });
+    });
+
+    describe('fetchSessionsOfUser', () => {
+        it("loads a user's sessions apart from the admin's own", async () => {
+            sessionsApi.fetchSessionsOfUser.mockResolvedValue([{ sessionId: 'session-2' }]);
+
+            await store.fetchSessionsOfUser('user-2');
+
+            expect(sessionsApi.fetchSessionsOfUser).toHaveBeenCalledWith('a-token', 'user-2');
+            expect(store.userSessions).toEqual([{ sessionId: 'session-2' }]);
+            expect(store.sessions).toEqual([]);
+        });
+
+        // Another user's sessions must not stay on the page under this user's name
+        it('forgets the sessions it had, and says why, when they fail to load', async () => {
+            store.userSessions = [{ sessionId: 'session-2' }];
+            sessionsApi.fetchSessionsOfUser.mockRejectedValue(httpError(404));
+
+            await store.fetchSessionsOfUser('user-3');
+
+            expect(store.userSessions).toEqual([]);
+            expect(store.userSessionsLoadError).toBe("Couldn't load the user's sessions: it wasn't found");
+        });
+
+        it('clears the last load error once the sessions load', async () => {
+            store.userSessionsLoadError = 'an old error';
+            sessionsApi.fetchSessionsOfUser.mockResolvedValue([]);
+
+            await store.fetchSessionsOfUser('user-2');
+
+            expect(store.userSessionsLoadError).toBeNull();
+        });
+    });
+
+    describe('endSessionOfUser', () => {
+        it('ends the session through the admin route, and names it in the message', async () => {
+            sessionsApi.deleteAnySessionById.mockResolvedValue();
+
+            await store.endSessionOfUser('session-2');
+
+            expect(sessionsApi.deleteAnySessionById).toHaveBeenCalledWith('a-token', 'session-2');
+            expect(lastMessage()).toEqual({ color: 'success', text: 'Session session-2 ended' });
+        });
+
+        it("says why the session couldn't be ended", async () => {
+            sessionsApi.deleteAnySessionById.mockRejectedValue(httpError(403));
+
+            await store.endSessionOfUser('session-2');
+
+            expect(lastMessage().color).toBe('error');
+            expect(lastMessage().text).toMatch(/^Couldn't end the session: /);
         });
     });
 });

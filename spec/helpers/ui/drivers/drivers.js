@@ -12,6 +12,7 @@ import { createNotFoundPageDriver } from './not-found-page-driver';
 import { createProfilePageDriver } from './profile-page-driver';
 import { recordServiceCalls } from './service-calls';
 import { createSessionsPageDriver } from './sessions-page-driver';
+import { createUserSessionsPageDriver } from './user-sessions-page-driver';
 import { createUsersAdminPageDriver } from './users-admin-page-driver';
 
 /**
@@ -35,6 +36,7 @@ export function createDrivers(page) {
         sessionsPage: createSessionsPageDriver(page),
 
         usersAdminPage: createUsersAdminPageDriver(page),
+        userSessionsPage: createUserSessionsPageDriver(page),
         authorizationAdminPage: createAuthorizationAdminPageDriver(page, serviceCalls),
         keysAdminPage: createKeysAdminPageDriver(page),
         applicationsAdminPage: createApplicationsAdminPageDriver(page),

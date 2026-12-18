@@ -71,6 +71,23 @@ describe('ActiveSessions', () => {
         expect(inputs.map(input => input.attributes('disabled'))).toEqual([undefined, undefined, undefined]);
     });
 
+    // A sign-in lasts days, renewing its session every 15 minutes: the session's expiration would mislead
+    it("shows a client's sign-in, with its device, in place of the session's expiration", async () => {
+        const signIn = {
+            startedAt: '2026-10-01T09:00:00.000Z',
+            idleExpiresAt: '2026-10-29T09:00:00.000Z',
+            expiresAt: '2026-10-31T09:00:00.000Z',
+            device: 'Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0',
+        };
+        const { wrapper } = await mountSessions({ state: { sessions: [current, { ...remote, signIn }] } });
+
+        const card = cardFor(wrapper, 'session-2');
+        expect(card.findAll('label').map(label => label.text())).toEqual(
+            ['Application', 'Authorization', 'Device', 'Signed in', 'Ends if unused', 'Ends']);
+        expect(valuesIn(card)).toEqual(['Harvest', 'harvest/user', 'Firefox on Android',
+            '2026-10-01T09:00:00.000Z', '2026-10-29T09:00:00.000Z', '2026-10-31T09:00:00.000Z']);
+    });
+
     it("shows the application's id when it isn't one of the user's", async () => {
         const { wrapper } = await mountSessions({ userAllowedApplications: [feral] });
 

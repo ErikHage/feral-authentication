@@ -47,6 +47,11 @@ export function createUsersAdminPageDriver(page) {
             await table.row(username).getByRole('link', { name: `Manage access of ${username}`, exact: true }).click();
         },
 
+        async openSessions(username) {
+            await table.showRow(username, `opening the sessions of ${username}`);
+            await table.row(username).getByRole('link', { name: `Sessions of ${username}`, exact: true }).click();
+        },
+
         async addUser({ firstName, lastName, email, username, password }) {
             await addButton.click();
             await userDialog.getByLabel('First Name').fill(firstName);

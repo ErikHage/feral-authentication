@@ -49,6 +49,10 @@ A user without access can't sign in to the application: feral sends them back wi
 user ends all their sign-ins: the client's next refresh is refused. Removing a role ends their
 sessions, and the next refresh gets a token with the new roles.
 
+**Admin → Users → Sessions** shows a user's sign-ins: the browser and system each came from,
+when it started, and when it ends. **End** signs the user out of that one: the client's next
+refresh is refused.
+
 ## 3. Allow the application's origin, if it needs it
 
 The browser calls feral-authentication-service's `/token` and `/revoke` itself. In production every

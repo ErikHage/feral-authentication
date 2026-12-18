@@ -475,12 +475,34 @@ export const useSessionsStore = defineStore('session', {
                 notify('error', failureMessage(err, "Couldn't revoke the session"));
             }
         },
+        // For an admin: another user's sessions, kept apart from the admin's own
+        async fetchSessionsOfUser(userId) {
+            try {
+                this.userSessionsLoadError = null;
+                this.userSessions = await sessionsApi.fetchSessionsOfUser(storageUtils.tryToLoadTokenFromStorage(), userId);
+            } catch (err) {
+                console.log(err);
+                this.userSessions = [];
+                this.userSessionsLoadError = failureMessage(err, "Couldn't load the user's sessions");
+            }
+        },
+        async endSessionOfUser(sessionId) {
+            try {
+                await sessionsApi.deleteAnySessionById(storageUtils.tryToLoadTokenFromStorage(), sessionId);
+                notify('success', `Session ${sessionId} ended`);
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, "Couldn't end the session"));
+            }
+        },
     },
     state: () => {
         return {
             sessions: [],
             loading: false,
             sessionsLoadError: null,
+            userSessions: [],
+            userSessionsLoadError: null,
         };
     },
 });

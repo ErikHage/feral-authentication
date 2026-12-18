@@ -14,6 +14,7 @@ import UsersAdmin from "@/views/admin/UsersAdmin.vue";
 import AuthorizationAdmin from "@/views/admin/AuthorizationAdmin.vue";
 import KeysAdmin from "@/views/admin/KeysAdmin.vue";
 import ApplicationsAdmin from "@/views/admin/ApplicationsAdmin.vue";
+import UserSessions from "@/views/admin/UserSessions.vue";
 import ApplicationDetails from "@/views/admin/ApplicationDetails.vue";
 import NotFoundPage from "@/views/NotFoundPage.vue";
 import AuthorizePage from "@/views/AuthorizePage.vue";
@@ -83,6 +84,15 @@ const routes = [
                 path: 'users',
                 name: 'UsersAdmin',
                 component: UsersAdmin,
+                meta: {
+                    requiresAuthenticated: true,
+                },
+            },
+            {
+                // One user's sessions, and the sign-ins they renew
+                path: 'users/:userId/sessions',
+                name: 'UserSessions',
+                component: UserSessions,
                 meta: {
                     requiresAuthenticated: true,
                 },

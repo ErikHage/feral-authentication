@@ -20,7 +20,28 @@ async function deleteSessionById(token, sessionId) {
     });
 }
 
+// For an admin: any user's sessions
+async function fetchSessionsOfUser(token, userId) {
+    const response = await axios.get(`${feralAuthenticationServiceUrl.v0}/users/${userId}/sessions`, {
+        headers: {
+            'x-feral-auth-token': token,
+        },
+    });
+    return response.data;
+}
+
+// For an admin: any session. Ending a sign-in's session ends the sign-in
+async function deleteAnySessionById(token, sessionId) {
+    await axios.delete(`${feralAuthenticationServiceUrl.v0}/sessions/${sessionId}`, {
+        headers: {
+            'x-feral-auth-token': token,
+        },
+    });
+}
+
 export default {
     fetchSessionsForCurrentUser,
     deleteSessionById,
+    fetchSessionsOfUser,
+    deleteAnySessionById,
 };

@@ -12,6 +12,7 @@ import { createLoginPage } from './pages/login-page';
 import { createNotFoundPage } from './pages/not-found-page';
 import { createProfilePage } from './pages/profile-page';
 import { createSessionsPage } from './pages/sessions-page';
+import { createUserSessionsPage } from './pages/user-sessions-page';
 import { createUsersAdminPage } from './pages/users-admin-page';
 
 /** A fixture for a page object, over the driver of the same name. */
@@ -55,6 +56,7 @@ export const test = base.extend({
     sessionsPage: pageFixture('sessionsPage', createSessionsPage),
 
     usersAdminPage: pageFixture('usersAdminPage', createUsersAdminPage),
+    userSessionsPage: pageFixture('userSessionsPage', createUserSessionsPage),
     authorizationAdminPage: pageFixture('authorizationAdminPage', createAuthorizationAdminPage),
     keysAdminPage: pageFixture('keysAdminPage', createKeysAdminPage),
     applicationsAdminPage: pageFixture('applicationsAdminPage', createApplicationsAdminPage),

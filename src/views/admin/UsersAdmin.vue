@@ -18,6 +18,9 @@
           <fr-tooltip text="Manage access">
             <fr-icon-btn icon="mdi-account-key" :label="`Manage access of ${item.username}`" :to="`/admin/authorization/${item.userId}`"/>
           </fr-tooltip>
+          <fr-tooltip text="Sessions">
+            <fr-icon-btn icon="mdi-devices" :label="`Sessions of ${item.username}`" :to="`/admin/users/${item.userId}/sessions`"/>
+          </fr-tooltip>
           <fr-tooltip text="Edit">
             <fr-icon-btn icon="mdi-pencil" :label="`Edit ${item.username}`" @click="openDialog(item)"/>
           </fr-tooltip>

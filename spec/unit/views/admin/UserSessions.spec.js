@@ -1,0 +1,120 @@
+import { flushPromises } from '@vue/test-utils';
+import { createTestingPinia } from '@pinia/testing';
+import { mountWithPlugins } from '../../../helpers/mount';
+import { buttonLabelled } from '../../../helpers/fields';
+import UserSessions from '@/views/admin/UserSessions.vue';
+import { useApplicationsStore, useAuthenticationStore, useSessionsStore, useUsersStore } from '@/store';
+
+const signIn = {
+    startedAt: '2026-10-01T09:00:00.000Z',
+    idleExpiresAt: '2026-10-29T09:00:00.000Z',
+    expiresAt: '2026-10-31T09:00:00.000Z',
+    device: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+};
+const inHarvest = { sessionId: 'session-2', applicationId: 'app-2', roles: 'harvest/user', expiration: '2026-10-19T14:00:00Z', signIn };
+const inPortal = { sessionId: 'session-3', applicationId: 'app-1', roles: '', expiration: '2026-10-19T14:00:00Z' };
+
+const bob = { userId: 'user-2', username: 'bob' };
+const feral = { applicationId: 'app-1', applicationName: 'Feral' };
+const harvest = { applicationId: 'app-2', applicationName: 'Harvest' };
+
+async function mountPage({ session = {}, users = [bob], actorSessionId = 'session-1' } = {}) {
+    const pinia = createTestingPinia({
+        initialState: {
+            session: { userSessions: [inHarvest, inPortal], ...session },
+            user: { users },
+            application: { applications: [feral, harvest] },
+        },
+    });
+    useAuthenticationStore(pinia).actor = { userId: 'user-1', sessionId: actorSessionId };
+
+    const wrapper = mountWithPlugins(UserSessions, {
+        global: { plugins: [pinia], mocks: { $route: { params: { userId: 'user-2' } } } },
+    });
+    await flushPromises();
+
+    return {
+        wrapper,
+        sessionsStore: useSessionsStore(pinia),
+        usersStore: useUsersStore(pinia),
+        applicationsStore: useApplicationsStore(pinia),
+    };
+}
+
+const cardFor = (wrapper, sessionId) => wrapper.find(`[role="region"][aria-label="Session ${sessionId}"]`);
+const valuesIn = card => card.findAll('input').map(input => input.element.value);
+
+describe('UserSessions', () => {
+    it("loads the user's sessions, the users and the applications", async () => {
+        const { sessionsStore, usersStore, applicationsStore } = await mountPage();
+
+        expect(sessionsStore.fetchSessionsOfUser).toHaveBeenCalledWith('user-2');
+        expect(usersStore.fetchUsers).toHaveBeenCalledTimes(1);
+        expect(applicationsStore.fetchApplications).toHaveBeenCalledTimes(1);
+    });
+
+    it('is titled by the username', async () => {
+        const { wrapper } = await mountPage();
+
+        expect(wrapper.find('h1').text()).toBe('Sessions of bob');
+    });
+
+    it("is titled by the user's id until the users load", async () => {
+        const { wrapper } = await mountPage({ users: [] });
+
+        expect(wrapper.find('h1').text()).toBe('Sessions of user-2');
+    });
+
+    it('shows a sign-in with its device, and a login session with its expiration', async () => {
+        const { wrapper } = await mountPage();
+
+        expect(valuesIn(cardFor(wrapper, 'session-2'))).toEqual(['Harvest', 'harvest/user', 'Chrome on Windows',
+            '2026-10-01T09:00:00.000Z', '2026-10-29T09:00:00.000Z', '2026-10-31T09:00:00.000Z']);
+        expect(valuesIn(cardFor(wrapper, 'session-3'))).toEqual(['Feral', '', '2026-10-19T14:00:00Z']);
+    });
+
+    it('ends a session through the admin route, then reloads', async () => {
+        const { wrapper, sessionsStore } = await mountPage();
+
+        await buttonLabelled(cardFor(wrapper, 'session-2'), 'End').trigger('click');
+        await flushPromises();
+
+        expect(sessionsStore.endSessionOfUser).toHaveBeenCalledWith('session-2');
+        expect(sessionsStore.fetchSessionsOfUser).toHaveBeenCalledTimes(2);
+    });
+
+    // An admin looking at their own sessions
+    it("won't end the session the admin is using", async () => {
+        const { wrapper } = await mountPage({ actorSessionId: 'session-3' });
+
+        expect(buttonLabelled(cardFor(wrapper, 'session-3'), 'End').attributes('disabled')).toBeDefined();
+        expect(buttonLabelled(cardFor(wrapper, 'session-2'), 'End').attributes('disabled')).toBeUndefined();
+    });
+
+    it('reloads when Refresh is pressed', async () => {
+        const { wrapper, sessionsStore } = await mountPage();
+
+        await buttonLabelled(wrapper, 'Refresh').trigger('click');
+
+        expect(sessionsStore.fetchSessionsOfUser).toHaveBeenCalledTimes(2);
+    });
+
+    it('says so when the user has no sessions', async () => {
+        const { wrapper } = await mountPage({ session: { userSessions: [] } });
+
+        expect(wrapper.text()).toContain('No sessions');
+    });
+
+    it("shows why the sessions couldn't be loaded, and not that there are none", async () => {
+        const { wrapper } = await mountPage({
+            session: { userSessions: [], userSessionsLoadError: "Couldn't load the user's sessions: it wasn't found" },
+        });
+
+        expect(wrapper.findComponent({ name: 'FrAlert' }).text()).toContain("Couldn't load the user's sessions: it wasn't found");
+        expect(wrapper.text()).not.toContain('No sessions');
+    });
+
+    it('is named UserSessions', () => {
+        expect(UserSessions.name).toBe('UserSessions');
+    });
+});

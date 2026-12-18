@@ -12,6 +12,7 @@ import AuthorizationAdmin from '@/views/admin/AuthorizationAdmin.vue';
 import KeysAdmin from '@/views/admin/KeysAdmin.vue';
 import ApplicationsAdmin from '@/views/admin/ApplicationsAdmin.vue';
 import ApplicationDetails from '@/views/admin/ApplicationDetails.vue';
+import UserSessions from '@/views/admin/UserSessions.vue';
 import NotFoundPage from '@/views/NotFoundPage.vue';
 import AuthorizePage from '@/views/AuthorizePage.vue';
 import authenticationApi from '@/api/authentication-api';
@@ -54,6 +55,7 @@ describe('router', () => {
             ['/dashboard/profile', 'UserProfile', [DashboardPage, UserProfile]],
             ['/dashboard/sessions', 'ActiveSessions', [DashboardPage, ActiveSessions]],
             ['/admin/users', 'UsersAdmin', [AdminPage, UsersAdmin]],
+            ['/admin/users/user-1/sessions', 'UserSessions', [AdminPage, UserSessions]],
             ['/admin/authorization', 'AuthorizationAdmin', [AdminPage, AuthorizationAdmin]],
             ['/admin/authorization/user-1', 'AuthorizationAdmin', [AdminPage, AuthorizationAdmin]],
             ['/admin/roles', 'NotFound', [NotFoundPage]],
