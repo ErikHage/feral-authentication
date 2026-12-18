@@ -141,7 +141,7 @@ describe('LoginPage', () => {
             vi.advanceTimersByTime(1000);
 
             expect(router.push).not.toHaveBeenCalled();
-            expect(store.loginToApplication).not.toHaveBeenCalled();
+            expect(store.isAuthenticated).toBe(false);
         });
 
         it('clears the password and keeps the username when the login fails', async () => {
@@ -153,28 +153,17 @@ describe('LoginPage', () => {
             expect(inputLabelled(wrapper, 'Password').element.value).toBe('');
         });
 
-        it('clears the password when the login to the application named by ?app= fails', async () => {
+        // An old single sign-on link, from before the picker linked to each application
+        it('goes to the applications page, as ever, when the URL names an application', async () => {
             window.history.replaceState(null, '', '/auth/login?app=app-1');
-            const { wrapper } = await mountPage({
+            const { wrapper, router } = await mountPage({
                 arrange: store => store.authenticate.mockImplementation(logsIn(store)),
             });
 
             await submit(wrapper, 'alice', 'secret');
+            vi.advanceTimersByTime(500);
 
-            expect(inputLabelled(wrapper, 'Password').element.value).toBe('');
-        });
-
-        it('logs in to the application named by ?app= instead', async () => {
-            window.history.replaceState(null, '', '/auth/login?app=app-1');
-            const { wrapper, router, store } = await mountPage({
-                arrange: store => store.authenticate.mockImplementation(logsIn(store)),
-            });
-
-            await submit(wrapper, 'alice', 'secret');
-            vi.advanceTimersByTime(1000);
-
-            expect(store.loginToApplication).toHaveBeenCalledWith('app-1', false);
-            expect(router.push).not.toHaveBeenCalled();
+            expect(router.push).toHaveBeenCalledWith('/dashboard/applications');
         });
     });
 
@@ -187,11 +176,10 @@ describe('LoginPage', () => {
         });
 
         it('stays when there is no session to restore', async () => {
-            const { router, store } = await mountPage();
+            const { router } = await mountPage();
             vi.advanceTimersByTime(1000);
 
             expect(router.push).not.toHaveBeenCalled();
-            expect(store.loginToApplication).not.toHaveBeenCalled();
         });
 
         it('goes to the applications page when the session is restored, saying nothing', async () => {
@@ -215,16 +203,15 @@ describe('LoginPage', () => {
             expect(router.push).toHaveBeenCalledWith('/dashboard/profile');
         });
 
-        it('logs in to the application named by ?app= when the session is restored', async () => {
+        it('goes to the applications page when the session is restored and the URL names an application', async () => {
             window.history.replaceState(null, '', '/auth/login?app=app-1');
 
-            const { router, store } = await mountPage({
+            const { router } = await mountPage({
                 arrange: store => store.restoreSession.mockImplementation(logsIn(store)),
             });
-            vi.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(500);
 
-            expect(store.loginToApplication).toHaveBeenCalledWith('app-1', false);
-            expect(router.push).not.toHaveBeenCalled();
+            expect(router.push).toHaveBeenCalledWith('/dashboard/applications');
         });
     });
 

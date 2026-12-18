@@ -3,7 +3,7 @@ import { test } from '../../helpers/ui/ui-test';
 // The application is made up: the driver plays its part, makes its request,
 // and redeems the code the browser comes back with.
 //
-// As in single sign-on, bob signs in, so the admin's grants don't pile up.
+// As in opening an application, bob signs in, so the admin's grants don't pile up.
 
 test.describe('Signing in with PKCE', () => {
     test.beforeEach(async ({

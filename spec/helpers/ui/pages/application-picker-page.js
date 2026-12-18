@@ -45,5 +45,27 @@ export function createApplicationPickerPage(world, driver) {
 
             await driver.offersOnly([world.applicationNameOf(params.application)]);
         },
+
+        /**
+         * Opens the `application`, one the test added, from its card. Its URL
+         * is made up, so the driver answers for it with an empty page.
+         */
+        async openApplication(...args) {
+            const params = parseDslArgs(args, { application: application() });
+            const { applicationName, applicationUrl } = world.applicationNamed(params.application);
+
+            await driver.openApplication(applicationName, applicationUrl);
+        },
+
+        /**
+         * The browser is at the `application`'s own URL, in this tab, with
+         * nothing added: no ticket to sign on with. The application signs on
+         * itself.
+         */
+        async checkSentToApplication(...args) {
+            const params = parseDslArgs(args, { application: application() });
+
+            await driver.sentToApplication(world.applicationNamed(params.application).applicationUrl);
+        },
     };
 }

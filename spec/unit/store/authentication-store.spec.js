@@ -9,7 +9,6 @@ import { notify } from '@/store/notifications';
 vi.mock('@/api/authentication-api', () => ({
     default: {
         login: vi.fn(),
-        loginToApplication: vi.fn(),
         logout: vi.fn(),
         verifyToken: vi.fn(),
     },
@@ -33,7 +32,6 @@ describe('useAuthenticationStore', () => {
         store = useAuthenticationStore();
         vi.useFakeTimers();
         vi.spyOn(console, 'log').mockImplementation(() => {});
-        vi.spyOn(window, 'open').mockImplementation(() => null);
     });
 
     afterEach(() => {
@@ -125,41 +123,6 @@ describe('useAuthenticationStore', () => {
 
             expect(store.isAuthenticated).toBe(false);
             expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't log in: too many attempts. Try again in 14 minutes" });
-        });
-    });
-
-    describe('loginToApplication', () => {
-        beforeEach(() => {
-            store = storeWith('a-token');
-            authenticationApi.loginToApplication.mockResolvedValue('https://app.test/sso?token=x');
-        });
-
-        it("replaces this page with the application's redirect url", async () => {
-            await store.loginToApplication('app-1', false);
-
-            expect(authenticationApi.loginToApplication).toHaveBeenCalledWith('a-token', 'app-1');
-            expect(window.open).toHaveBeenCalledWith('https://app.test/sso?token=x', '_self');
-        });
-
-        it('replaces this page when no newTab is given', async () => {
-            await store.loginToApplication('app-1');
-
-            expect(window.open).toHaveBeenCalledWith('https://app.test/sso?token=x', '_self');
-        });
-
-        it('opens the redirect url in a new tab when asked', async () => {
-            await store.loginToApplication('app-1', true);
-
-            expect(window.open).toHaveBeenCalledWith('https://app.test/sso?token=x', '_blank');
-        });
-
-        it('shows the error and opens nothing when it fails', async () => {
-            authenticationApi.loginToApplication.mockRejectedValue(new Error('Error logging in', { cause: httpError(403) }));
-
-            await store.loginToApplication('app-1', false);
-
-            expect(window.open).not.toHaveBeenCalled();
-            expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't open the application: you don't have permission" });
         });
     });
 

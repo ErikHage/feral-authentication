@@ -12,7 +12,7 @@ const fontHosts = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
 /**
  * Keeps a browser context to the local app and service. Every other request
  * is aborted before it leaves the machine, and remembered. Routes set on a
- * page (the single sign-on stub) take precedence over these.
+ * page (the stand-in for a made-up application) take precedence over these.
  *
  * Call `check()` when the context is done with: it throws, naming each
  * blocked request, so a test that strayed fails with the reason rather than

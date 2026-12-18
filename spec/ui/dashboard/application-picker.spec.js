@@ -1,13 +1,13 @@
 import { test } from '../../helpers/ui/ui-test';
 
 // The application is made up: its URL is answered by the driver, not a real
-// site.
+// site, and the authorize page's driver plays its part in signing on.
 //
-// Signing on to an application needs a grant to it, so bob is granted the
-// application and signs on, rather than the admin, whose grants would pile up
+// Opening an application needs a grant to it, so bob is granted the
+// application and opens it, rather than the admin, whose grants would pile up
 // with every run.
 
-test.describe('Single sign-on', () => {
+test.describe('Opening an application', () => {
     test.beforeEach(async ({
         loginPage, applicationPickerPage, keysAdminPage, applicationsAdminPage, usersAdminPage,
         authorizationAdminPage,
@@ -19,7 +19,7 @@ test.describe('Single sign-on', () => {
         await keysAdminPage.generateKey('key: signing', 'algorithm: RS256');
         await keysAdminPage.checkKeyIsListed('key: signing');
         await keysAdminPage.nav.goToApplications();
-        await applicationsAdminPage.addApplication('application: game', 'key: signing');
+        await applicationsAdminPage.addApplication('application: game', 'key: signing', 'redirect: callback');
         await applicationsAdminPage.checkApplicationIsListed('application: game');
         await applicationsAdminPage.nav.goToUsers();
         await usersAdminPage.addUser('user: bob');
@@ -31,21 +31,18 @@ test.describe('Single sign-on', () => {
         await loginPage.checkIsShown();
     });
 
-    test('sends a logged-in user straight on to the application', async ({ loginPage, applicationPickerPage }) => {
+    // The application signs on itself, with PKCE; the portal session still
+    // open means no second login
+    test('goes to the application, whose sign-on then goes straight through', async ({
+        loginPage, applicationPickerPage, authorizePage,
+    }) => {
         await loginPage.logIn('user: bob');
         await applicationPickerPage.checkIsShown();
 
-        await loginPage.openForApplication('application: game');
+        await applicationPickerPage.openApplication('application: game');
+        await applicationPickerPage.checkSentToApplication('application: game');
 
-        await loginPage.checkSentToApplication('application: game');
-    });
-
-    test('sends a user on to the application once they log in', async ({ loginPage }) => {
-        await loginPage.openForApplication('application: game');
-        await loginPage.checkIsShownForSignOn();
-
-        await loginPage.logIn('user: bob');
-
-        await loginPage.checkSentToApplication('application: game');
+        await authorizePage.openFor('application: game', 'redirect: registered');
+        await authorizePage.checkSentToApplicationWithCode('application: game');
     });
 });

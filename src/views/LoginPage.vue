@@ -59,7 +59,6 @@ export default {
   data: () => ({
     username: '',
     password: '',
-    ssoAppId: null,
   }),
 
   computed: {
@@ -77,7 +76,6 @@ export default {
     ...mapActions(useAuthenticationStore, [
         'restoreSession',
         'authenticate',
-        'loginToApplication',
     ]),
 
     // To the page the guard sent them from, if it's one of ours. Resolves once
@@ -107,38 +105,23 @@ export default {
       }
       await this.authenticate(this.username, this.password);
 
-      // It's no use on the page now, and a single sign-on can still fail below
+      // It's no use on the page now
       this.password = '';
 
       if (this.isAuthenticated) {
-        if (this.ssoAppId) {
-          await this.loginToApplication(this.ssoAppId, false);
-        } else {
-          await this.delayedRedirect();
-          // Once FrAppShell has replaced the logged-out frame, whose toasts go with it
-          await nextTick();
-          notify('success', 'Login Succeeded!');
-        }
+        await this.delayedRedirect();
+        // Once FrAppShell has replaced the logged-out frame, whose toasts go with it
+        await nextTick();
+        notify('success', 'Login Succeeded!');
       }
-    },
-
-    maybeGetApplicationIdQueryParam() {
-      const urlParams = new URLSearchParams(window.location.search);
-      return urlParams.get('app');
     },
   },
 
   async mounted() {
-    this.ssoAppId = this.maybeGetApplicationIdQueryParam();
-
     await this.restoreSession();
 
     if (this.isAuthenticated) {
-      if (this.ssoAppId) {
-        await this.loginToApplication(this.ssoAppId, false);
-      } else {
-        this.delayedRedirect();
-      }
+      this.delayedRedirect();
     }
   }
 }

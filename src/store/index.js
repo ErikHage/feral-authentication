@@ -36,22 +36,6 @@ export const useAuthenticationStore = defineStore('authentication', {
                 }));
             }
         },
-        async loginToApplication(applicationId, newTab) {
-            try {
-                const redirectUrl = await authenticationApi.loginToApplication(this.token, applicationId);
-                console.log('login to application successful');
-                console.log(`redirect to: ${redirectUrl}`);
-
-                if (newTab) {
-                    window.open(redirectUrl, '_blank');
-                } else {
-                    window.open(redirectUrl, '_self');
-                }
-            } catch (err) {
-                console.log(err);
-                notify('error', failureMessage(err, "Couldn't open the application"));
-            }
-        },
         /**
          * Returns a warning when the service couldn't end the session, for the
          * caller to give once it has left the page, since the frame changes then

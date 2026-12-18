@@ -57,5 +57,19 @@ export function createApplicationPickerPageDriver(page, serviceCalls) {
             }
             await expectCount(logos, names.length, what);
         },
+
+        /** Answers for the made-up `applicationUrl` with an empty page, and clicks the card's link. */
+        async openApplication(name, applicationUrl) {
+            await page.route(`${applicationUrl}**`, route => route.fulfill({
+                contentType: 'text/html',
+                body: '<!doctype html><title>A made-up application</title>',
+            }));
+            await main.getByRole('link', { name: `Open ${name}`, exact: true }).click();
+        },
+
+        /** At `applicationUrl` exactly: no query, so no single sign-on ticket. */
+        async sentToApplication(applicationUrl) {
+            await expectUrl(page, applicationUrl, `opening ${applicationUrl} from the applications page`);
+        },
     };
 }

@@ -2,10 +2,11 @@ import { flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
 import ApplicationPicker from '@/views/dashboard/ApplicationPicker.vue';
-import { useApplicationsStore, useAuthenticationStore } from '@/store';
+import { useApplicationsStore } from '@/store';
 
-const feral = { applicationId: 'app-1', applicationName: 'Feral' };
-const harvest = { applicationId: 'app-2', applicationName: 'Harvest', mascotAssetPath: '/ai-owl.jpg' };
+const feral = { applicationId: 'app-1', applicationName: 'Feral', applicationUrl: 'https://feral.test/dashboard' };
+const harvest = { applicationId: 'app-2', applicationName: 'Harvest', applicationUrl: 'https://harvest.test/landing',
+    mascotAssetPath: '/ai-owl.jpg' };
 
 async function mountPicker(applications) {
     const pinia = createTestingPinia();
@@ -17,7 +18,7 @@ async function mountPicker(applications) {
     const wrapper = mountWithPlugins(ApplicationPicker, { global: { plugins: [pinia] } });
     await flushPromises();
 
-    return { wrapper, applicationsStore, authenticationStore: useAuthenticationStore(pinia) };
+    return { wrapper, applicationsStore };
 }
 
 describe('ApplicationPicker', () => {
@@ -58,13 +59,17 @@ describe('ApplicationPicker', () => {
         expect(images).toEqual(['/assets-test/default-mascot.jpg', '/assets-test/ai-owl.jpg']);
     });
 
-    it('logs in to an application when its mascot is clicked, in this tab', async () => {
-        const { wrapper, authenticationStore } = await mountPicker([feral, harvest]);
+    // The application signs on itself, with PKCE, if it signs on at all
+    it("links each mascot to its application's own URL, in this tab", async () => {
+        const { wrapper } = await mountPicker([feral, harvest]);
 
-        await wrapper.findAllComponents({ name: 'FrImage' })[1].trigger('click');
-
-        // newTab is left out, so the store replaces this page
-        expect(authenticationStore.loginToApplication).toHaveBeenCalledWith('app-2');
+        const links = wrapper.findAll('a').map(link => ({
+            href: link.attributes('href'), label: link.attributes('aria-label'), target: link.attributes('target'),
+        }));
+        expect(links).toEqual([
+            { href: 'https://feral.test/dashboard', label: 'Open Feral', target: undefined },
+            { href: 'https://harvest.test/landing', label: 'Open Harvest', target: undefined },
+        ]);
     });
 
     it('shows no cards, and no error, when there are no applications', async () => {

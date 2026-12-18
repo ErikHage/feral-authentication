@@ -17,20 +17,6 @@ async function login(username, password) {
     }
 }
 
-async function loginToApplication(token, applicationId) {
-    try {
-        const response = await axios.get(`${feralAuthenticationServiceUrl.v0}/login/${applicationId}`, {
-            headers: {
-                'x-feral-auth-token': token,
-            },
-        });
-        return response.data.redirectUrl;
-    } catch (err) {
-        console.log('Error:', err);
-        throw new Error('Error logging in', { cause: err });
-    }
-}
-
 async function logout(token) {
     await axios.post(`${feralAuthenticationServiceUrl.v0}/logout`, {}, {
         headers: {
@@ -56,7 +42,6 @@ async function verifyToken(token) {
 
 export default {
     login,
-    loginToApplication,
     logout,
     verifyToken,
 };

@@ -37,24 +37,6 @@ describe('authenticationApi', () => {
         });
     });
 
-    describe('loginToApplication', () => {
-        it("returns the application's redirect url", async () => {
-            axios.get.mockResolvedValue({ data: { redirectUrl: 'https://app.test/sso?token=x' } });
-
-            const redirectUrl = await authenticationApi.loginToApplication('a-token', 'app-1');
-
-            expect(axios.get).toHaveBeenCalledWith(`${baseUrl}/login/app-1`, auth);
-            expect(redirectUrl).toBe('https://app.test/sso?token=x');
-        });
-
-        it('replaces any failure with "Error logging in"', async () => {
-            axios.get.mockRejectedValue(new Error('Request failed with status code 403'));
-
-            await expect(authenticationApi.loginToApplication('a-token', 'app-1'))
-                .rejects.toThrow(/^Error logging in$/);
-        });
-    });
-
     describe('logout', () => {
         it('logs out the token', async () => {
             axios.post.mockResolvedValue({ data: {} });

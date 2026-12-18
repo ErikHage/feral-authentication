@@ -4,8 +4,8 @@ How to make a new browser application sign its users in through feral, with the 
 authorization code flow and PKCE. Do these steps in order. The service's README
 (`feral-authentication-service/README.md`) is the full reference for the API and the flow.
 
-New applications should use PKCE. feral also has single sign-on, which puts a token in the
-application's URL (`?sso=`); it is not covered here.
+The portal's applications page links to each application's Url, below. The application starts
+the sign-in itself from there.
 
 ## What you get
 
