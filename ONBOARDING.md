@@ -125,10 +125,14 @@ path. `vigilant-harvest-app` is a working example: `src/utils/sign-on.js` and
 | `unknown_request` | the answer isn't for a sign-on this tab started                    | a button to sign in again          |
 | `no_code`         | feral's answer had no code                                         | a button to sign in again          |
 | `rejected`        | the code expired or was used                                       | a button to sign in again          |
-| `unavailable`     | feral couldn't be reached                                          | try again later                    |
+| `unavailable`     | feral couldn't be reached, or limited the calls from this IP (429) | try again later                    |
 
 `getAccessToken` rejects only with `unavailable`, when the token has expired and feral can't be
-reached. The client keeps the tokens, so the next call tries again.
+reached, or answers 429. The client keeps the tokens, so the next call tries again.
+
+feral limits `/token` and `/revoke` per client IP: 60 and 30 calls in 15 minutes. The client
+refreshes about once every 15 minutes per application, however many tabs are open, so a person
+never comes near; a loop that calls `getAccessToken` or `signOut` without end does.
 
 ## 5. Check the token in the backend
 

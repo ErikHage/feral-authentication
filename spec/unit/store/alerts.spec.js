@@ -1,5 +1,5 @@
 import { failureMessage } from '@/store/alerts';
-import { httpError, noAnswer } from '../../helpers/http-errors';
+import { httpError, noAnswer, tooManyRequests } from '../../helpers/http-errors';
 
 describe('failureMessage', () => {
     it.each([
@@ -28,6 +28,25 @@ describe('failureMessage', () => {
         const message = failureMessage(httpError(401), "Couldn't log in", { 401: 'the username or password is wrong' });
 
         expect(message).toBe("Couldn't log in: the username or password is wrong");
+    });
+
+    describe('past a rate limit (429)', () => {
+        it.each([
+            ['720', 'Try again in 12 minutes'],
+            // Rounded up: "0 minutes" would be wrong
+            ['61', 'Try again in 2 minutes'],
+            ['60', 'Try again in 1 minute'],
+            ['5', 'Try again in 1 minute'],
+        ])('says when to try again, from a Retry-After of %s seconds', (retryAfter, when) => {
+            expect(failureMessage(tooManyRequests(retryAfter), "Couldn't log in"))
+                .toBe(`Couldn't log in: too many attempts. ${when}`);
+        });
+
+        // A cross-origin page sees it only when the service exposes it
+        it.each([undefined, '', 'soon', '0'])('says to try later without a usable Retry-After (%j)', (retryAfter) => {
+            expect(failureMessage(tooManyRequests(retryAfter), "Couldn't log in"))
+                .toBe("Couldn't log in: too many attempts. Try again later");
+        });
     });
 
     it("says only what failed when it wasn't the service", () => {

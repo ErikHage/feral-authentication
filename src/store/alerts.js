@@ -7,6 +7,17 @@ const reasons = {
     409: 'it already exists',
 };
 
+// The service limits how often anyone may call it from one address, and says
+// in Retry-After how many seconds are left
+function tooManyRequests(response) {
+    const seconds = Number(response.headers?.['retry-after']);
+    if (!Number.isFinite(seconds) || seconds <= 0) {
+        return 'too many attempts. Try again later';
+    }
+    const minutes = Math.ceil(seconds / 60);
+    return `too many attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}`;
+}
+
 function reasonFor(status) {
     if (reasons[status]) {
         return reasons[status];
@@ -30,5 +41,11 @@ export function failureMessage(err, whatFailed, reasonsByStatus = {}) {
         return `${whatFailed}: the service didn't answer`;
     }
     const { status } = httpError.response;
-    return `${whatFailed}: ${reasonsByStatus[status] ?? reasonFor(status)}`;
+    if (reasonsByStatus[status]) {
+        return `${whatFailed}: ${reasonsByStatus[status]}`;
+    }
+    if (status === 429) {
+        return `${whatFailed}: ${tooManyRequests(httpError.response)}`;
+    }
+    return `${whatFailed}: ${reasonFor(status)}`;
 }

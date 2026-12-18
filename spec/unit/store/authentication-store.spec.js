@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { tokenFor } from '../../helpers/tokens';
 import { useAuthenticationStore, useUsersStore, useApplicationsStore } from '@/store';
 import authenticationApi from '@/api/authentication-api';
-import { httpError } from '../../helpers/http-errors';
+import { httpError, tooManyRequests } from '../../helpers/http-errors';
 import { lastMessage, messages } from '../../helpers/notifications';
 import { notify } from '@/store/notifications';
 
@@ -114,6 +114,17 @@ describe('useAuthenticationStore', () => {
             await store.authenticate('nobody', 'secret');
 
             expect(lastMessage().text).toBe("Couldn't log in: the username or password is wrong");
+        });
+    });
+
+    describe('authenticate, past the rate limit', () => {
+        it('says how long until the next attempt', async () => {
+            authenticationApi.login.mockRejectedValue(new Error('Error logging in', { cause: tooManyRequests('840') }));
+
+            await store.authenticate('alice', 'wrong');
+
+            expect(store.isAuthenticated).toBe(false);
+            expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't log in: too many attempts. Try again in 14 minutes" });
         });
     });
 
