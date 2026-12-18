@@ -10,7 +10,8 @@ application's URL (`?sso=`); it is not covered here.
 ## What you get
 
 - **In the browser:** an actor token, which the app sends to its own backend in the
-  `x-feral-auth-token` header. A token lasts 1 hour.
+  `x-feral-auth-token` header. A token lasts 15 minutes, and the client refreshes it with a
+  refresh token, so a sign-in lasts up to 30 days.
 - **In the backend:** the token's claims, checked with the application's public keys: who the user
   is (`userId`, `username`), and their roles in your application (`roles`).
 
@@ -44,12 +45,13 @@ where two happen to be the same.
 if your backend uses roles.
 
 A user without access can't sign in to the application: feral sends them back with
-`access_denied`. Removing their access, or a role, ends their sessions in the application.
-Suspending a user ends all their sessions.
+`access_denied`. Removing their access ends their sign-ins in the application, and suspending a
+user ends all their sign-ins: the client's next refresh is refused. Removing a role ends their
+sessions, and the next refresh gets a token with the new roles.
 
 ## 3. Allow the application's origin, if it needs it
 
-The browser calls feral-authentication-service's `/token` itself. In production every
+The browser calls feral-authentication-service's `/token` and `/revoke` itself. In production every
 application is under `https://theferalrooster.com`, the service's own origin, so nothing is
 needed.
 
@@ -60,7 +62,7 @@ dev servers on ports 5173 and 5174. Without an entry, the browser console says t
 
 ## 4. Sign the user in, in the browser
 
-Install the client. It is public on npm:
+Install the client, version `0.2.0` or later. It is public on npm:
 
 ```sh
 npm install --save-exact @feral-auth/pkce-client
@@ -75,6 +77,7 @@ redirect URI:
 | `redirectUri`   | the Redirect URI from step 1, character for character                    |
 | `authorizeUrl`  | `https://theferalrooster.com/auth/authorize`                             |
 | `tokenUrl`      | `https://theferalrooster.com/api/feral-authentication-service/v0/token` |
+| `revokeUrl`     | `https://theferalrooster.com/api/feral-authentication-service/v0/revoke` |
 
 Locally, the portal is at `http://localhost:5173/auth` and the service at
 `http://localhost:8003/api/feral-authentication-service/v0`.
@@ -85,20 +88,31 @@ even a trailing slash, fails.
 ```ts
 import { createPkceClient, PkceSignOnError } from '@feral-auth/pkce-client';
 
-const pkce = createPkceClient({ applicationId, redirectUri, authorizeUrl, tokenUrl });
+const pkce = createPkceClient({ applicationId, redirectUri, authorizeUrl, tokenUrl, revokeUrl });
 
-// From a "Sign in" button, or when the app finds it has no token
+// From a "Sign in" button, or when getAccessToken gives null
 await pkce.startSignOn();
 
 // On the callback page, at the redirect URI
 try {
-  const { accessToken } = await pkce.completeSignOn(location.search);
-  // Keep accessToken, then leave the callback page with a replace, not a push
+  await pkce.completeSignOn(location.search);
+  // The client keeps the tokens. Leave the callback page with a replace, not a push
 } catch (error) {
   if (error instanceof PkceSignOnError) {
     // Show why, by error.reason, and offer to sign in again
   }
 }
+```
+
+Before each request to the backend, get the token from the client. Don't keep it yourself:
+`getAccessToken` refreshes it when it nears expiry.
+
+```ts
+const accessToken = await pkce.getAccessToken();
+if (accessToken === null) {
+  // Signed out: show the sign-in page
+}
+// else send it in the x-feral-auth-token header
 ```
 
 The callback page must be a route of your app, and the web server must serve the app at that
@@ -112,6 +126,9 @@ path. `vigilant-harvest-app` is a working example: `src/utils/sign-on.js` and
 | `no_code`         | feral's answer had no code                                         | a button to sign in again          |
 | `rejected`        | the code expired or was used                                       | a button to sign in again          |
 | `unavailable`     | feral couldn't be reached                                          | try again later                    |
+
+`getAccessToken` rejects only with `unavailable`, when the token has expired and feral can't be
+reached. The client keeps the tokens, so the next call tries again.
 
 ## 5. Check the token in the backend
 
@@ -144,11 +161,15 @@ README has the details, and the status to answer each refusal with.
 
 ## 6. Expiry and sign-out
 
-- **Expiry:** a token lasts 1 hour, and there is no refresh token yet. When the backend answers
-  401, forget the token and call `startSignOn()` again.
-- **Sign-out:** call `POST {service}/logout` with the token in `x-feral-auth-token`. It ends the
-  token's session, and answers `204`. A `401` means the token had already expired. Then forget
-  the token.
+- **Expiry:** the client refreshes the access token, which lasts 15 minutes. A refresh token
+  that isn't used expires after 14 days, and a sign-in after 30 days, however often it is
+  refreshed. Then `getAccessToken` gives `null`: call `startSignOn()` again.
+- **Ended sign-ins:** feral ends a sign-in when the user signs out, is suspended, loses access,
+  or has their password reset by an admin. The next refresh is refused, and `getAccessToken`
+  gives `null`. When the backend answers 401 before that, call `signOut()` and sign in again.
+- **Sign-out:** call `signOut()`. It forgets the tokens, and asks feral's `/revoke` to end the
+  sign-in. The tokens are kept in `localStorage`, so a sign-in survives closing the browser
+  until the app signs out.
 
 ## Checklist
 
@@ -158,4 +179,5 @@ README has the details, and the status to answer each refusal with.
 - [ ] A `CORS_ORIGINS` entry, only if the browser code runs on another origin
 - [ ] The callback route, served by the web server at the redirect URI's path
 - [ ] The backend verifying `x-feral-auth-token`
-- [ ] 401 handled by signing in again, and a sign-out that calls `/logout`
+- [ ] Every request's token from `getAccessToken`, and `null` handled by signing in again
+- [ ] 401 handled by signing out and signing in again, and a sign-out that calls `signOut()`
