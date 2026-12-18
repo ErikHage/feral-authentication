@@ -1,0 +1,161 @@
+# Onboarding a new application
+
+How to make a new browser application sign its users in through feral, with the OAuth 2.1
+authorization code flow and PKCE. Do these steps in order. The service's README
+(`feral-authentication-service/README.md`) is the full reference for the API and the flow.
+
+New applications should use PKCE. feral also has single sign-on, which puts a token in the
+application's URL (`?sso=`); it is not covered here.
+
+## What you get
+
+- **In the browser:** an actor token, which the app sends to its own backend in the
+  `x-feral-auth-token` header. A token lasts 1 hour.
+- **In the backend:** the token's claims, checked with the application's public keys: who the user
+  is (`userId`, `username`), and their roles in your application (`roles`).
+
+## 1. Register the application
+
+Sign in to the feral-authentication app as an admin, and open **Admin**.
+
+1. **Keys → Generate Key.** Give a key name, an expiration date and an algorithm: `RS256` or
+   `EdDSA`. feral signs the application's tokens with this key pair. Its private key never leaves
+   feral.
+2. **Applications → Add Application.**
+   - **Name:** what users see on their applications page, and on the sign-in page.
+   - **Url:** the application's landing page. It must not start or end with a space.
+   - **Redirect URI:** the page that feral sends the browser back to with a code, for example
+     `https://theferalrooster.com/apps/my-app/callback`. It must use `https` (or `http` on
+     `localhost`), and have no fragment. feral compares it by exact string. Without a redirect
+     URI, the application can't use PKCE.
+   - **Key:** the key from step 1.
+3. Open the application, and copy its **Application Id**. This is the OAuth `client_id`, and the
+   id that every part of the application is configured with.
+4. **Roles** (optional), on the same page: add the roles that your backend checks, such as
+   `editor`. A name is lowercase letters, digits and `_`, starting with a letter.
+
+Each environment's feral has its own database, and each database makes its own ids. Register
+the application in each environment, and keep its id in configuration, per environment, even
+where two happen to be the same.
+
+## 2. Give users access
+
+**Admin → Authorization.** Choose a user, **Grant an application**, and give them roles in it
+if your backend uses roles.
+
+A user without access can't sign in to the application: feral sends them back with
+`access_denied`. Removing their access, or a role, ends their sessions in the application.
+Suspending a user ends all their sessions.
+
+## 3. Allow the application's origin, if it needs it
+
+The browser calls feral-authentication-service's `/token` itself. In production every
+application is under `https://theferalrooster.com`, the service's own origin, so nothing is
+needed.
+
+An application whose browser code runs on another origin (another domain, subdomain, scheme or
+port) needs its origin in the service's `CORS_ORIGINS`. Locally, the service's `.env` allows the
+dev servers on ports 5173 and 5174. Without an entry, the browser console says the request was
+"blocked by CORS policy".
+
+## 4. Sign the user in, in the browser
+
+Install the client. It is public on npm:
+
+```sh
+npm install --save-exact @feral-auth/pkce-client
+```
+
+Configure it per environment. These are the production values, with your application's id and
+redirect URI:
+
+| Option          | Value                                                                    |
+| --------------- | ------------------------------------------------------------------------ |
+| `applicationId` | the Application Id from step 1                                           |
+| `redirectUri`   | the Redirect URI from step 1, character for character                    |
+| `authorizeUrl`  | `https://theferalrooster.com/auth/authorize`                             |
+| `tokenUrl`      | `https://theferalrooster.com/api/feral-authentication-service/v0/token` |
+
+Locally, the portal is at `http://localhost:5173/auth` and the service at
+`http://localhost:8003/api/feral-authentication-service/v0`.
+
+Take the redirect URI from configuration. Do not build it from `location`: a different string,
+even a trailing slash, fails.
+
+```ts
+import { createPkceClient, PkceSignOnError } from '@feral-auth/pkce-client';
+
+const pkce = createPkceClient({ applicationId, redirectUri, authorizeUrl, tokenUrl });
+
+// From a "Sign in" button, or when the app finds it has no token
+await pkce.startSignOn();
+
+// On the callback page, at the redirect URI
+try {
+  const { accessToken } = await pkce.completeSignOn(location.search);
+  // Keep accessToken, then leave the callback page with a replace, not a push
+} catch (error) {
+  if (error instanceof PkceSignOnError) {
+    // Show why, by error.reason, and offer to sign in again
+  }
+}
+```
+
+The callback page must be a route of your app, and the web server must serve the app at that
+path. `vigilant-harvest-app` is a working example: `src/utils/sign-on.js` and
+`src/components/views/CallbackPage.vue`.
+
+| `error.reason`    | Means                                                              | What to show                       |
+| ----------------- | ------------------------------------------------------------------ | ---------------------------------- |
+| `refused`         | feral sent an OAuth error. `access_denied`: the user has no access | "You don't have access", for that  |
+| `unknown_request` | the answer isn't for a sign-on this tab started                    | a button to sign in again          |
+| `no_code`         | feral's answer had no code                                         | a button to sign in again          |
+| `rejected`        | the code expired or was used                                       | a button to sign in again          |
+| `unavailable`     | feral couldn't be reached                                          | try again later                    |
+
+## 5. Check the token in the backend
+
+Install the verifier. It is private to the `@feral-auth` npm org, so `npm install` needs an npm
+token with read access (locally, `npm login`; in CI and Docker builds, an `.npmrc` that reads
+`NPM_TOKEN`):
+
+```sh
+npm install --save-exact @feral-auth/token-verifier
+```
+
+```ts
+import { createVerifier } from '@feral-auth/token-verifier';
+import { createAuthMiddleware } from '@feral-auth/token-verifier/express';
+
+const verifier = createVerifier({
+  applicationId: process.env.FERAL_APPLICATION_ID, // the Application Id from step 1
+  authServiceUrl: process.env.FERAL_AUTH_URL,      // ends /api/feral-authentication-service/v0
+});
+
+app.use(createAuthMiddleware({ verifier }));
+// req.actor holds the claims: userId, username, roles, ...
+```
+
+The verifier checks signatures locally, with the application's public keys, so it costs no
+request per call. It accepts a token until it expires, even after the user signs out. Where a
+signed-out user must be refused at once (a password change, deleting data, money), use
+`verifyLive`, or the middleware's `live: true`, which asks feral each time. The verifier's
+README has the details, and the status to answer each refusal with.
+
+## 6. Expiry and sign-out
+
+- **Expiry:** a token lasts 1 hour, and there is no refresh token yet. When the backend answers
+  401, forget the token and call `startSignOn()` again.
+- **Sign-out:** call `POST {service}/logout` with the token in `x-feral-auth-token`. It ends the
+  token's session, and answers `204`. A `401` means the token had already expired. Then forget
+  the token.
+
+## Checklist
+
+- [ ] A key, and the application with its URL and redirect URI, in each environment's feral
+- [ ] The application id in the app's and the backend's configuration, per environment
+- [ ] Users granted access, and roles if the backend uses them
+- [ ] A `CORS_ORIGINS` entry, only if the browser code runs on another origin
+- [ ] The callback route, served by the web server at the redirect URI's path
+- [ ] The backend verifying `x-feral-auth-token`
+- [ ] 401 handled by signing in again, and a sign-out that calls `/logout`
