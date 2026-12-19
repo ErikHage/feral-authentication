@@ -1,5 +1,5 @@
 import {
-    expectCount, expectDisabled, expectText, expectVisible,
+    expectCount, expectDisabled, expectText,
 } from './assertions';
 import { createRoutedPageDriver } from './routed-page-driver';
 

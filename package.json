@@ -5,7 +5,7 @@
   "scripts": {
     "serve": "vite preview",
     "build": "vite build",
-    "lint": "eslint src",
+    "lint": "eslint src spec",
     "dev": "vite --port 5173",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
