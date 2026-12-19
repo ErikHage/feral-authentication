@@ -13,7 +13,7 @@ const neverOrATime = /^(-|[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M)$/;
 /** The users admin page, as Playwright sees it. Its table's rows are found by username. */
 export function createUsersAdminPageDriver(page) {
     const main = page.getByRole('main');
-    const addButton = main.getByRole('button', { name: 'Add' });
+    const addButton = main.getByRole('button', { name: 'Add', exact: true });
     const table = createDataTable(page);
 
     // Dialogs open outside main

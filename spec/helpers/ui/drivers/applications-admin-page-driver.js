@@ -8,7 +8,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** The applications admin page, as Playwright sees it. Its table's rows are found by name. */
 export function createApplicationsAdminPageDriver(page) {
     const main = page.getByRole('main');
-    const addButton = main.getByRole('button', { name: 'Add' });
+    const addButton = main.getByRole('button', { name: 'Add', exact: true });
     const table = createDataTable(page);
 
     // Dialogs open outside main
