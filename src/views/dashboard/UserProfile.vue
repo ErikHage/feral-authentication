@@ -16,14 +16,12 @@
                   label="Last Name"
               ></fr-text-field>
               <!-- Only the name can be changed: the rest is text under its label, not fields -->
-              <fr-grid :min-item-width="160">
-                <DetailValue label="Username"><fr-text>{{ userDetails.username }}</fr-text></DetailValue>
-                <DetailValue label="Email"><fr-text>{{ userDetails.email }}</fr-text></DetailValue>
-                <DetailValue label="Last Login"><fr-text>{{ localTime(userDetails.lastLogin) }}</fr-text></DetailValue>
-                <DetailValue label="Suspended">
-                  <fr-text>{{ userDetails.isSuspended === 'Y' ? 'Yes' : 'No' }}</fr-text>
-                </DetailValue>
-              </fr-grid>
+              <DetailValue label="Username"><fr-text>{{ userDetails.username }}</fr-text></DetailValue>
+              <DetailValue label="Email"><fr-text>{{ userDetails.email }}</fr-text></DetailValue>
+              <DetailValue label="Last Login"><fr-text>{{ localTime(userDetails.lastLogin) }}</fr-text></DetailValue>
+              <DetailValue label="Suspended">
+                <fr-text>{{ userDetails.isSuspended === 'Y' ? 'Yes' : 'No' }}</fr-text>
+              </DetailValue>
             </fr-stack>
           </fr-form>
           <template #actions>
@@ -75,7 +73,7 @@
 import { mapActions, mapState } from "pinia";
 import { useUsersStore } from "@/store";
 import {
-  FrBtn, FrCard, FrChip, FrCol, FrForm, FrGrid, FrInline, FrPage, FrRow, FrStack, FrText, FrTextField,
+  FrBtn, FrCard, FrChip, FrCol, FrForm, FrInline, FrPage, FrRow, FrStack, FrText, FrTextField,
   vFrTooltip,
 } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
@@ -86,7 +84,7 @@ export default {
   name: 'UserProfile',
 
   components: {
-    DetailValue, LoadErrors, FrBtn, FrCard, FrChip, FrCol, FrForm, FrGrid, FrInline, FrPage, FrRow,
+    DetailValue, LoadErrors, FrBtn, FrCard, FrChip, FrCol, FrForm, FrInline, FrPage, FrRow,
     FrStack, FrText, FrTextField,
   },
 

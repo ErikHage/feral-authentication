@@ -58,10 +58,10 @@
       <fr-form ref="userForm" v-model="formValid">
         <fr-stack>
           <!-- Editing changes only the name: the service updates nothing else, so the rest is text -->
-          <fr-grid v-if="isEditMode" :min-item-width="160">
+          <template v-if="isEditMode">
             <DetailValue label="Email"><fr-text>{{ form.email }}</fr-text></DetailValue>
             <DetailValue label="Username"><fr-text>{{ form.username }}</fr-text></DetailValue>
-          </fr-grid>
+          </template>
           <fr-text-field v-model="form.firstName" label="First Name" required></fr-text-field>
           <fr-text-field v-model="form.lastName" label="Last Name" required></fr-text-field>
           <template v-if="!isEditMode">
@@ -130,7 +130,7 @@
 import { mapActions, mapState } from "pinia";
 import { useUsersStore } from "@/store";
 import {
-  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrGrid, FrIconBtn, FrPage, FrStack, FrTable, FrText,
+  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrText,
   FrTextField, FrTooltip,
 } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
@@ -141,7 +141,7 @@ export default {
   name: "UsersAdmin",
 
   components: {
-    DetailValue, LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrGrid, FrIconBtn, FrPage,
+    DetailValue, LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage,
     FrStack, FrTable, FrText, FrTextField, FrTooltip,
   },
 

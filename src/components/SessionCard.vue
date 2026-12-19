@@ -10,7 +10,7 @@
       <fr-chip v-if="current" color="primary" size="small" label="This session"/>
     </template>
     <!-- Nothing here can be changed, so each value is text under its label, not a field -->
-    <fr-grid :min-item-width="160">
+    <fr-stack>
       <DetailValue label="Authorization">
         <fr-inline v-if="roles.length > 0" gap="small" wrap>
           <fr-chip v-for="role in roles" :key="role" size="small" :label="role"/>
@@ -20,7 +20,7 @@
       <DetailValue v-for="time in times" :key="time.key" :label="time.label">
         <fr-text>{{ localTime(time.value) }}</fr-text>
       </DetailValue>
-    </fr-grid>
+    </fr-stack>
     <template #actions>
       <fr-btn color="danger" :disabled="current" @click="$emit('end', session.sessionId)">{{ endLabel }}</fr-btn>
     </template>
@@ -28,7 +28,7 @@
 </template>
 
 <script>
-import { FrBtn, FrCard, FrChip, FrGrid, FrInline, FrText } from "@feral-auth/vue-components";
+import { FrBtn, FrCard, FrChip, FrInline, FrStack, FrText } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import { deviceLabel } from "@/utils/devices";
 import { localTime } from "@/utils/dates";
@@ -44,7 +44,7 @@ import { localTime } from "@/utils/dates";
 export default {
   name: 'SessionCard',
 
-  components: { DetailValue, FrBtn, FrCard, FrChip, FrGrid, FrInline, FrText },
+  components: { DetailValue, FrBtn, FrCard, FrChip, FrInline, FrStack, FrText },
 
   props: {
     session: { type: Object, required: true },
