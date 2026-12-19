@@ -2,11 +2,12 @@ import { flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
 import { buttonLabelled } from '../../../helpers/fields';
+import { cardFor, fieldOf, subtitleOf, titleOf } from '../../../helpers/session-cards';
 import ActiveSessions from '@/views/dashboard/ActiveSessions.vue';
 import { useApplicationsStore, useAuthenticationStore, useSessionsStore } from '@/store';
 
-const current = { sessionId: 'session-1', applicationId: 'app-1', roles: 'feral/admin', expiration: '2026-10-19T13:00:00Z' };
-const remote = { sessionId: 'session-2', applicationId: 'app-2', roles: 'harvest/user', expiration: '2026-10-19T14:00:00Z' };
+const current = { sessionId: 'session-1', applicationId: 'app-1', roles: ['feral/admin'], expiration: '2026-10-19T13:00:00Z' };
+const remote = { sessionId: 'session-2', applicationId: 'app-2', roles: ['harvest/user'], expiration: '2026-10-19T14:00:00Z' };
 
 // The user's own applications, which name their sessions'
 const feral = { applicationId: 'app-1', applicationName: 'Feral' };
@@ -28,8 +29,6 @@ async function mountSessions({ state = {}, userAllowedApplications = [feral, har
     return { wrapper, sessionsStore, applicationsStore: useApplicationsStore(pinia) };
 }
 
-const cardFor = (wrapper, sessionId) => wrapper.find(`[role="region"][aria-label="Session ${sessionId}"]`);
-const valuesIn = card => card.findAll('input').map(input => input.element.value);
 
 describe('ActiveSessions', () => {
     it('loads the sessions', async () => {
@@ -44,7 +43,8 @@ describe('ActiveSessions', () => {
         const { wrapper } = await mountSessions();
 
         expect(wrapper.find('h1').text()).toBe('Active Sessions');
-        expect(wrapper.findAllComponents({ name: 'FrCard' }).map(card => card.props('title'))).toEqual(['session-1', 'session-2']);
+        expect(wrapper.findAll('[role="region"]').map(card => card.attributes('aria-label')))
+            .toEqual(['Session session-1', 'Session session-2']);
     });
 
     it("loads the user's applications once, to name the sessions'", async () => {
@@ -56,20 +56,15 @@ describe('ActiveSessions', () => {
         expect(applicationsStore.fetchApplicationsForCurrentUser).toHaveBeenCalledTimes(1);
     });
 
+    // The card's own spec covers each field; these check what the page hands it
     it("shows each session's application, roles and expiration", async () => {
         const { wrapper } = await mountSessions();
 
+        const card = cardFor(wrapper, 'session-2');
+        expect(titleOf(card)).toBe('Harvest');
+        expect(fieldOf(card, 'Authorization')).toEqual(['harvest/user']);
         // 14:00 UTC, in New York, the suite's time zone
-        expect(valuesIn(cardFor(wrapper, 'session-2'))).toEqual(['Harvest', 'harvest/user', 'Oct 19, 2026, 10:00 AM']);
-    });
-
-    // Read-only, not disabled: the values can be selected and copied, and are read at full contrast
-    it("shows each session's details read-only", async () => {
-        const { wrapper } = await mountSessions();
-
-        const inputs = cardFor(wrapper, 'session-2').findAll('input');
-        expect(inputs.map(input => input.attributes('readonly'))).toEqual(['', '', '']);
-        expect(inputs.map(input => input.attributes('disabled'))).toEqual([undefined, undefined, undefined]);
+        expect(fieldOf(card, 'Expiration')).toBe('Oct 19, 2026, 10:00 AM');
     });
 
     // A sign-in lasts days, renewing its session every 15 minutes: the session's expiration would mislead
@@ -83,34 +78,23 @@ describe('ActiveSessions', () => {
         const { wrapper } = await mountSessions({ state: { sessions: [current, { ...remote, signIn }] } });
 
         const card = cardFor(wrapper, 'session-2');
-        expect(card.findAll('label').map(label => label.text())).toEqual(
-            ['Application', 'Authorization', 'Device', 'Signed in', 'Ends if unused', 'Ends']);
-        expect(valuesIn(card)).toEqual(['Harvest', 'harvest/user', 'Firefox on Android',
-            'Oct 1, 2026, 5:00 AM', 'Oct 29, 2026, 5:00 AM', 'Oct 31, 2026, 5:00 AM']);
+        expect(subtitleOf(card)).toBe('Firefox on Android');
+        expect(fieldOf(card, 'Signed in')).toBe('Oct 1, 2026, 5:00 AM');
+        expect(() => fieldOf(card, 'Expiration')).toThrow();
     });
 
     it("shows the application's id when it isn't one of the user's", async () => {
         const { wrapper } = await mountSessions({ userAllowedApplications: [feral] });
 
-        expect(valuesIn(cardFor(wrapper, 'session-1'))[0]).toBe('Feral');
-        expect(valuesIn(cardFor(wrapper, 'session-2'))[0]).toBe('app-2');
+        expect(titleOf(cardFor(wrapper, 'session-1'))).toBe('Feral');
+        expect(titleOf(cardFor(wrapper, 'session-2'))).toBe('app-2');
     });
 
-    it('marks the current session with a star', async () => {
+    it('marks the session the user is using, and no other', async () => {
         const { wrapper } = await mountSessions();
 
-        const currentCard = cardFor(wrapper, 'session-1');
-        const remoteCard = cardFor(wrapper, 'session-2');
-        expect(currentCard.text()).toContain('current session');
-        expect(currentCard.find('.mdi-star').exists()).toBe(true);
-        expect(remoteCard.text()).toContain('remote session');
-        expect(remoteCard.find('.mdi-star').exists()).toBe(false);
-    });
-
-    it('colours the star primary', async () => {
-        const { wrapper } = await mountSessions();
-
-        expect(cardFor(wrapper, 'session-1').find('.mdi-star').classes()).toContain('text-primary');
+        expect(cardFor(wrapper, 'session-1').text()).toContain('This session');
+        expect(cardFor(wrapper, 'session-2').text()).not.toContain('This session');
     });
 
     it('lets only other sessions be revoked', async () => {

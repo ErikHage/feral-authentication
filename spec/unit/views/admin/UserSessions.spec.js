@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
 import { buttonLabelled } from '../../../helpers/fields';
+import { cardFor, fieldsOf, subtitleOf, titleOf } from '../../../helpers/session-cards';
 import UserSessions from '@/views/admin/UserSessions.vue';
 import { useApplicationsStore, useAuthenticationStore, useSessionsStore, useUsersStore } from '@/store';
 
@@ -11,8 +12,8 @@ const signIn = {
     expiresAt: '2026-10-31T09:00:00.000Z',
     device: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
 };
-const inHarvest = { sessionId: 'session-2', applicationId: 'app-2', roles: 'harvest/user', expiration: '2026-10-19T14:00:00Z', signIn };
-const inPortal = { sessionId: 'session-3', applicationId: 'app-1', roles: '', expiration: '2026-10-19T14:00:00Z' };
+const inHarvest = { sessionId: 'session-2', applicationId: 'app-2', roles: ['harvest/user'], expiration: '2026-10-19T14:00:00Z', signIn };
+const inPortal = { sessionId: 'session-3', applicationId: 'app-1', roles: [], expiration: '2026-10-19T14:00:00Z' };
 
 const bob = { userId: 'user-2', username: 'bob' };
 const feral = { applicationId: 'app-1', applicationName: 'Feral' };
@@ -41,8 +42,6 @@ async function mountPage({ session = {}, users = [bob], actorSessionId = 'sessio
     };
 }
 
-const cardFor = (wrapper, sessionId) => wrapper.find(`[role="region"][aria-label="Session ${sessionId}"]`);
-const valuesIn = card => card.findAll('input').map(input => input.element.value);
 
 describe('UserSessions', () => {
     it("loads the user's sessions, the users and the applications", async () => {
@@ -68,10 +67,18 @@ describe('UserSessions', () => {
     it('shows a sign-in with its device, and a login session with its expiration', async () => {
         const { wrapper } = await mountPage();
 
+        const harvestCard = cardFor(wrapper, 'session-2');
+        const portalCard = cardFor(wrapper, 'session-3');
+        expect([titleOf(harvestCard), subtitleOf(harvestCard)]).toEqual(['Harvest', 'Chrome on Windows']);
         // In New York, the suite's time zone
-        expect(valuesIn(cardFor(wrapper, 'session-2'))).toEqual(['Harvest', 'harvest/user', 'Chrome on Windows',
-            'Oct 1, 2026, 5:00 AM', 'Oct 29, 2026, 5:00 AM', 'Oct 31, 2026, 5:00 AM']);
-        expect(valuesIn(cardFor(wrapper, 'session-3'))).toEqual(['Feral', '', 'Oct 19, 2026, 10:00 AM']);
+        expect(fieldsOf(harvestCard)).toEqual([
+            ['Authorization', ['harvest/user']],
+            ['Signed in', 'Oct 1, 2026, 5:00 AM'],
+            ['Ends if unused', 'Oct 29, 2026, 5:00 AM'],
+            ['Ends', 'Oct 31, 2026, 5:00 AM'],
+        ]);
+        expect([titleOf(portalCard), subtitleOf(portalCard)]).toEqual(['Feral', undefined]);
+        expect(fieldsOf(portalCard)).toEqual([['Authorization', 'No roles'], ['Expiration', 'Oct 19, 2026, 10:00 AM']]);
     });
 
     it('ends a session through the admin route, then reloads', async () => {

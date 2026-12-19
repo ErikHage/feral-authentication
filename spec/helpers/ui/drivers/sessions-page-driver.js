@@ -1,19 +1,26 @@
 import {
-    expectCount, expectDisabled, expectValue, expectVisible,
+    expectCount, expectDisabled, expectText, expectVisible,
 } from './assertions';
 import { createRoutedPageDriver } from './routed-page-driver';
 
 /**
  * The logged-in user's sessions page, as Playwright sees it: a card per
- * session, titled with its id and subtitled "current session" or "remote
- * session".
+ * session, named by its id, titled by its application, and marked "This
+ * session" on the one the browser is using. Each detail is a group named by
+ * its label, holding the value as text.
  */
 export function createSessionsPageDriver(page) {
     const main = page.getByRole('main');
-    const cards = subtitle => main.getByRole('region', { name: /^Session / }).filter({ hasText: subtitle });
-    const currentSession = cards('current session');
-    const remoteSessions = cards('remote session');
+    const cards = main.getByRole('region', { name: /^Session / });
+    // Relative to the page, as a filter's `has` looks inside each card
+    const thisSession = page.getByText('This session', { exact: true });
+    const currentSession = cards.filter({ has: thisSession });
+    const remoteSessions = cards.filter({ hasNot: thisSession });
     const revoke = card => card.getByRole('button', { name: 'Revoke' });
+    const detail = (card, label) => card.getByRole('group', { name: label, exact: true });
+    // The card's title is no heading, so it goes by the card's class for it
+    const titleOf = card => card.locator('.v-card-title');
+    const subtitleOf = card => card.locator('.v-card-subtitle');
 
     return {
         ...createRoutedPageDriver(page, {
@@ -26,9 +33,6 @@ export function createSessionsPageDriver(page) {
             const what = 'marking the current session';
 
             await expectCount(currentSession, 1, what);
-            // The star is decoration, hidden from a screen reader, which hears
-            // the subtitle instead. So it goes by class
-            await expectVisible(currentSession.locator('.mdi-star'), what);
             await expectDisabled(revoke(currentSession), what);
         },
 
@@ -47,7 +51,30 @@ export function createSessionsPageDriver(page) {
             const what = "naming the current session's application";
 
             await expectCount(currentSession, 1, what);
-            await expectValue(currentSession.getByLabel('Application', { exact: true }), applicationName, what);
+            await expectText(titleOf(currentSession), applicationName, what);
+        },
+
+        async showsNoRolesForTheCurrentSession() {
+            const what = 'saying the current session has no roles';
+
+            await expectCount(currentSession, 1, what);
+            await expectText(detail(currentSession, 'Authorization'), 'No roles', what);
+            // Said in words, not as a chip, which would read as a role. A chip has no role of its own, so by class
+            await expectCount(detail(currentSession, 'Authorization').locator('.fr-chip'), 0, what);
+        },
+
+        /**
+         * A session made by logging in, with no sign-in: its own expiration,
+         * as text, under no device. Nothing on the card can be typed into.
+         */
+        async showsTheCurrentSessionsExpiration() {
+            const what = "showing the current session's expiration as text";
+
+            await expectCount(currentSession, 1, what);
+            // A date and a time, as the browser writes them: a digit, and a colon between the hour and minutes
+            await expectText(detail(currentSession, 'Expiration'), /\d.*\d:\d\d/, what);
+            await expectCount(subtitleOf(currentSession), 0, what);
+            await expectCount(currentSession.getByRole('textbox'), 0, what);
         },
     };
 }

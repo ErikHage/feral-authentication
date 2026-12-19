@@ -45,4 +45,18 @@ test.describe('Sessions page', () => {
 
         await sessionsPage.checkShowsApplication('application: Feral Authentication');
     });
+
+    test("says a session has no roles, when its user has none in the application", async ({
+        applicationPickerPage, sessionsPage,
+    }) => {
+        await applicationPickerPage.nav.goToSessions();
+
+        await sessionsPage.checkCurrentSessionHasNoRoles();
+    });
+
+    test('shows a login session by its expiration, as text', async ({ applicationPickerPage, sessionsPage }) => {
+        await applicationPickerPage.nav.goToSessions();
+
+        await sessionsPage.checkCurrentSessionShowsItsExpiration();
+    });
 });

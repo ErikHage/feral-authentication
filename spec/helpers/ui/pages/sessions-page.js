@@ -33,6 +33,23 @@ export function createSessionsPage(world, driver) {
             await driver.noLongerListsARemoteSession();
         },
 
+        /** The current session has no roles, which it says in words. No parameters. */
+        async checkCurrentSessionHasNoRoles(...args) {
+            parseDslArgs(args, {});
+
+            await driver.showsNoRolesForTheCurrentSession();
+        },
+
+        /**
+         * The current session, made by logging in, shows its expiration as
+         * text, and names no device. No parameters.
+         */
+        async checkCurrentSessionShowsItsExpiration(...args) {
+            parseDslArgs(args, {});
+
+            await driver.showsTheCurrentSessionsExpiration();
+        },
+
         /** The current session names the `application` it's for. */
         async checkShowsApplication(...args) {
             const params = parseDslArgs(args, { application: application() });
