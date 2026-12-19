@@ -1,7 +1,8 @@
 import { flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
-import { buttonLabelled, fieldLabelled, inputLabelled, typeInto } from '../../../helpers/fields';
+import { buttonLabelled, fieldLabelled, fieldLabels, inputLabelled, typeInto } from '../../../helpers/fields';
+import { detailsOf } from '../../../helpers/details';
 import UserProfile from '@/views/dashboard/UserProfile.vue';
 import { useUsersStore } from '@/store';
 
@@ -24,13 +25,13 @@ const applications = [
     { applicationId: 'app-2', applicationName: 'Harvest', roles: [] },
 ];
 
-async function mountProfile({ state = {}, granted = applications } = {}) {
+async function mountProfile({ state = {}, granted = applications, details = alice } = {}) {
     const pinia = createTestingPinia({ initialState: { user: state } });
     const usersStore = useUsersStore(pinia);
     usersStore.loadCurrentUser.mockImplementation(async () => {
         usersStore.currentUser = {
             // A copy, so a test that changes the stored user can't change the next one's
-            details: { ...alice },
+            details: { ...details },
             applications: granted,
         };
     });
@@ -62,20 +63,29 @@ describe('UserProfile', () => {
         expect(wrapper.find('h1').text()).toBe('Alice Smith');
     });
 
-    it('shows the personal details, with only the name editable', async () => {
+    it('shows the name as fields to edit, and the other personal details as text', async () => {
         const { wrapper } = await mountProfile();
 
-        const details = ['First Name', 'Last Name', 'Username', 'Email', 'Last Login', 'Suspended']
+        const fields = fieldLabels(wrapper)
             .map(label => [label, inputLabelled(wrapper, label).element.value, inputLabelled(wrapper, label).element.disabled]);
-        expect(details).toEqual([
+        expect(fields).toEqual([
             ['First Name', 'Alice', false],
             ['Last Name', 'Smith', false],
-            ['Username', 'alice', true],
-            ['Email', 'alice@example.test', true],
-            // 12:00 UTC, in New York, the suite's time zone
-            ['Last Login', 'Oct 1, 2026, 8:00 AM', true],
-            ['Suspended', 'N', true],
         ]);
+        expect(detailsOf(wrapper)).toEqual([
+            ['Username', 'alice'],
+            ['Email', 'alice@example.test'],
+            // 12:00 UTC, in New York, the suite's time zone
+            ['Last Login', 'Oct 1, 2026, 8:00 AM'],
+            ['Suspended', 'No'],
+        ]);
+    });
+
+    // As text, the service's Y would read as a letter, not an answer
+    it('says Yes for a suspended user', async () => {
+        const { wrapper } = await mountProfile({ details: { ...alice, isSuspended: 'Y' } });
+
+        expect(detailsOf(wrapper)).toContainEqual(['Suspended', 'Yes']);
     });
 
     it("shows each application the user may log in to, with their roles in it as chips", async () => {

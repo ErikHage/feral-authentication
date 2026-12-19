@@ -1,4 +1,4 @@
-import { expectCount, expectText, expectThat, expectUrl, expectValue, expectVisible } from './assertions';
+import { expectCount, expectText, expectThat, expectUrl, expectVisible } from './assertions';
 import { createDataTable } from './data-table';
 import { localTimeAsShown } from './times';
 import { openPath, urlOf } from './urls';
@@ -10,8 +10,8 @@ const keyUrl = new RegExp(`^${urlOf('admin/keys/').replace(/[.*+?^${}()|[\]\\]/g
 const unknownKeyPath = 'admin/keys/ui-no-such-key';
 
 /**
- * One key pair's details page, as Playwright sees it: its fields, all read
- * only, its public key, and a table of the applications that use it, whose
+ * One key pair's details page, as Playwright sees it: its details, each
+ * text in a group its label names, its public key, and a table of the applications that use it, whose
  * rows are found by application name. Its path holds the key's id, so it's
  * reached from the keys page or an application's page, not opened; an
  * unknown id is opened, to see the page say so.
@@ -19,9 +19,11 @@ const unknownKeyPath = 'admin/keys/ui-no-such-key';
 export function createKeyDetailsPageDriver(page) {
     const main = page.getByRole('main');
     const heading = main.getByRole('heading', { name: 'Key Details' });
-    const field = label => main.getByRole('textbox', { name: label, exact: true });
+    // Each detail is a group named by its label, as a screen reader finds it
+    const detail = label => main.getByRole('group', { name: label, exact: true });
     const publicKey = main.getByLabel('Public Key', { exact: true });
-    const expiredChip = main.getByText('Expired', { exact: true });
+    // In the expiration, so it's read as part of it
+    const expiredChip = detail('Expiration').getByText('Expired', { exact: true });
     const applications = createDataTable(page);
 
     return {
@@ -31,10 +33,11 @@ export function createKeyDetailsPageDriver(page) {
 
             await expectUrl(page, keyUrl, what);
             await expectVisible(heading, what);
-            await expectValue(field('Key Name'), keyName, what);
-            await expectValue(field('Algorithm'), algorithm, what);
-            await expectValue(field('Expiration'), asShown, what);
-            const id = await field('Key Id').inputValue();
+            await expectText(detail('Key Name'), keyName, what);
+            await expectText(detail('Algorithm'), algorithm, what);
+            // By itself, as an Expired chip may follow it
+            await expectVisible(detail('Expiration').getByText(asShown, { exact: true }), what);
+            const id = (await detail('Key Id').textContent()).trim();
             expectThat(page.url() === urlOf(`admin/keys/${id}`), `the id in the url, ${page.url()}`, id, what);
             // Its own text is the service's, so its shape is what's checked: one PEM public key, never a private one
             await expectText(publicKey, /^-----BEGIN PUBLIC KEY-----\n[A-Za-z0-9+/=\n]+\n-----END PUBLIC KEY-----\s*$/, what);
@@ -47,7 +50,7 @@ export function createKeyDetailsPageDriver(page) {
         async doesNotMarkTheKeyExpired({ keyName }) {
             const what = `leaving the key ${keyName} unmarked, as it hasn't expired`;
 
-            await expectVisible(field('Expiration'), what);
+            await expectVisible(detail('Expiration'), what);
             await expectCount(expiredChip, 0, what);
         },
 
@@ -80,7 +83,7 @@ export function createKeyDetailsPageDriver(page) {
             await expectUrl(page, urlOf(unknownKeyPath), what);
             await expectVisible(heading, what);
             await expectVisible(main.getByText('No key with this id', { exact: true }), what);
-            await expectCount(field('Key Name'), 0, what);
+            await expectCount(detail('Key Name'), 0, what);
         },
     };
 }

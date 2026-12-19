@@ -7,9 +7,18 @@ function labelText(label) {
     return copy.textContent.trim();
 }
 
+// Whether `label` names a value shown as text, a group its id labels, rather than a field
+function labelsAValue(label) {
+    const id = label.attributes('id');
+    return id !== undefined && label.element.parentElement.querySelector(`[role="group"][aria-labelledby="${id}"]`) !== null;
+}
+
+// The labels of fields, leaving out those of values shown as text, which details.js reads
+const fieldLabelsIn = wrapper => wrapper.findAll('label').filter(label => !labelsAValue(label));
+
 // The field labelled `label`: the label above it, the field, and any message under it
 export function fieldLabelled(wrapper, label) {
-    const found = wrapper.findAll('label').find(element => labelText(element) === label);
+    const found = fieldLabelsIn(wrapper).find(element => labelText(element) === label);
 
     if (!found) {
         throw new Error(`no field labelled "${label}"`);
@@ -19,7 +28,7 @@ export function fieldLabelled(wrapper, label) {
 
 // Every field's label, in order, without the required marks
 export function fieldLabels(wrapper) {
-    return wrapper.findAll('label').map(labelText);
+    return fieldLabelsIn(wrapper).map(labelText);
 }
 
 // The input the label `label` names

@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
-import { fieldLabels, inputLabelled } from '../../../helpers/fields';
+import { chipsOf, detailsOf, groupOf } from '../../../helpers/details';
 import { tableHeaders, tableRows, rowWith } from '../../../helpers/tables';
 import { routerAt } from '../../../helpers/routers';
 import KeyDetails from '@/views/admin/KeyDetails.vue';
@@ -52,19 +52,17 @@ describe('KeyDetails', () => {
         expect(keysStore.fetchKey).toHaveBeenLastCalledWith('key-2');
     });
 
-    it("shows the key's details, none of them editable", async () => {
+    it("shows the key's details as text under their labels, with nothing to type into", async () => {
         const { wrapper } = await mountPage();
 
-        const details = fieldLabels(wrapper).map(label => [
-            label, inputLabelled(wrapper, label).element.value, inputLabelled(wrapper, label).element.disabled,
-        ]);
         // Midnight in New York, the suite's time zone
-        expect(details).toEqual([
-            ['Key Id', 'key-1', true],
-            ['Key Name', 'signing', true],
-            ['Algorithm', 'EdDSA', true],
-            ['Expiration', 'Jan 1, 2999, 12:00 AM', true],
+        expect(detailsOf(wrapper)).toEqual([
+            ['Key Id', 'key-1'],
+            ['Key Name', 'signing'],
+            ['Algorithm', 'EdDSA'],
+            ['Expiration', 'Jan 1, 2999, 12:00 AM'],
         ]);
+        expect(wrapper.findAll('input, textarea')).toHaveLength(0);
     });
 
     it('shows the public key as it came', async () => {
@@ -75,12 +73,12 @@ describe('KeyDetails', () => {
         expect(block.find('pre, code').element.textContent).toBe(publicKey);
     });
 
-    it('marks a key past its expiration as expired', async () => {
+    // In its expiration, so it is read as part of it
+    it('marks the expiration of a key past it as expired', async () => {
         const { wrapper } = await mountPage({ key: { keyDetails: expired } });
 
-        const chip = wrapper.findComponent({ name: 'FrChip' });
-        expect(chip.text()).toBe('Expired');
-        expect(chip.props('color')).toBe('danger');
+        expect(chipsOf(wrapper, 'Expiration')).toEqual(['Expired']);
+        expect(groupOf(wrapper, 'Expiration').findComponent({ name: 'FrChip' }).props('color')).toBe('danger');
     });
 
     it("doesn't mark a key that hasn't expired", async () => {
@@ -107,7 +105,7 @@ describe('KeyDetails', () => {
         const { wrapper } = await mountPage({ keyId: 'key-9', key: { keyDetails: null, keyNotFound: true } });
 
         expect(wrapper.text()).toContain('No key with this id');
-        expect(fieldLabels(wrapper)).toEqual([]);
+        expect(detailsOf(wrapper)).toEqual([]);
         expect(wrapper.find('table').exists()).toBe(false);
     });
 

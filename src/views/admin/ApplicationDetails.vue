@@ -4,11 +4,8 @@
     <fr-card>
       <fr-form v-model="formValid">
         <fr-stack>
-          <fr-text-field
-              disabled
-              v-model="applicationDetails.applicationId"
-              label="Application Id"
-          ></fr-text-field>
+          <!-- An application keeps its id: it is text under its label, not a field -->
+          <DetailValue label="Application Id"><fr-text>{{ applicationDetails.applicationId }}</fr-text></DetailValue>
           <fr-text-field
               required
               v-model="applicationDetails.applicationName"
@@ -25,17 +22,13 @@
               hint="Where sign-in with PKCE returns, matched exactly. Empty turns it off"
           ></fr-text-field>
           <!-- Each key by its name, linked to its page; by its id if the keys don't list it -->
-          <fr-inline
-              v-for="row in keyRows"
-              :key="row.label"
-              role="group"
-              :aria-label="row.label"
-          >
-            <fr-text>{{ row.label }}</fr-text>
-            <fr-btn v-if="row.key" variant="text" :to="`/admin/keys/${row.keyId}`">{{ row.key.keyName }}</fr-btn>
-            <fr-text v-else>{{ row.keyId }}</fr-text>
-            <fr-chip v-if="row.key && hasExpired(row.key.expiration, loadedAt)" color="danger" label="Expired"/>
-          </fr-inline>
+          <DetailValue v-for="row in keyRows" :key="row.label" :label="row.label">
+            <fr-inline gap="small" wrap>
+              <fr-btn v-if="row.key" variant="text" :to="`/admin/keys/${row.keyId}`">{{ row.key.keyName }}</fr-btn>
+              <fr-text v-else>{{ row.keyId }}</fr-text>
+              <fr-chip v-if="row.key && hasExpired(row.key.expiration, loadedAt)" color="danger" label="Expired"/>
+            </fr-inline>
+          </DetailValue>
         </fr-stack>
       </fr-form>
       <template #actions>
@@ -90,13 +83,19 @@
     >
       <fr-form ref="roleForm" v-model="roleFormValid">
         <fr-stack>
+          <!-- The admin role keeps its name, so it is text under its label, with the reason -->
+          <DetailValue
+              v-if="isAdminRole(roleForm)"
+              label="Name"
+              description="Every admin page needs this role, by this name"
+          ><fr-text>{{ roleForm.name }}</fr-text></DetailValue>
           <fr-text-field
+              v-else
               v-model="roleForm.name"
               label="Name"
               required
               :rules="roleNameRules"
-              :disabled="isAdminRole(roleForm)"
-              :hint="isAdminRole(roleForm) ? 'Every admin page needs this role, by this name' : 'Such as users_read'"
+              hint="Such as users_read"
           ></fr-text-field>
           <fr-textarea v-model="roleForm.description" label="Description" required></fr-textarea>
         </fr-stack>
@@ -143,6 +142,7 @@ import {
   FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm, FrIconBtn,
   FrInline, FrPage, FrStack, FrText, FrTextField, FrTextarea, FrTooltip,
 } from "@feral-auth/vue-components";
+import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { hasExpired } from "@/utils/dates";
 
@@ -150,7 +150,7 @@ export default {
   name: "ApplicationDetails",
 
   components: {
-    LoadErrors, FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm,
+    DetailValue, LoadErrors, FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm,
     FrIconBtn, FrInline, FrPage, FrStack, FrText, FrTextField, FrTextarea, FrTooltip,
   },
 

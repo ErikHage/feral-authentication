@@ -175,14 +175,15 @@ export function createApplicationDetailsPageDriver(page) {
             await expectCount(roles.row(name), 0, `deleting the role ${name}`);
         },
 
-        /** This service's admin role: delete is disabled, and the Edit dialog won't rename it. */
+        /** This service's admin role: delete is disabled, and the Edit dialog shows its name as text. */
         async protectsTheAdminRole() {
             const what = "keeping this service's admin role";
 
             await roles.showRow('admin', what);
             await expectDisabled(roles.action('admin', 'Delete admin'), what);
             await roles.action('admin', 'Edit admin').click();
-            await expectDisabled(roleNameField, what);
+            await expectText(roleDialog.getByRole('group', { name: 'Name', exact: true }), 'admin', what);
+            await expectCount(roleNameField, 0, what);
         },
 
         async changeName(applicationName) {

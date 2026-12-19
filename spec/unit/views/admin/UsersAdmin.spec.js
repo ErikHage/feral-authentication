@@ -1,8 +1,9 @@
 import { flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
-import { buttonLabelled, fieldLabelled, inputLabelled } from '../../../helpers/fields';
+import { buttonLabelled, fieldLabelled, fieldLabels, inputLabelled } from '../../../helpers/fields';
 import { dialogTitled, findDialog } from '../../../helpers/dialogs';
+import { detailsOf } from '../../../helpers/details';
 import { rowWith, tableHeaders, tableRows } from '../../../helpers/tables';
 import { linkRouter } from '../../../helpers/routers';
 import UsersAdmin from '@/views/admin/UsersAdmin.vue';
@@ -192,19 +193,18 @@ describe('UsersAdmin', () => {
     });
 
     describe('editing a user', () => {
-        it("opens the form with the user's details, only the name editable, and no password", async () => {
+        it("opens the form with the user's email and username as text, only the name to edit, and no password", async () => {
             const { wrapper } = await mountPage();
 
             await click(rowWith(wrapper, 'bob').find('[aria-label="Edit bob"]'));
 
             const dialog = dialogTitled('Edit User');
-            const details = ['First Name', 'Last Name', 'Email', 'Username']
+            expect(detailsOf(dialog)).toEqual([['Email', 'bob@example.test'], ['Username', 'bob']]);
+            const fields = fieldLabels(dialog)
                 .map(label => [label, inputLabelled(dialog, label).element.value, inputLabelled(dialog, label).element.disabled]);
-            expect(details).toEqual([
+            expect(fields).toEqual([
                 ['First Name', 'Bob', false],
                 ['Last Name', 'Jones', false],
-                ['Email', 'bob@example.test', true],
-                ['Username', 'bob', true],
             ]);
             expect(() => fieldLabelled(dialog, 'Password')).toThrow('no field labelled "Password"');
         });

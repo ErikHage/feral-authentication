@@ -57,11 +57,17 @@
     >
       <fr-form ref="userForm" v-model="formValid">
         <fr-stack>
+          <!-- Editing changes only the name: the service updates nothing else, so the rest is text -->
+          <fr-grid v-if="isEditMode" :min-item-width="160">
+            <DetailValue label="Email"><fr-text>{{ form.email }}</fr-text></DetailValue>
+            <DetailValue label="Username"><fr-text>{{ form.username }}</fr-text></DetailValue>
+          </fr-grid>
           <fr-text-field v-model="form.firstName" label="First Name" required></fr-text-field>
           <fr-text-field v-model="form.lastName" label="Last Name" required></fr-text-field>
-          <!-- Editing changes only the name: the service updates nothing else -->
-          <fr-text-field v-model="form.email" label="Email" required :disabled="isEditMode"></fr-text-field>
-          <fr-text-field v-model="form.username" label="Username" required :disabled="isEditMode"></fr-text-field>
+          <template v-if="!isEditMode">
+            <fr-text-field v-model="form.email" label="Email" required></fr-text-field>
+            <fr-text-field v-model="form.username" label="Username" required></fr-text-field>
+          </template>
           <fr-text-field
               v-if="!isEditMode"
               v-model="form.password"
@@ -124,9 +130,10 @@
 import { mapActions, mapState } from "pinia";
 import { useUsersStore } from "@/store";
 import {
-  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrText,
+  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrGrid, FrIconBtn, FrPage, FrStack, FrTable, FrText,
   FrTextField, FrTooltip,
 } from "@feral-auth/vue-components";
+import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { localTime } from "@/utils/dates";
 
@@ -134,8 +141,8 @@ export default {
   name: "UsersAdmin",
 
   components: {
-    LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable,
-    FrText, FrTextField, FrTooltip,
+    DetailValue, LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrGrid, FrIconBtn, FrPage,
+    FrStack, FrTable, FrText, FrTextField, FrTooltip,
   },
 
   data() {

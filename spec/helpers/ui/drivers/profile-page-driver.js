@@ -12,6 +12,8 @@ export function createProfilePageDriver(page) {
     const heading = main.getByRole('heading', { level: 1 });
     // By its accessible name, which leaves out a required field's hidden "*"
     const field = label => main.getByRole('textbox', { name: label, exact: true });
+    // A detail that can't be changed is text in a group named by its label, as a screen reader finds it
+    const detail = label => main.getByRole('group', { name: label, exact: true });
     const saveButton = main.getByRole('button', { name: 'Save' });
     // The message under the field labelled `label`: the field names it in aria-describedby
     const messageUnder = async (label, message) => {
@@ -46,9 +48,9 @@ export function createProfilePageDriver(page) {
             await expectText(heading, `${firstName} ${lastName}`, what);
             await expectValue(field('First Name'), firstName, what);
             await expectValue(field('Last Name'), lastName, what);
-            await expectValue(field('Username'), username, what);
-            await expectValue(field('Email'), email, what);
-            await expectValue(field('Suspended'), 'N', what);
+            await expectText(detail('Username'), username, what);
+            await expectText(detail('Email'), email, what);
+            await expectText(detail('Suspended'), 'No', what);
         },
 
         async changeFirstName(firstName) {
@@ -81,7 +83,7 @@ export function createProfilePageDriver(page) {
         async showsTheNextUser(username, previousUsername) {
             const what = `showing ${username} their profile, after ${previousUsername} logged out`;
 
-            await expectValue(field('Username'), username, what);
+            await expectText(detail('Username'), username, what);
         },
     };
 }

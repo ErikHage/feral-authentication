@@ -3,6 +3,7 @@ import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
 import { buttonLabelled, fieldLabelled, fieldLabels, inputLabelled, typeInto } from '../../../helpers/fields';
 import { dialogTitled, findDialog } from '../../../helpers/dialogs';
+import { chipsOf, detailOf, detailsOf, groupOf } from '../../../helpers/details';
 import { rowWith, tableHeaders, tableRows } from '../../../helpers/tables';
 import { routerAt } from '../../../helpers/routers';
 import ApplicationDetails from '@/views/admin/ApplicationDetails.vue';
@@ -79,13 +80,13 @@ describe('ApplicationDetails', () => {
         expect(rolesStore.fetchRolesOfApplication).not.toHaveBeenCalled();
     });
 
-    it('shows the details, with only the name, landing page and redirect URI editable', async () => {
+    it('shows its id as text, and its name, landing page and redirect URI as fields to edit', async () => {
         const { wrapper } = await mountDetails('app-2');
 
-        const details = ['Application Id', 'Application Name', 'Application Landing Page', 'Redirect URI']
+        expect(detailOf(wrapper, 'Application Id')).toBe('app-2');
+        const fields = fieldLabels(wrapper)
             .map(label => [label, inputLabelled(wrapper, label).element.value, inputLabelled(wrapper, label).element.disabled]);
-        expect(details).toEqual([
-            ['Application Id', 'app-2', true],
+        expect(fields).toEqual([
             ['Application Name', 'Harvest', false],
             ['Application Landing Page', 'https://harvest.test', false],
             ['Redirect URI', 'https://harvest.test/callback', false],
@@ -99,20 +100,18 @@ describe('ApplicationDetails', () => {
     });
 
     describe('its keys', () => {
-        // The row labelled `label`: the key's name, linked to its page, and any chip
-        const keyRow = (wrapper, label) => wrapper.find(`[role="group"][aria-label="${label}"]`);
-        // What the row shows, part by part: its label, the key, and any chip
-        const partsOf = row => [...row.element.children].map(part => part.textContent.trim());
+        // The key labelled `label` is its name, linked to its page, and any chip
+        const linkOf = (wrapper, label) => groupOf(wrapper, label).find('a');
 
         it('names the current and previous keys, each linked to its page', async () => {
             const { wrapper } = await mountDetails();
 
-            const rows = wrapper.findAll('[role="group"]').map(row => [
-                row.attributes('aria-label'), row.find('a').text(), row.find('a').attributes('href'),
+            const keyLinks = ['Key', 'Previous Key'].map(label => [
+                label, detailOf(wrapper, label), linkOf(wrapper, label).text(), linkOf(wrapper, label).attributes('href'),
             ]);
-            expect(rows).toEqual([
-                ['Key', 'second', '/admin/keys/key-2'],
-                ['Previous Key', 'first', '/admin/keys/key-1'],
+            expect(keyLinks).toEqual([
+                ['Key', 'second', 'second', '/admin/keys/key-2'],
+                ['Previous Key', 'first', 'first', '/admin/keys/key-1'],
             ]);
         });
 
@@ -120,31 +119,29 @@ describe('ApplicationDetails', () => {
         it("shows no key's id or algorithm, nor a field for a key", async () => {
             const { wrapper } = await mountDetails();
 
-            expect(fieldLabels(wrapper)).toEqual([
-                'Application Id', 'Application Name', 'Application Landing Page', 'Redirect URI',
-            ]);
+            expect(fieldLabels(wrapper)).toEqual(['Application Name', 'Application Landing Page', 'Redirect URI']);
             expect(wrapper.text()).not.toContain('EdDSA');
         });
 
         it('shows no previous key for an application never rotated', async () => {
             const { wrapper } = await mountDetails('app-2');
 
-            expect(wrapper.findAll('[role="group"]').map(row => row.attributes('aria-label'))).toEqual(['Key']);
+            expect(detailsOf(wrapper).map(([label]) => label)).toEqual(['Application Id', 'Key']);
         });
 
         it('marks an expired key as expired, and no other', async () => {
             const { wrapper } = await mountDetails();
 
-            expect(partsOf(keyRow(wrapper, 'Previous Key'))).toEqual(['Previous Key', 'first', 'Expired']);
-            expect(keyRow(wrapper, 'Previous Key').findComponent({ name: 'FrChip' }).props('color')).toBe('danger');
-            expect(partsOf(keyRow(wrapper, 'Key'))).toEqual(['Key', 'second']);
+            expect(chipsOf(wrapper, 'Previous Key')).toEqual(['Expired']);
+            expect(groupOf(wrapper, 'Previous Key').findComponent({ name: 'FrChip' }).props('color')).toBe('danger');
+            expect(chipsOf(wrapper, 'Key')).toEqual([]);
         });
 
         it("shows by its id, with no link, a key the keys don't list", async () => {
             const { wrapper } = await mountDetails('app-1', { listedKeys: [keys[1]] });
 
-            expect(partsOf(keyRow(wrapper, 'Previous Key'))).toEqual(['Previous Key', 'key-1']);
-            expect(keyRow(wrapper, 'Previous Key').find('a').exists()).toBe(false);
+            expect(detailOf(wrapper, 'Previous Key')).toBe('key-1');
+            expect(linkOf(wrapper, 'Previous Key').exists()).toBe(false);
         });
     });
 
@@ -364,7 +361,11 @@ describe('ApplicationDetails', () => {
 
             expect(rowWith(wrapper, 'admin').find('[aria-label="Delete admin"]').attributes('disabled')).toBeDefined();
             await click(rowWith(wrapper, 'admin').find('[aria-label="Edit admin"]'));
-            expect(inputLabelled(dialogTitled('Edit Role'), 'Name').element.disabled).toBe(true);
+            const dialog = dialogTitled('Edit Role');
+            expect(detailOf(dialog, 'Name')).toBe('admin');
+            expect(() => fieldLabelled(dialog, 'Name')).toThrow('no field labelled "Name"');
+            const description = dialog.find(`[id="${groupOf(dialog, 'Name').attributes('aria-describedby')}"]`);
+            expect(description.text()).toBe('Every admin page needs this role, by this name');
         });
 
         it("lets another application's admin role be renamed and deleted", async () => {
