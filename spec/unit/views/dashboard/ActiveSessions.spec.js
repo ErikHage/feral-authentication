@@ -2,7 +2,8 @@ import { flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
 import { buttonLabelled } from '../../../helpers/fields';
-import { cardFor, fieldOf, subtitleOf, titleOf } from '../../../helpers/session-cards';
+import { cardFor, subtitleOf, titleOf } from '../../../helpers/session-cards';
+import { detailOf } from '../../../helpers/details';
 import ActiveSessions from '@/views/dashboard/ActiveSessions.vue';
 import { useApplicationsStore, useAuthenticationStore, useSessionsStore } from '@/store';
 
@@ -62,9 +63,9 @@ describe('ActiveSessions', () => {
 
         const card = cardFor(wrapper, 'session-2');
         expect(titleOf(card)).toBe('Harvest');
-        expect(fieldOf(card, 'Authorization')).toEqual(['harvest/user']);
+        expect(detailOf(card, 'Authorization')).toEqual(['harvest/user']);
         // 14:00 UTC, in New York, the suite's time zone
-        expect(fieldOf(card, 'Expiration')).toBe('Oct 19, 2026, 10:00 AM');
+        expect(detailOf(card, 'Expiration')).toBe('Oct 19, 2026, 10:00 AM');
     });
 
     // A sign-in lasts days, renewing its session every 15 minutes: the session's expiration would mislead
@@ -79,8 +80,8 @@ describe('ActiveSessions', () => {
 
         const card = cardFor(wrapper, 'session-2');
         expect(subtitleOf(card)).toBe('Firefox on Android');
-        expect(fieldOf(card, 'Signed in')).toBe('Oct 1, 2026, 5:00 AM');
-        expect(() => fieldOf(card, 'Expiration')).toThrow();
+        expect(detailOf(card, 'Signed in')).toBe('Oct 1, 2026, 5:00 AM');
+        expect(() => detailOf(card, 'Expiration')).toThrow();
     });
 
     it("shows the application's id when it isn't one of the user's", async () => {

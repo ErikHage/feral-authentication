@@ -2,7 +2,8 @@ import { flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
 import { buttonLabelled } from '../../../helpers/fields';
-import { cardFor, fieldsOf, subtitleOf, titleOf } from '../../../helpers/session-cards';
+import { cardFor, subtitleOf, titleOf } from '../../../helpers/session-cards';
+import { detailsOf } from '../../../helpers/details';
 import UserSessions from '@/views/admin/UserSessions.vue';
 import { useApplicationsStore, useAuthenticationStore, useSessionsStore, useUsersStore } from '@/store';
 
@@ -71,14 +72,14 @@ describe('UserSessions', () => {
         const portalCard = cardFor(wrapper, 'session-3');
         expect([titleOf(harvestCard), subtitleOf(harvestCard)]).toEqual(['Harvest', 'Chrome on Windows']);
         // In New York, the suite's time zone
-        expect(fieldsOf(harvestCard)).toEqual([
+        expect(detailsOf(harvestCard)).toEqual([
             ['Authorization', ['harvest/user']],
             ['Signed in', 'Oct 1, 2026, 5:00 AM'],
             ['Ends if unused', 'Oct 29, 2026, 5:00 AM'],
             ['Ends', 'Oct 31, 2026, 5:00 AM'],
         ]);
         expect([titleOf(portalCard), subtitleOf(portalCard)]).toEqual(['Feral', undefined]);
-        expect(fieldsOf(portalCard)).toEqual([['Authorization', 'No roles'], ['Expiration', 'Oct 19, 2026, 10:00 AM']]);
+        expect(detailsOf(portalCard)).toEqual([['Authorization', 'No roles'], ['Expiration', 'Oct 19, 2026, 10:00 AM']]);
     });
 
     it('ends a session through the admin route, then reloads', async () => {

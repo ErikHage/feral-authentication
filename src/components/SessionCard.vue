@@ -9,22 +9,17 @@
     <template #title-end>
       <fr-chip v-if="current" color="primary" size="small" label="This session"/>
     </template>
-    <!-- Nothing here can be changed, so each value is text under its label, not a field.
-         Each is a group named by its label, which ARIA allows where a plain element can't be named -->
+    <!-- Nothing here can be changed, so each value is text under its label, not a field -->
     <fr-grid :min-item-width="160">
-      <fr-field-group size="small" label="Authorization" :label-id="idOf('authorization')">
-        <div role="group" :aria-labelledby="idOf('authorization')">
-          <fr-inline v-if="roles.length > 0" gap="small" wrap>
-            <fr-chip v-for="role in roles" :key="role" size="small" :label="role"/>
-          </fr-inline>
-          <fr-text v-else muted>No roles</fr-text>
-        </div>
-      </fr-field-group>
-      <fr-field-group v-for="time in times" :key="time.key" size="small" :label="time.label" :label-id="idOf(time.key)">
-        <div role="group" :aria-labelledby="idOf(time.key)">
-          <fr-text>{{ localTime(time.value) }}</fr-text>
-        </div>
-      </fr-field-group>
+      <DetailValue label="Authorization">
+        <fr-inline v-if="roles.length > 0" gap="small" wrap>
+          <fr-chip v-for="role in roles" :key="role" size="small" :label="role"/>
+        </fr-inline>
+        <fr-text v-else muted>No roles</fr-text>
+      </DetailValue>
+      <DetailValue v-for="time in times" :key="time.key" :label="time.label">
+        <fr-text>{{ localTime(time.value) }}</fr-text>
+      </DetailValue>
     </fr-grid>
     <template #actions>
       <fr-btn color="danger" :disabled="current" @click="$emit('end', session.sessionId)">{{ endLabel }}</fr-btn>
@@ -33,7 +28,8 @@
 </template>
 
 <script>
-import { FrBtn, FrCard, FrChip, FrFieldGroup, FrGrid, FrInline, FrText } from "@feral-auth/vue-components";
+import { FrBtn, FrCard, FrChip, FrGrid, FrInline, FrText } from "@feral-auth/vue-components";
+import DetailValue from "@/components/DetailValue.vue";
 import { deviceLabel } from "@/utils/devices";
 import { localTime } from "@/utils/dates";
 
@@ -48,7 +44,7 @@ import { localTime } from "@/utils/dates";
 export default {
   name: 'SessionCard',
 
-  components: { FrBtn, FrCard, FrChip, FrFieldGroup, FrGrid, FrInline, FrText },
+  components: { DetailValue, FrBtn, FrCard, FrChip, FrGrid, FrInline, FrText },
 
   props: {
     session: { type: Object, required: true },
@@ -62,11 +58,6 @@ export default {
 
   methods: {
     localTime,
-
-    // Ids unique to this card, as two cards can be on one page
-    idOf(field) {
-      return `session-${this.session.sessionId}-${field}`;
-    },
   },
 
   computed: {

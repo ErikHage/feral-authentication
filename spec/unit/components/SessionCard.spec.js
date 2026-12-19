@@ -1,6 +1,7 @@
 import { mountWithPlugins } from '../../helpers/mount';
 import { buttonLabelled } from '../../helpers/fields';
-import { cardFor, fieldsOf, subtitleOf, titleOf } from '../../helpers/session-cards';
+import { cardFor, subtitleOf, titleOf } from '../../helpers/session-cards';
+import { detailsOf } from '../../helpers/details';
 import SessionCard from '@/components/SessionCard.vue';
 
 const signIn = {
@@ -46,7 +47,7 @@ describe('SessionCard', () => {
     it("shows a sign-in's roles and times, each under its label", () => {
         const wrapper = mountCard();
 
-        expect(fieldsOf(wrapper)).toEqual([
+        expect(detailsOf(wrapper)).toEqual([
             ['Authorization', ['harvest/user', 'harvest/admin']],
             ['Signed in', 'Oct 1, 2026, 5:00 AM'],
             ['Ends if unused', 'Oct 29, 2026, 5:00 AM'],
@@ -58,7 +59,7 @@ describe('SessionCard', () => {
     it("shows a session with no sign-in by its own expiration", () => {
         const wrapper = mountCard({ session: loggedIn });
 
-        expect(fieldsOf(wrapper)).toEqual([
+        expect(detailsOf(wrapper)).toEqual([
             ['Authorization', ['feral/admin']],
             ['Expiration', 'Oct 19, 2026, 10:00 AM'],
         ]);
@@ -68,7 +69,7 @@ describe('SessionCard', () => {
     it('says there are no roles as text, not as a chip', () => {
         const wrapper = mountCard({ session: { ...loggedIn, roles: [] } });
 
-        expect(fieldsOf(wrapper)[0]).toEqual(['Authorization', 'No roles']);
+        expect(detailsOf(wrapper)[0]).toEqual(['Authorization', 'No roles']);
         expect(wrapper.findAll('.fr-chip')).toHaveLength(0);
     });
 
@@ -104,11 +105,18 @@ describe('SessionCard', () => {
     });
 
     // Two cards on one page must not share a label's id
-    it("gives each label an id of this session's", () => {
-        const wrapper = mountCard();
+    it('gives its labels ids no other card on the page has', () => {
+        const wrapper = mountWithPlugins({
+            components: { SessionCard },
+            data: () => ({ signedIn, loggedIn }),
+            template: `<div>
+              <SessionCard :session="signedIn" application-name="Harvest" :current="false" end-label="End"/>
+              <SessionCard :session="loggedIn" application-name="Portal" :current="false" end-label="End"/>
+            </div>`,
+        });
 
         const ids = wrapper.findAll('label').map(label => label.attributes('id'));
-        expect(ids.every(id => id.startsWith('session-session-2-'))).toBe(true);
+        expect(ids).toHaveLength(6);
         expect(new Set(ids).size).toBe(ids.length);
     });
 });
