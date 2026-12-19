@@ -4,13 +4,14 @@ import { mountWithPlugins } from '../../../helpers/mount';
 import { buttonLabelled, fieldLabelled, fieldLabels, inputLabelled, typeInto } from '../../../helpers/fields';
 import { dialogTitled, findDialog } from '../../../helpers/dialogs';
 import { rowWith, tableHeaders, tableRows } from '../../../helpers/tables';
+import { routerAt } from '../../../helpers/routers';
 import ApplicationDetails from '@/views/admin/ApplicationDetails.vue';
 import { useApplicationsStore, useKeysStore, useRolesStore } from '@/store';
 
 const keys = [
-    { keyId: 'key-1', keyName: 'first', algorithm: 'RS256' },
-    { keyId: 'key-2', keyName: 'second', algorithm: 'EdDSA' },
-    { keyId: 'key-3', keyName: 'third', algorithm: 'RS256' },
+    { keyId: 'key-1', keyName: 'first', algorithm: 'RS256', expiration: '2020-01-01T00:00:00.000Z' },
+    { keyId: 'key-2', keyName: 'second', algorithm: 'EdDSA', expiration: '2999-01-01T00:00:00.000Z' },
+    { keyId: 'key-3', keyName: 'third', algorithm: 'RS256', expiration: '2999-01-01T00:00:00.000Z' },
 ];
 const rotated = {
     applicationId: 'app-1', applicationName: 'Feral', applicationUrl: 'https://feral.test',
@@ -24,12 +25,12 @@ const neverRotated = {
 const admin = { roleId: 'role-1', applicationId: 'app-1', name: 'admin', description: 'Administers this service' };
 const usersRead = { roleId: 'role-2', applicationId: 'app-1', name: 'users_read', description: 'Reads users' };
 
-async function mountDetails(applicationId = 'app-1', { state = {} } = {}) {
+async function mountDetails(applicationId = 'app-1', { state = {}, listedKeys = keys } = {}) {
     // Copies, so a test that changes a stored application can't change the next one's
     const pinia = createTestingPinia({
         initialState: {
             application: { applications: [{ ...rotated }, { ...neverRotated }], ...state },
-            key: { availableKeys: keys },
+            key: { availableKeys: listedKeys },
             role: { roles: [admin, usersRead] },
         },
     });
@@ -42,7 +43,7 @@ async function mountDetails(applicationId = 'app-1', { state = {} } = {}) {
 
     const wrapper = mountWithPlugins(ApplicationDetails, {
         attachTo: document.body,
-        global: { plugins: [pinia], mocks: { $route: { params: { id: applicationId } } } },
+        global: { plugins: [pinia, await routerAt('/admin/applications/:id', `/admin/applications/${applicationId}`)] },
     });
     await flushPromises();
 
@@ -81,14 +82,13 @@ describe('ApplicationDetails', () => {
     it('shows the details, with only the name, landing page and redirect URI editable', async () => {
         const { wrapper } = await mountDetails('app-2');
 
-        const details = ['Application Id', 'Application Name', 'Application Landing Page', 'Redirect URI', 'Key Pair Id']
+        const details = ['Application Id', 'Application Name', 'Application Landing Page', 'Redirect URI']
             .map(label => [label, inputLabelled(wrapper, label).element.value, inputLabelled(wrapper, label).element.disabled]);
         expect(details).toEqual([
             ['Application Id', 'app-2', true],
             ['Application Name', 'Harvest', false],
             ['Application Landing Page', 'https://harvest.test', false],
             ['Redirect URI', 'https://harvest.test/callback', false],
-            ['Key Pair Id', 'key-1', true],
         ]);
     });
 
@@ -98,28 +98,54 @@ describe('ApplicationDetails', () => {
         expect(inputLabelled(wrapper, 'Redirect URI').element.value).toBe('');
     });
 
-    it('names the current and previous keys', async () => {
-        const { wrapper } = await mountDetails();
+    describe('its keys', () => {
+        // The row labelled `label`: the key's name, linked to its page, and any chip
+        const keyRow = (wrapper, label) => wrapper.find(`[role="group"][aria-label="${label}"]`);
+        // What the row shows, part by part: its label, the key, and any chip
+        const partsOf = row => [...row.element.children].map(part => part.textContent.trim());
 
-        expect(inputLabelled(wrapper, 'Key Pair Name').element.value).toBe('second');
-        expect(inputLabelled(wrapper, 'Previous Key Pair Id').element.value).toBe('key-1');
-        expect(inputLabelled(wrapper, 'Previous Key Pair Name').element.value).toBe('first');
-    });
+        it('names the current and previous keys, each linked to its page', async () => {
+            const { wrapper } = await mountDetails();
 
-    it('shows the algorithm of the current and previous keys', async () => {
-        const { wrapper } = await mountDetails();
+            const rows = wrapper.findAll('[role="group"]').map(row => [
+                row.attributes('aria-label'), row.find('a').text(), row.find('a').attributes('href'),
+            ]);
+            expect(rows).toEqual([
+                ['Key', 'second', '/admin/keys/key-2'],
+                ['Previous Key', 'first', '/admin/keys/key-1'],
+            ]);
+        });
 
-        expect(inputLabelled(wrapper, 'Key Pair Algorithm').element.value).toBe('EdDSA');
-        expect(inputLabelled(wrapper, 'Previous Key Pair Algorithm').element.value).toBe('RS256');
-    });
+        // The key page has those now
+        it("shows no key's id or algorithm, nor a field for a key", async () => {
+            const { wrapper } = await mountDetails();
 
-    it('shows no previous key for an application never rotated', async () => {
-        const { wrapper } = await mountDetails('app-2');
+            expect(fieldLabels(wrapper)).toEqual([
+                'Application Id', 'Application Name', 'Application Landing Page', 'Redirect URI',
+            ]);
+            expect(wrapper.text()).not.toContain('EdDSA');
+        });
 
-        expect(fieldLabels(wrapper)).toEqual([
-            'Application Id', 'Application Name', 'Application Landing Page', 'Redirect URI',
-            'Key Pair Id', 'Key Pair Name', 'Key Pair Algorithm',
-        ]);
+        it('shows no previous key for an application never rotated', async () => {
+            const { wrapper } = await mountDetails('app-2');
+
+            expect(wrapper.findAll('[role="group"]').map(row => row.attributes('aria-label'))).toEqual(['Key']);
+        });
+
+        it('marks an expired key as expired, and no other', async () => {
+            const { wrapper } = await mountDetails();
+
+            expect(partsOf(keyRow(wrapper, 'Previous Key'))).toEqual(['Previous Key', 'first', 'Expired']);
+            expect(keyRow(wrapper, 'Previous Key').findComponent({ name: 'FrChip' }).props('color')).toBe('danger');
+            expect(partsOf(keyRow(wrapper, 'Key'))).toEqual(['Key', 'second']);
+        });
+
+        it("shows by its id, with no link, a key the keys don't list", async () => {
+            const { wrapper } = await mountDetails('app-1', { listedKeys: [keys[1]] });
+
+            expect(partsOf(keyRow(wrapper, 'Previous Key'))).toEqual(['Previous Key', 'key-1']);
+            expect(keyRow(wrapper, 'Previous Key').find('a').exists()).toBe(false);
+        });
     });
 
     it("shows why the applications couldn't be loaded", async () => {

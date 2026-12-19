@@ -23,6 +23,13 @@ export function createApplicationDetailsPageDriver(page) {
         return page.locator(ids.map(id => `[id="${id}"]`).join(', ')).filter({ hasText: message });
     };
 
+    // A key's row: its label, the key's name as a link to its page, and any Expired chip
+    const keyRow = label => main.getByRole('group', { name: label, exact: true });
+    const keyLink = (label, keyName) => keyRow(label).getByRole('link', { name: keyName, exact: true });
+    const rowOfKey = keyName => main.getByRole('group')
+        .filter({ has: page.getByRole('link', { name: keyName, exact: true }) });
+    const expiredChipOf = keyName => rowOfKey(keyName).getByText('Expired', { exact: true });
+
     const roles = createDataTable(page);
     const addRoleButton = main.getByRole('button', { name: 'Add', exact: true });
 
@@ -43,7 +50,7 @@ export function createApplicationDetailsPageDriver(page) {
     const chooseNewKey = key => chooseKey(page, selectField(page, rotateDialog, 'Key'), key);
 
     return {
-        /** The previous key's fields show only after a rotation. */
+        /** Each key by its name, as a link; the Previous Key row shows only after a rotation. */
         async showsApplication({ applicationName, applicationUrl }, key, previousKey) {
             const what = `showing the details of ${applicationName}`;
 
@@ -51,15 +58,27 @@ export function createApplicationDetailsPageDriver(page) {
             await expectVisible(heading, what);
             await expectValue(field('Application Name'), applicationName, what);
             await expectValue(field('Application Landing Page'), applicationUrl, what);
-            await expectValue(field('Key Pair Name'), key.keyName, what);
-            await expectValue(field('Key Pair Algorithm'), key.algorithm, what);
+            await expectVisible(keyLink('Key', key.keyName), what);
             if (previousKey === undefined) {
-                await expectCount(field('Previous Key Pair Name'), 0, what);
-                await expectCount(field('Previous Key Pair Algorithm'), 0, what);
+                await expectCount(keyRow('Previous Key'), 0, what);
             } else {
-                await expectValue(field('Previous Key Pair Name'), previousKey.keyName, what);
-                await expectValue(field('Previous Key Pair Algorithm'), previousKey.algorithm, what);
+                await expectVisible(keyLink('Previous Key', previousKey.keyName), what);
             }
+        },
+
+        async openKey({ keyName }) {
+            await rowOfKey(keyName).getByRole('link', { name: keyName, exact: true }).click();
+        },
+
+        async marksTheKeyExpired({ keyName }) {
+            await expectVisible(expiredChipOf(keyName), `marking the key ${keyName} expired`);
+        },
+
+        async doesNotMarkTheKeyExpired({ keyName }) {
+            const what = `leaving the key ${keyName} unmarked, as it hasn't expired`;
+
+            await expectVisible(rowOfKey(keyName), what);
+            await expectCount(expiredChipOf(keyName), 0, what);
         },
 
         async rotateKey(key) {

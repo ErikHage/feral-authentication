@@ -9,3 +9,17 @@ export function linkRouter() {
         routes: [{ path: '/:path(.*)*', component: { render: () => null } }],
     });
 }
+
+// A router already at `path`, matched by `pattern` as the app's router would,
+// for a page that reads its params from the route and renders links too
+export async function routerAt(pattern, path) {
+    const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+            { path: pattern, component: { render: () => null } },
+            { path: '/:path(.*)*', component: { render: () => null } },
+        ],
+    });
+    await router.push(path);
+    return router;
+}

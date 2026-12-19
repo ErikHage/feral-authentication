@@ -24,41 +24,18 @@
               label="Redirect URI"
               hint="Where sign-in with PKCE returns, matched exactly. Empty turns it off"
           ></fr-text-field>
-          <fr-text-field
-              disabled
-              v-model="applicationDetails.keyPairId"
-              label="Key Pair Id"
-          ></fr-text-field>
-          <fr-text-field
-              v-if="currentKeyDetails"
-              disabled
-              v-model="currentKeyDetails.keyName"
-              label="Key Pair Name"
-          ></fr-text-field>
-          <fr-text-field
-              v-if="currentKeyDetails"
-              disabled
-              v-model="currentKeyDetails.algorithm"
-              label="Key Pair Algorithm"
-          ></fr-text-field>
-          <fr-text-field
-              v-if="applicationDetails.previousKeyPairId"
-              disabled
-              v-model="applicationDetails.previousKeyPairId"
-              label="Previous Key Pair Id"
-          ></fr-text-field>
-          <fr-text-field
-              v-if="previousKeyDetails"
-              disabled
-              v-model="previousKeyDetails.keyName"
-              label="Previous Key Pair Name"
-          ></fr-text-field>
-          <fr-text-field
-              v-if="previousKeyDetails"
-              disabled
-              v-model="previousKeyDetails.algorithm"
-              label="Previous Key Pair Algorithm"
-          ></fr-text-field>
+          <!-- Each key by its name, linked to its page; by its id if the keys don't list it -->
+          <fr-inline
+              v-for="row in keyRows"
+              :key="row.label"
+              role="group"
+              :aria-label="row.label"
+          >
+            <fr-text>{{ row.label }}</fr-text>
+            <fr-btn v-if="row.key" variant="text" :to="`/admin/keys/${row.keyId}`">{{ row.key.keyName }}</fr-btn>
+            <fr-text v-else>{{ row.keyId }}</fr-text>
+            <fr-chip v-if="row.key && hasExpired(row.key.expiration, loadedAt)" color="danger" label="Expired"/>
+          </fr-inline>
         </fr-stack>
       </fr-form>
       <template #actions>
@@ -163,22 +140,25 @@ import { mapActions, mapState } from "pinia";
 
 import { useApplicationsStore, useKeysStore, useRolesStore } from "@/store";
 import {
-  FrAutocomplete, FrBtn, FrCard, FrConfirmationDialog, FrDataTable, FrDialog, FrForm, FrIconBtn,
-  FrPage, FrStack, FrTextField, FrTextarea, FrTooltip,
+  FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm, FrIconBtn,
+  FrInline, FrPage, FrStack, FrText, FrTextField, FrTextarea, FrTooltip,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
+import { hasExpired } from "@/utils/dates";
 
 export default {
   name: "ApplicationDetails",
 
   components: {
-    LoadErrors, FrAutocomplete, FrBtn, FrCard, FrConfirmationDialog, FrDataTable, FrDialog, FrForm,
-    FrIconBtn, FrPage, FrStack, FrTextField, FrTextarea, FrTooltip,
+    LoadErrors, FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm,
+    FrIconBtn, FrInline, FrPage, FrStack, FrText, FrTextField, FrTextarea, FrTooltip,
   },
 
   data() {
     return {
       dialog: false,
+      // Expired means before the page last loaded
+      loadedAt: new Date(),
       // The stored application, and the copy the form edits until Save
       savedDetails: null,
       applicationDetails: null,
@@ -209,6 +189,15 @@ export default {
   },
 
   computed: {
+    // The current key, and the one it was rotated off, if any
+    keyRows() {
+      const rows = [
+        { label: 'Key', keyId: this.applicationDetails.keyPairId, key: this.currentKeyDetails },
+        { label: 'Previous Key', keyId: this.applicationDetails.previousKeyPairId, key: this.previousKeyDetails },
+      ];
+      return rows.filter(row => row.keyId);
+    },
+
     // A redirect URI cleared is the same as none stored
     isChanged() {
       return ['applicationName', 'applicationUrl', 'redirectUri']
@@ -229,6 +218,8 @@ export default {
   },
 
   methods: {
+    hasExpired,
+
     ...mapActions(useApplicationsStore, [
       'fetchApplications',
       'selectApplication',
@@ -304,6 +295,7 @@ export default {
     },
 
     async refreshData() {
+      this.loadedAt = new Date();
       await this.fetchKeys();
       await this.fetchApplications();
       await this.selectApplication(this.$route.params.id);

@@ -40,6 +40,20 @@ test.describe('Keys admin page', () => {
         await keysAdminPage.checkExpirationIsAsEntered('key: signing');
     });
 
+    test('marks a key past its expiration as expired', async ({ keysAdminPage }) => {
+        await keysAdminPage.generateExpiredKey('key: old', 'algorithm: RS256');
+        await keysAdminPage.checkKeyIsListed('key: old');
+
+        await keysAdminPage.checkKeyIsMarkedExpired('key: old');
+    });
+
+    test('leaves a key that has not expired unmarked', async ({ keysAdminPage }) => {
+        await keysAdminPage.generateKey('key: signing', 'algorithm: RS256');
+        await keysAdminPage.checkKeyIsListed('key: signing');
+
+        await keysAdminPage.checkKeyIsNotMarkedExpired('key: signing');
+    });
+
     test('keeps Generate disabled until the form is filled', async ({ keysAdminPage }) => {
         await keysAdminPage.startGeneratingKey();
 

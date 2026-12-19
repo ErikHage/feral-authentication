@@ -46,6 +46,26 @@ test.describe('Breadcrumbs', () => {
         });
     });
 
+    test.describe('on a key', () => {
+        test.beforeEach(async ({ applicationPickerPage, keysAdminPage, keyDetailsPage }) => {
+            await applicationPickerPage.nav.goToKeys();
+            await keysAdminPage.generateKey('key: first', 'algorithm: RS256');
+            await keysAdminPage.checkKeyIsListed('key: first');
+            await keysAdminPage.openDetails('key: first');
+            await keyDetailsPage.checkShowsKey('key: first');
+        });
+
+        test('lead from Keys to the key', async ({ keyDetailsPage }) => {
+            await keyDetailsPage.breadcrumbs.checkLeadsToKey('key: first');
+        });
+
+        test('return to the key list', async ({ keyDetailsPage, keysAdminPage }) => {
+            await keyDetailsPage.breadcrumbs.goToKeys();
+
+            await keysAdminPage.checkIsShown();
+        });
+    });
+
     test.describe('on a phone', () => {
         test.use({ viewport: { width: 390, height: 844 } });
 

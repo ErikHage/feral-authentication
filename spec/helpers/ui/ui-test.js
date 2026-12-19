@@ -7,6 +7,7 @@ import { createApplicationPickerPage } from './pages/application-picker-page';
 import { createApplicationsAdminPage } from './pages/applications-admin-page';
 import { createAuthorizationAdminPage } from './pages/authorization-admin-page';
 import { createAuthorizePage } from './pages/authorize-page';
+import { createKeyDetailsPage } from './pages/key-details-page';
 import { createKeysAdminPage } from './pages/keys-admin-page';
 import { createLoginPage } from './pages/login-page';
 import { createNotFoundPage } from './pages/not-found-page';
@@ -59,6 +60,7 @@ export const test = base.extend({
     userSessionsPage: pageFixture('userSessionsPage', createUserSessionsPage),
     authorizationAdminPage: pageFixture('authorizationAdminPage', createAuthorizationAdminPage),
     keysAdminPage: pageFixture('keysAdminPage', createKeysAdminPage),
+    keyDetailsPage: pageFixture('keyDetailsPage', createKeyDetailsPage),
     applicationsAdminPage: pageFixture('applicationsAdminPage', createApplicationsAdminPage),
     applicationDetailsPage: pageFixture('applicationDetailsPage', createApplicationDetailsPage),
 

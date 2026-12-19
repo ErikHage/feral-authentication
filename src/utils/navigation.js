@@ -44,14 +44,15 @@ export function activeViewFor(path) {
 /**
  * The breadcrumbs for the path, as FrBreadcrumbs takes them, as the
  * component playground draws them: the page's section, a link to its first
- * page, then the page itself. On an application's details, Applications is
- * a link back to the list, and the application follows it. `application` is
- * the one the store last selected; it names the crumb only once it's this
- * page's, so until the page has loaded it, or for an unknown id, the trail
- * stops at Applications. On a `small` screen, the last crumb alone. Empty
- * for a path under no link
+ * page, then the page itself. On an application's or a key's details, the
+ * list is a link back, and the application or key follows it. `named` are
+ * the ones the stores last loaded, each as `{ list, id, title }`, `list`
+ * being the value of the list's link; one names the
+ * crumb only once it's this page's, so until the page has loaded it, or for
+ * an unknown id, the trail stops at the list. On a `small` screen, the last
+ * crumb alone. Empty for a path under no link
  */
-export function crumbsFor(path, application, small) {
+export function crumbsFor(path, named, small) {
     const value = activeViewFor(path);
     const section = sections.find(each => each.items.some(item => item.value === value));
     if (!section) {
@@ -63,8 +64,9 @@ export function crumbsFor(path, application, small) {
         { title: section.label, to: section.items[0].to },
         path === link.to ? { title: link.title } : { title: link.title, to: link.to },
     ];
-    if (application && path === `${link.to}/${application.applicationId}`) {
-        crumbs.push({ title: application.applicationName });
+    const detail = named.find(each => each && each.list === link.value && path === `${link.to}/${each.id}`);
+    if (detail) {
+        crumbs.push({ title: detail.title });
     }
 
     return small ? crumbs.slice(-1) : crumbs;

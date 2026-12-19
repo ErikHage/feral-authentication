@@ -17,6 +17,17 @@ async function fetchKeys(token) {
     return response.data;
 }
 
+// One key pair, with its public key; 404 for an id the service doesn't have
+async function fetchKey(token, keyId) {
+    const response = await axios.get(`${feralAuthenticationServiceUrl.v0}/keys/${encodeURIComponent(keyId)}`, {
+        headers: {
+            'x-feral-auth-token': token,
+        },
+    });
+
+    return response.data;
+}
+
 async function generateKey(token, keyName, expiration, algorithm) {
     const response = await axios.post(`${feralAuthenticationServiceUrl.v0}/keys/generate`, {
         keyName,
@@ -32,5 +43,6 @@ async function generateKey(token, keyName, expiration, algorithm) {
 
 export default {
     fetchKeys,
+    fetchKey,
     generateKey,
 };

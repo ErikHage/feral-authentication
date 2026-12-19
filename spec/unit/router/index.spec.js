@@ -10,6 +10,7 @@ import AdminPage from '@/views/AdminPage.vue';
 import UsersAdmin from '@/views/admin/UsersAdmin.vue';
 import AuthorizationAdmin from '@/views/admin/AuthorizationAdmin.vue';
 import KeysAdmin from '@/views/admin/KeysAdmin.vue';
+import KeyDetails from '@/views/admin/KeyDetails.vue';
 import ApplicationsAdmin from '@/views/admin/ApplicationsAdmin.vue';
 import ApplicationDetails from '@/views/admin/ApplicationDetails.vue';
 import UserSessions from '@/views/admin/UserSessions.vue';
@@ -60,6 +61,7 @@ describe('router', () => {
             ['/admin/authorization/user-1', 'AuthorizationAdmin', [AdminPage, AuthorizationAdmin]],
             ['/admin/roles', 'NotFound', [NotFoundPage]],
             ['/admin/keys', 'KeysAdmin', [AdminPage, KeysAdmin]],
+            ['/admin/keys/key-1', 'KeyDetails', [AdminPage, KeyDetails]],
             ['/admin/applications', 'ApplicationsAdmin', [AdminPage, ApplicationsAdmin]],
             ['/admin/applications/app-1', 'ApplicationDetails', [AdminPage, ApplicationDetails]],
             ['/authorize', 'Authorize', [AuthorizePage]],

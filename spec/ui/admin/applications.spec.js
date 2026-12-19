@@ -58,6 +58,36 @@ test.describe('Applications admin page', () => {
         await applicationDetailsPage.checkShowsApplication('application: game', 'key: second', 'previousKey: first');
     });
 
+    test("leads from an application's key to the key's details", async ({
+        keysAdminPage, applicationsAdminPage, applicationDetailsPage, keyDetailsPage,
+    }) => {
+        await keysAdminPage.nav.goToApplications();
+        await applicationsAdminPage.addApplication('application: game', 'key: first');
+        await applicationsAdminPage.checkApplicationIsListed('application: game');
+        await applicationsAdminPage.openDetails('application: game');
+        await applicationDetailsPage.checkShowsApplication('application: game', 'key: first');
+
+        await applicationDetailsPage.openKey('key: first');
+
+        await keyDetailsPage.checkShowsKey('key: first');
+    });
+
+    test('marks an expired previous key as expired, and not the current one', async ({
+        keysAdminPage, applicationsAdminPage, applicationDetailsPage,
+    }) => {
+        await keysAdminPage.generateExpiredKey('key: old', 'algorithm: RS256');
+        await keysAdminPage.checkKeyIsListed('key: old');
+        await keysAdminPage.nav.goToApplications();
+        await applicationsAdminPage.addApplication('application: game', 'key: old');
+        await applicationsAdminPage.checkApplicationIsListed('application: game');
+        await applicationsAdminPage.openDetails('application: game');
+        await applicationDetailsPage.rotateKey('key: first');
+        await applicationDetailsPage.checkShowsApplication('application: game', 'key: first', 'previousKey: old');
+
+        await applicationDetailsPage.checkKeyIsMarkedExpired('key: old');
+        await applicationDetailsPage.checkKeyIsNotMarkedExpired('key: first');
+    });
+
     test('adds an application signed with an EdDSA key', async ({
         keysAdminPage, applicationsAdminPage, applicationDetailsPage,
     }) => {

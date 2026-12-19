@@ -14,8 +14,8 @@ export function createApplicationDetailsPage(world, driver) {
 
         /**
          * The page shows the `application`, signed with the `key`, and
-         * after a rotation, the optional `previousKey`: each by its name and
-         * algorithm.
+         * after a rotation, the optional `previousKey`: each by its name,
+         * linked to its page.
          */
         async checkShowsApplication(...args) {
             const params = parseDslArgs(args, { application: application(), key: key(), previousKey: optional() });
@@ -24,6 +24,27 @@ export function createApplicationDetailsPage(world, driver) {
                 world.applicationNamed(params.application),
                 world.keyNamed(params.key),
                 params.previousKey === undefined ? undefined : world.keyNamed(params.previousKey));
+        },
+
+        /** Opens the `key`'s details page, by its name, the current key or the previous one. */
+        async openKey(...args) {
+            const params = parseDslArgs(args, { key: key() });
+
+            await driver.openKey(world.keyNamed(params.key));
+        },
+
+        /** The `key`, current or previous, is marked Expired beside its name. */
+        async checkKeyIsMarkedExpired(...args) {
+            const params = parseDslArgs(args, { key: key() });
+
+            await driver.marksTheKeyExpired(world.keyNamed(params.key));
+        },
+
+        /** The `key`, current or previous, has no Expired mark beside its name. */
+        async checkKeyIsNotMarkedExpired(...args) {
+            const params = parseDslArgs(args, { key: key() });
+
+            await driver.doesNotMarkTheKeyExpired(world.keyNamed(params.key));
         },
 
         /** Rotates the application to the `key`, through the Rotate Key dialog. */

@@ -506,6 +506,22 @@ export const useKeysStore = defineStore('key', {
             }
             this.loading = false;
         },
+        // An unknown id is no failure to load: the page says there's no such key
+        async fetchKey(keyId) {
+            this.keyDetails = null;
+            this.keyDetailsLoadError = null;
+            this.keyNotFound = false;
+            try {
+                this.keyDetails = await keysApi.fetchKey(storageUtils.tryToLoadTokenFromStorage(), keyId);
+            } catch (err) {
+                console.log(err);
+                if (err.response?.status === 404) {
+                    this.keyNotFound = true;
+                } else {
+                    this.keyDetailsLoadError = failureMessage(err, "Couldn't load the key");
+                }
+            }
+        },
         async generateKey(keyName, expiration, algorithm) {
             try {
                 this.loading = true;
@@ -533,6 +549,10 @@ export const useKeysStore = defineStore('key', {
             availableKeys: [],
             loading: false,
             keysLoadError: null,
+            // The key the key details page shows, read by its id
+            keyDetails: null,
+            keyDetailsLoadError: null,
+            keyNotFound: false,
         };
     },
 });

@@ -69,6 +69,7 @@ helpers/ui/drivers/assertions.js the only importer of expect
 **What a test adds is made up, and deleted afterwards.**
 - `usersAdminPage.addUser('user: bob')` adds a user through the page, with details unique to the run (the username is `ui-bob-<random>`).
 - `keysAdminPage.generateKey('key: signing', 'algorithm: RS256')` generates a key pair named `ui-signing-<random>`, signing with RS256 or EdDSA. The algorithm is required, so a test says which kind of key it depends on. A key picker names each option for the key's name and algorithm, so choosing a key there also checks that the picker shows the algorithm.
+- `keysAdminPage.generateExpiredKey('key: old', 'algorithm: RS256')` does the same with an expiration in 2020, for the pages' Expired mark. The service takes a past expiration. It's a step of its own, so a test says out loud that its key has expired.
 - `applicationsAdminPage.addApplication('application: game', 'key: signing')` adds an application named `ui-game-<random>`. Its URL is made up (`https://ui-game-<random>.example.test/`). The applications page and authorize page drivers answer for it, so the browser can land there. Add `'redirect: callback'` to give it a redirect URI, `https://ui-game-<random>.example.test/callback`, which turns sign-in with PKCE on.
 - `applicationDetailsPage.addRole('application: game', 'role: player')` adds a role to the application whose details are shown, named `ui_player_<random>`. A role name is lower case letters, digits and underscores, so the alias must be too.
 

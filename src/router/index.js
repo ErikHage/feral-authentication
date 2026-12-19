@@ -13,6 +13,7 @@ import AdminPage from "@/views/AdminPage.vue";
 import UsersAdmin from "@/views/admin/UsersAdmin.vue";
 import AuthorizationAdmin from "@/views/admin/AuthorizationAdmin.vue";
 import KeysAdmin from "@/views/admin/KeysAdmin.vue";
+import KeyDetails from "@/views/admin/KeyDetails.vue";
 import ApplicationsAdmin from "@/views/admin/ApplicationsAdmin.vue";
 import UserSessions from "@/views/admin/UserSessions.vue";
 import ApplicationDetails from "@/views/admin/ApplicationDetails.vue";
@@ -110,6 +111,14 @@ const routes = [
                 path: 'keys',
                 name: 'KeysAdmin',
                 component: KeysAdmin,
+                meta: {
+                    requiresAuthenticated: true,
+                },
+            },
+            {
+                path: 'keys/:keyId',
+                name: 'KeyDetails',
+                component: KeyDetails,
                 meta: {
                     requiresAuthenticated: true,
                 },

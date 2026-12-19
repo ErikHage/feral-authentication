@@ -7,6 +7,7 @@ import { lastMessage } from '../../helpers/notifications';
 vi.mock('@/api/keys-api', () => ({
     default: {
         fetchKeys: vi.fn(),
+        fetchKey: vi.fn(),
         generateKey: vi.fn(),
     },
 }));
@@ -37,6 +38,59 @@ describe('useKeysStore', () => {
             availableKeys: [],
             loading: false,
             keysLoadError: null,
+            keyDetails: null,
+            keyDetailsLoadError: null,
+            keyNotFound: false,
+        });
+    });
+
+    describe('fetchKey', () => {
+        const details = { ...key1, publicKey: '-----BEGIN PUBLIC KEY-----\nMII\n-----END PUBLIC KEY-----\n' };
+
+        it('loads the key with the stored token', async () => {
+            keysApi.fetchKey.mockResolvedValue(details);
+
+            await store.fetchKey('key-1');
+
+            expect(keysApi.fetchKey).toHaveBeenCalledWith('a-token', 'key-1');
+            expect(store.keyDetails).toEqual(details);
+            expect(store.keyNotFound).toBe(false);
+            expect(store.keyDetailsLoadError).toBeNull();
+        });
+
+        // The page says there's no such key, not that it couldn't load one
+        it('marks an unknown key as not found, with no load error', async () => {
+            keysApi.fetchKey.mockRejectedValue(httpError(404));
+
+            await store.fetchKey('key-9');
+
+            expect(store.keyNotFound).toBe(true);
+            expect(store.keyDetailsLoadError).toBeNull();
+            expect(store.keyDetails).toBeNull();
+        });
+
+        it('says why the key could not be loaded', async () => {
+            keysApi.fetchKey.mockRejectedValue(httpError(500));
+
+            await store.fetchKey('key-1');
+
+            expect(store.keyDetailsLoadError).toMatch(/^Couldn't load the key: /);
+            expect(store.keyNotFound).toBe(false);
+        });
+
+        // Another key's page must not show this one while it loads
+        it('forgets the last key, and its failure, before loading another', async () => {
+            store.$patch({ keyDetails: details, keyNotFound: true, keyDetailsLoadError: 'an old failure' });
+            let seen;
+            keysApi.fetchKey.mockImplementation(async () => {
+                seen = { keyDetails: store.keyDetails, keyNotFound: store.keyNotFound, error: store.keyDetailsLoadError };
+                return { ...key2, publicKey: 'pem' };
+            });
+
+            await store.fetchKey('key-2');
+
+            expect(seen).toEqual({ keyDetails: null, keyNotFound: false, error: null });
+            expect(store.keyDetails.keyId).toBe('key-2');
         });
     });
 

@@ -19,6 +19,37 @@ export function createKeysAdminPage(world, driver) {
             await driver.generateKey(world.newKey(params.key, params.algorithm));
         },
 
+        /**
+         * Generates a new `key`, signing with the `algorithm`, that expired
+         * years ago: the service takes an expiration in the past.
+         */
+        async generateExpiredKey(...args) {
+            const params = parseDslArgs(args, { key: key(), algorithm: algorithm() });
+
+            await driver.generateKey(world.newExpiredKey(params.key, params.algorithm));
+        },
+
+        /** The `key` is marked Expired, beside its expiration. */
+        async checkKeyIsMarkedExpired(...args) {
+            const params = parseDslArgs(args, { key: key() });
+
+            await driver.marksTheKeyExpired(world.keyNamed(params.key));
+        },
+
+        /** The `key`'s expiration has no Expired mark beside it. */
+        async checkKeyIsNotMarkedExpired(...args) {
+            const params = parseDslArgs(args, { key: key() });
+
+            await driver.doesNotMarkTheKeyExpired(world.keyNamed(params.key));
+        },
+
+        /** Opens the `key`'s details page, through its Details button. */
+        async openDetails(...args) {
+            const params = parseDslArgs(args, { key: key() });
+
+            await driver.openDetails(world.keyNamed(params.key));
+        },
+
         /** The `key` is listed. */
         async checkKeyIsListed(...args) {
             const params = parseDslArgs(args, { key: key() });

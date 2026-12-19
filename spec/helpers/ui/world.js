@@ -219,6 +219,15 @@ export function createWorld(page, names = {
             });
         },
 
+        /** As `newKey`, for a key pair whose expiration is years past. */
+        newExpiredKey(alias, algorithm) {
+            return remember('key', keysByAlias, alias, {
+                keyName: `ui-${alias}-${suffix()}`,
+                expiration: '2020-06-01T10:00',
+                algorithm,
+            });
+        },
+
         keyNamed,
 
         /**

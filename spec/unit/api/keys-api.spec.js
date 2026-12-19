@@ -21,6 +21,24 @@ describe('keysApi', () => {
         expect(keys).toEqual([{ keyId: 'key-1' }]);
     });
 
+    it('fetches one key pair by its id', async () => {
+        axios.get.mockResolvedValue({ data: { keyId: 'key-1', publicKey: 'pem' } });
+
+        const key = await keysApi.fetchKey('a-token', 'key-1');
+
+        expect(axios.get).toHaveBeenCalledWith(`${baseUrl}/keys/key-1`, auth);
+        expect(key).toEqual({ keyId: 'key-1', publicKey: 'pem' });
+    });
+
+    // An id from the page's address could hold anything
+    it('keeps an id with a slash in it to one path segment', async () => {
+        axios.get.mockResolvedValue({ data: {} });
+
+        await keysApi.fetchKey('a-token', '../users');
+
+        expect(axios.get).toHaveBeenCalledWith(`${baseUrl}/keys/..%2Fusers`, auth);
+    });
+
     it('generates a key pair with the given name and algorithm', async () => {
         axios.post.mockResolvedValue({ data: { keyId: 'key-1' } });
 

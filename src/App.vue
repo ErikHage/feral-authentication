@@ -39,7 +39,7 @@
 import { nextTick } from "vue";
 import { mapActions, mapState } from "pinia";
 import { FrAppFrame, FrAppShell, FrAppUserMenu, FrBreadcrumbs, FrListItem } from "@feral-auth/vue-components";
-import { useApplicationsStore, useAuthenticationStore } from "@/store";
+import { useApplicationsStore, useAuthenticationStore, useKeysStore } from "@/store";
 import { notify } from "@/store/notifications";
 import { activeViewFor, crumbsFor, sections } from "@/utils/navigation";
 
@@ -72,6 +72,10 @@ export default {
       'selectedApplication',
     ]),
 
+    ...mapState(useKeysStore, [
+      'keyDetails',
+    ]),
+
     activeView() {
       return activeViewFor(this.$route.path);
     },
@@ -79,7 +83,12 @@ export default {
     // Below the shell's small-screen breakpoint, the toolbar has room for
     // the last crumb alone
     crumbs() {
-      return crumbsFor(this.$route.path, this.selectedApplication?.applicationDetails, this.$vuetify.display.smAndDown);
+      const application = this.selectedApplication?.applicationDetails;
+      const named = [
+        application && { list: 'ApplicationsAdmin', id: application.applicationId, title: application.applicationName },
+        this.keyDetails && { list: 'KeysAdmin', id: this.keyDetails.keyId, title: this.keyDetails.keyName },
+      ];
+      return crumbsFor(this.$route.path, named, this.$vuetify.display.smAndDown);
     },
 
     username() {
