@@ -6,3 +6,8 @@ export function getAssetPath(assetPathFromBase) {
     }
     return `${assetBasePath}/${assetPathFromBase}`;
 }
+
+// An application's mascot, or the default one when it has none
+export function mascotOf(application) {
+    return getAssetPath(application.mascotAssetPath || '/default-mascot.jpg');
+}

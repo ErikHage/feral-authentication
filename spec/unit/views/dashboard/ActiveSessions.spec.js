@@ -12,7 +12,11 @@ const remote = { sessionId: 'session-2', applicationId: 'app-2', roles: ['harves
 
 // The user's own applications, which name their sessions'
 const feral = { applicationId: 'app-1', applicationName: 'Feral' };
-const harvest = { applicationId: 'app-2', applicationName: 'Harvest' };
+const harvest = { applicationId: 'app-2', applicationName: 'Harvest', mascotAssetPath: '/ai-owl.jpg' };
+
+// What the page hands each card, by session: its application's name and logo
+const logosOf = wrapper => wrapper.findAllComponents({ name: 'SessionCard' })
+    .map(card => [card.props('session').sessionId, card.props('applicationName'), card.props('logo')]);
 
 async function mountSessions({ state = {}, userAllowedApplications = [feral, harvest] } = {}) {
     const pinia = createTestingPinia({
@@ -82,6 +86,25 @@ describe('ActiveSessions', () => {
         expect(subtitleOf(card)).toBe('Firefox on Android');
         expect(detailOf(card, 'Signed in')).toBe('Oct 1, 2026, 5:00 AM');
         expect(() => detailOf(card, 'Expiration')).toThrow();
+    });
+
+    it("gives each session its application's mascot, or the default one", async () => {
+        const { wrapper } = await mountSessions();
+
+        expect(logosOf(wrapper)).toEqual([
+            ['session-1', 'Feral', '/assets-test/default-mascot.jpg'],
+            ['session-2', 'Harvest', '/assets-test/ai-owl.jpg'],
+        ]);
+    });
+
+    // A mascot would claim the page knows which application it is
+    it("gives no logo to a session whose application isn't one of the user's", async () => {
+        const { wrapper } = await mountSessions({ userAllowedApplications: [harvest] });
+
+        expect(logosOf(wrapper)).toEqual([
+            ['session-1', 'app-1', undefined],
+            ['session-2', 'Harvest', '/assets-test/ai-owl.jpg'],
+        ]);
     });
 
     it("shows the application's id when it isn't one of the user's", async () => {

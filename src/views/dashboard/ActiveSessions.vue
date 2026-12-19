@@ -10,6 +10,7 @@
         <SessionCard
             :session="session"
             :application-name="applicationNameOf(session.applicationId)"
+            :logo="logoOf(session.applicationId)"
             :current="isCurrentSession(session.sessionId)"
             end-label="Revoke"
             @end="revokeSession"
@@ -27,6 +28,7 @@ import { useApplicationsStore, useAuthenticationStore, useSessionsStore } from "
 import { FrBtn, FrCol, FrPage, FrRow } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 import SessionCard from "@/components/SessionCard.vue";
+import { mascotOf } from "@/utils/assets";
 
 export default {
   name: 'ActiveSessions',
@@ -59,10 +61,18 @@ export default {
 
     // A session names only its application's id. The user's own applications
     // name most; any other shows as its id
+    applicationOf(applicationId) {
+      return this.userAllowedApplications.find(application => application.applicationId === applicationId);
+    },
+
     applicationNameOf(applicationId) {
-      return this.userAllowedApplications
-          .find(application => application.applicationId === applicationId)
-          ?.applicationName ?? applicationId;
+      return this.applicationOf(applicationId)?.applicationName ?? applicationId;
+    },
+
+    // An application not in the list shows as its id, so it has no logo either
+    logoOf(applicationId) {
+      const application = this.applicationOf(applicationId);
+      return application ? mascotOf(application) : undefined;
     },
 
     async refreshData() {

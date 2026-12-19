@@ -16,9 +16,12 @@ const signedIn = {
 };
 const loggedIn = { sessionId: 'session-3', applicationId: 'app-1', roles: ['feral/admin'], expiration: '2026-10-19T14:00:00Z' };
 
-function mountCard({ session = signedIn, current = false } = {}) {
+// A logo unless `logo` is given, even as undefined
+function mountCard(options = {}) {
+    const { session = signedIn, current = false } = options;
+    const logo = 'logo' in options ? options.logo : '/assets-test/ai-owl.jpg';
     return mountWithPlugins(SessionCard, {
-        props: { session, applicationName: 'Harvest', current, endLabel: 'End' },
+        props: { session, applicationName: 'Harvest', logo, current, endLabel: 'End' },
     });
 }
 
@@ -35,6 +38,22 @@ describe('SessionCard', () => {
         const wrapper = mountCard({ session: { ...signedIn, signIn: { ...signIn, device: null } } });
 
         expect(subtitleOf(wrapper)).toBe('Unknown device');
+    });
+
+    // The title names the application, so the logo is decoration, with no alt to read out
+    it("shows its application's logo at the top right, as decoration", () => {
+        const wrapper = mountCard();
+
+        const avatar = wrapper.findComponent({ name: 'FrAvatar' });
+        expect(avatar.props()).toMatchObject({ image: '/assets-test/ai-owl.jpg', square: true, size: 56 });
+        expect(avatar.props('alt') ?? '').toBe('');
+        expect(wrapper.find('.v-card-item__append').findComponent({ name: 'FrAvatar' }).exists()).toBe(true);
+    });
+
+    it('shows no logo when it is given none', () => {
+        const wrapper = mountCard({ logo: undefined });
+
+        expect(wrapper.findComponent({ name: 'FrAvatar' }).exists()).toBe(false);
     });
 
     // A session made by logging in was never tied to a device

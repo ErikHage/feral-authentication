@@ -18,14 +18,18 @@ const inPortal = { sessionId: 'session-3', applicationId: 'app-1', roles: [], ex
 
 const bob = { userId: 'user-2', username: 'bob' };
 const feral = { applicationId: 'app-1', applicationName: 'Feral' };
-const harvest = { applicationId: 'app-2', applicationName: 'Harvest' };
+const harvest = { applicationId: 'app-2', applicationName: 'Harvest', mascotAssetPath: '/ai-owl.jpg' };
 
-async function mountPage({ session = {}, users = [bob], actorSessionId = 'session-1' } = {}) {
+// What the page hands each card, by session: its application's name and logo
+const logosOf = wrapper => wrapper.findAllComponents({ name: 'SessionCard' })
+    .map(card => [card.props('session').sessionId, card.props('applicationName'), card.props('logo')]);
+
+async function mountPage({ session = {}, users = [bob], actorSessionId = 'session-1', applications = [feral, harvest] } = {}) {
     const pinia = createTestingPinia({
         initialState: {
             session: { userSessions: [inHarvest, inPortal], ...session },
             user: { users },
-            application: { applications: [feral, harvest] },
+            application: { applications },
         },
     });
     useAuthenticationStore(pinia).actor = { userId: 'user-1', sessionId: actorSessionId };
@@ -80,6 +84,25 @@ describe('UserSessions', () => {
         ]);
         expect([titleOf(portalCard), subtitleOf(portalCard)]).toEqual(['Feral', undefined]);
         expect(detailsOf(portalCard)).toEqual([['Authorization', 'No roles'], ['Expiration', 'Oct 19, 2026, 10:00 AM']]);
+    });
+
+    it("gives each session its application's mascot, or the default one", async () => {
+        const { wrapper } = await mountPage();
+
+        expect(logosOf(wrapper)).toEqual([
+            ['session-2', 'Harvest', '/assets-test/ai-owl.jpg'],
+            ['session-3', 'Feral', '/assets-test/default-mascot.jpg'],
+        ]);
+    });
+
+    // A mascot would claim the page knows which application it is
+    it('gives no logo to a session whose application the applications don\'t list', async () => {
+        const { wrapper } = await mountPage({ applications: [harvest] });
+
+        expect(logosOf(wrapper)).toEqual([
+            ['session-2', 'Harvest', '/assets-test/ai-owl.jpg'],
+            ['session-3', 'app-1', undefined],
+        ]);
     });
 
     it('ends a session through the admin route, then reloads', async () => {

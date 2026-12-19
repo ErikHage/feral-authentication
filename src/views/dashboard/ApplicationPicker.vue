@@ -25,7 +25,7 @@
 import { mapActions, mapState } from "pinia";
 
 import { useApplicationsStore, } from "@/store";
-import { getAssetPath } from "@/utils/assets";
+import { mascotOf } from "@/utils/assets";
 import { FrCard, FrCol, FrImage, FrPage, FrRow } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 
@@ -53,10 +53,7 @@ export default {
     ]),
 
     getAssetPathToDisplay(application) {
-      if (application.mascotAssetPath) {
-        return getAssetPath(application.mascotAssetPath);
-      }
-      return getAssetPath('/default-mascot.jpg');
+      return mascotOf(application);
     },
 
     async refreshData() {

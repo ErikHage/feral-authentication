@@ -9,6 +9,10 @@
     <template #title-end>
       <fr-chip v-if="current" color="primary" size="small" label="This session"/>
     </template>
+    <!-- Decoration: the title already names the application, so its alt is empty -->
+    <template v-if="logo" #header-end>
+      <fr-avatar :image="logo" square :size="56"/>
+    </template>
     <!-- Nothing here can be changed, so each value is text under its label, not a field -->
     <fr-stack>
       <DetailValue label="Authorization">
@@ -28,7 +32,7 @@
 </template>
 
 <script>
-import { FrBtn, FrCard, FrChip, FrInline, FrStack, FrText } from "@feral-auth/vue-components";
+import { FrAvatar, FrBtn, FrCard, FrChip, FrInline, FrStack, FrText } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import { deviceLabel } from "@/utils/devices";
 import { localTime } from "@/utils/dates";
@@ -37,18 +41,21 @@ import { localTime } from "@/utils/dates";
  * One session, as the user's own sessions page and an admin's page of a
  * user's sessions show it: titled by its application, under the device it
  * was signed in on. A session a client keeps renewing shows the sign-in it
- * renews. The current session can't be ended from here: that is logging
- * out. The session's id is left off the screen, but names the card for
- * assistive technology and is in its data-session-id, for debugging.
+ * renews. Its application's logo, when the page knows the application, is
+ * at the top right. The current session can't be ended from here: that is
+ * logging out. The session's id is left off the screen, but names the card
+ * for assistive technology and is in its data-session-id, for debugging.
  */
 export default {
   name: 'SessionCard',
 
-  components: { DetailValue, FrBtn, FrCard, FrChip, FrInline, FrStack, FrText },
+  components: { DetailValue, FrAvatar, FrBtn, FrCard, FrChip, FrInline, FrStack, FrText },
 
   props: {
     session: { type: Object, required: true },
     applicationName: { type: String, required: true },
+    // The application's image; none for an application the page doesn't know
+    logo: { type: String, default: undefined },
     current: { type: Boolean, required: true },
     // What ending it is called on the page: Revoke, End
     endLabel: { type: String, required: true },
