@@ -10,8 +10,8 @@ function toUser(user) {
         lastName: user.lastName,
         email: user.email,
         username: user.username,
-        // An ISO time, which the pages show in local time; "-" before the first login
-        lastLogin: user.lastLogin || '-',
+        // An ISO time, or null before the first login
+        lastLogin: user.lastLogin,
         isSuspended: user.isSuspended ? "Y" : "N",
     };
 }

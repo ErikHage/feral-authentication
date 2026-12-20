@@ -15,7 +15,7 @@
           <DetailValue label="Algorithm"><fr-text>{{ keyDetails.algorithm }}</fr-text></DetailValue>
           <DetailValue label="Expiration">
             <fr-inline gap="small" wrap>
-              <fr-text>{{ localTime(keyDetails.expiration) }}</fr-text>
+              <fr-text>{{ formatDateTime(keyDetails.expiration) }}</fr-text>
               <fr-chip v-if="expired" color="danger" size="small" label="Expired"/>
             </fr-inline>
           </DetailValue>
@@ -45,11 +45,11 @@ import { mapActions, mapState } from "pinia";
 
 import { useApplicationsStore, useKeysStore } from "@/store";
 import {
-  FrBtn, FrCard, FrChip, FrCodeBlock, FrDataTable, FrInline, FrPage, FrStack, FrText,
+  FrBtn, FrCard, FrChip, FrCodeBlock, FrDataTable, FrInline, FrPage, FrStack, FrText, formatDateTime,
 } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
-import { hasExpired, localTime } from "@/utils/dates";
+import { hasExpired } from "@/utils/dates";
 
 /**
  * One key pair, read by its id: its details, its public key, and the
@@ -107,7 +107,7 @@ export default {
   },
 
   methods: {
-    localTime,
+    formatDateTime,
 
     ...mapActions(useKeysStore, [
       'fetchKey',

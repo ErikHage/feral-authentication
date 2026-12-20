@@ -16,7 +16,7 @@ const alice = {
 };
 const bob = {
     userId: 'user-2', firstName: 'Bob', lastName: 'Jones', email: 'bob@example.test',
-    username: 'bob', lastLogin: '-', isSuspended: 'Y',
+    username: 'bob', lastLogin: null, isSuspended: 'Y',
 };
 
 const formLabels = ['First Name', 'Last Name', 'Email', 'Username', 'Password'];
@@ -65,7 +65,7 @@ describe('UsersAdmin', () => {
         expect(tableRows(wrapper)).toEqual([
             // 12:00 UTC, in New York, the suite's time zone
             ['Alice', 'Smith', 'alice', 'alice@example.test', 'Oct 1, 2026, 8:00 AM', 'N', ''],
-            ['Bob', 'Jones', 'bob', 'bob@example.test', '-', 'Y', ''],
+            ['Bob', 'Jones', 'bob', 'bob@example.test', '—', 'Y', ''],
         ]);
     });
 

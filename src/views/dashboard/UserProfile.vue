@@ -18,7 +18,7 @@
               <!-- Only the name can be changed: the rest is text under its label, not fields -->
               <DetailValue label="Username"><fr-text>{{ userDetails.username }}</fr-text></DetailValue>
               <DetailValue label="Email"><fr-text>{{ userDetails.email }}</fr-text></DetailValue>
-              <DetailValue label="Last Login"><fr-text>{{ localTime(userDetails.lastLogin) }}</fr-text></DetailValue>
+              <DetailValue label="Last Login"><fr-text>{{ formatDateTime(userDetails.lastLogin) }}</fr-text></DetailValue>
               <DetailValue label="Suspended">
                 <fr-text>{{ userDetails.isSuspended === 'Y' ? 'Yes' : 'No' }}</fr-text>
               </DetailValue>
@@ -74,11 +74,10 @@ import { mapActions, mapState } from "pinia";
 import { useUsersStore } from "@/store";
 import {
   FrBtn, FrCard, FrChip, FrCol, FrForm, FrInline, FrPage, FrRow, FrStack, FrText, FrTextField,
-  vFrTooltip,
+  formatDateTime, vFrTooltip,
 } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
-import { localTime } from "@/utils/dates";
 
 export default {
   name: 'UserProfile',
@@ -115,7 +114,7 @@ export default {
   },
 
   methods: {
-    localTime,
+    formatDateTime,
 
     ...mapActions(useUsersStore, [
       'loadCurrentUser',

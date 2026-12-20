@@ -22,7 +22,7 @@
         <fr-text v-else muted>No roles</fr-text>
       </DetailValue>
       <DetailValue v-for="time in times" :key="time.key" :label="time.label">
-        <fr-text>{{ localTime(time.value) }}</fr-text>
+        <fr-text>{{ formatDateTime(time.value) }}</fr-text>
       </DetailValue>
     </fr-stack>
     <template #actions>
@@ -32,10 +32,9 @@
 </template>
 
 <script>
-import { FrAvatar, FrBtn, FrCard, FrChip, FrInline, FrStack, FrText } from "@feral-auth/vue-components";
+import { FrAvatar, FrBtn, FrCard, FrChip, FrInline, FrStack, FrText, formatDateTime } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import { deviceLabel } from "@/utils/devices";
-import { localTime } from "@/utils/dates";
 
 /**
  * One session, as the user's own sessions page and an admin's page of a
@@ -64,7 +63,7 @@ export default {
   emits: ['end'],
 
   methods: {
-    localTime,
+    formatDateTime,
   },
 
   computed: {

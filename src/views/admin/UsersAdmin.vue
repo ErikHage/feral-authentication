@@ -15,7 +15,7 @@
         </template>
         <!-- The icons alone don't say what they do, so each has a tooltip -->
         <!-- Shown in local time; sorted by the service's value, which sorts as time does -->
-        <template #cell.lastLogin="{ item }">{{ localTime(item.lastLogin) }}</template>
+        <template #cell.lastLogin="{ item }">{{ formatDateTime(item.lastLogin) }}</template>
         <template #cell.actions="{ item }">
           <fr-tooltip text="Manage access">
             <fr-icon-btn icon="mdi-account-key" :label="`Manage access of ${item.username}`" :to="`/admin/authorization/${item.userId}`"/>
@@ -131,11 +131,10 @@ import { mapActions, mapState } from "pinia";
 import { useUsersStore } from "@/store";
 import {
   FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrText,
-  FrTextField, FrTooltip,
+  FrTextField, FrTooltip, formatDateTime,
 } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
-import { localTime } from "@/utils/dates";
 
 export default {
   name: "UsersAdmin",
@@ -183,7 +182,7 @@ export default {
   },
 
   methods: {
-    localTime,
+    formatDateTime,
 
     ...mapActions(useUsersStore, [
       'fetchUsers',

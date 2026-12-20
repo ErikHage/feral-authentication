@@ -16,7 +16,7 @@
         <!-- Shown in local time; sorted by the service's value, which sorts as time does -->
         <template #cell.expiration="{ item }">
           <fr-inline>
-            <span>{{ localTime(item.expiration) }}</span>
+            <span>{{ formatDateTime(item.expiration) }}</span>
             <fr-chip v-if="hasExpired(item.expiration, loadedAt)" color="danger" size="small" label="Expired"/>
           </fr-inline>
         </template>
@@ -66,10 +66,10 @@ import { useKeysStore } from "@/store";
 import { mapActions, mapState } from "pinia";
 import {
   FrBtn, FrCard, FrChip, FrDataTable, FrDialog, FrForm, FrIconBtn, FrInline, FrPage, FrSegmentedControl,
-  FrStack, FrTextField,
+  FrStack, FrTextField, formatDateTime,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
-import { hasExpired, localTime } from "@/utils/dates";
+import { hasExpired } from "@/utils/dates";
 
 export default {
   name: "KeysAdmin",
@@ -108,7 +108,7 @@ export default {
   },
 
   methods: {
-    localTime,
+    formatDateTime,
     hasExpired,
 
     ...mapActions(useKeysStore, [

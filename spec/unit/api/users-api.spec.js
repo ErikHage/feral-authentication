@@ -45,12 +45,12 @@ describe('usersApi', () => {
             }]);
         });
 
-        it('shows a user who never logged in as "-"', async () => {
+        it('gives a user who never logged in no last login', async () => {
             axios.get.mockResolvedValue({ data: [{ ...serviceUser, lastLogin: null }] });
 
             const [user] = await usersApi.fetchUsers('a-token');
 
-            expect(user.lastLogin).toBe('-');
+            expect(user.lastLogin).toBeNull();
         });
 
         it('shows a suspended user as "Y"', async () => {
@@ -75,7 +75,7 @@ describe('usersApi', () => {
                 lastName: 'Smith',
                 email: 'alice@example.test',
                 username: 'alice',
-                lastLogin: '-',
+                lastLogin: null,
                 isSuspended: 'N',
             });
         });
