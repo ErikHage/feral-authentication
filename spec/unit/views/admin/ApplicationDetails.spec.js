@@ -7,7 +7,9 @@ import { chipsOf, detailOf, detailsOf, groupOf } from '../../../helpers/details'
 import { rowWith, tableHeaders, tableRows, tableTitled } from '../../../helpers/tables';
 import { routerAt } from '../../../helpers/routers';
 import ApplicationDetails from '@/views/admin/ApplicationDetails.vue';
-import { useApplicationsStore, useKeysStore, usePermissionsStore, useRolesStore } from '@/store';
+import {
+    useApplicationsStore, useApplicationUsersStore, useAuthenticationStore, useKeysStore, usePermissionsStore, useRolesStore,
+} from '@/store';
 
 const keys = [
     { keyId: 'key-1', keyName: 'first', algorithm: 'RS256', expiration: '2020-01-01T00:00:00.000Z' },
@@ -33,9 +35,20 @@ const admin = {
 const usersRead = {
     roleId: 'role-2', applicationId: 'app-1', name: 'users_read', description: 'Reads users', permissions: [],
 };
+// Users as the users list has them, and as an application's users list has them
+const userNamed = (userId, username, firstName, lastName) => ({ userId, username, firstName, lastName, email: `${username}@test` });
+const alice = userNamed('user-1', 'alice', 'Alice', 'Smith');
+const bob = userNamed('user-2', 'bob', 'Bob', 'Jones');
+const carol = userNamed('user-3', 'carol', 'Carol', 'Reyes');
+const withAccess = ({ userId, username, firstName, lastName }, roles = [], isSuspended = false) => ({
+    userId, username, firstName, lastName, isSuspended,
+    roles: roles.map(({ roleId, name, description }) => ({ roleId, name, description })),
+});
 
 // `tab` puts ?tab= in the url, as choosing a tab does; without it the page opens on Config
-async function mountDetails(applicationId = 'app-1', { state = {}, listedKeys = keys, tab } = {}) {
+async function mountDetails(applicationId = 'app-1', {
+    state = {}, listedKeys = keys, tab, applicationUsers = [], actorId = 'user-9',
+} = {}) {
     // Copies, so a test that changes a stored application can't change the next one's
     const pinia = createTestingPinia({
         initialState: {
@@ -43,8 +56,12 @@ async function mountDetails(applicationId = 'app-1', { state = {}, listedKeys = 
             key: { availableKeys: listedKeys },
             role: { roles: [admin, usersRead] },
             permission: { permissions: [readUsers, writeUsers] },
+            user: { users: [alice, bob, carol] },
+            applicationUser: { applicationUsers },
         },
     });
+    // A getter, which the testing pinia lets a spec set
+    useAuthenticationStore(pinia).actor = { userId: actorId };
     const applicationsStore = useApplicationsStore(pinia);
     applicationsStore.selectApplication.mockImplementation(async id => {
         applicationsStore.selectedApplication = {
@@ -62,7 +79,7 @@ async function mountDetails(applicationId = 'app-1', { state = {}, listedKeys = 
 
     return {
         wrapper, router, applicationsStore, keysStore: useKeysStore(pinia), rolesStore: useRolesStore(pinia),
-        permissionsStore: usePermissionsStore(pinia),
+        permissionsStore: usePermissionsStore(pinia), applicationUsersStore: useApplicationUsersStore(pinia),
     };
 }
 
@@ -312,7 +329,7 @@ describe('ApplicationDetails', () => {
         it('opens on Config, with the application and its keys, and no roles or permissions', async () => {
             const { wrapper } = await mountDetails();
 
-            expect(tabNames(wrapper)).toEqual(['Config', 'Authorization']);
+            expect(tabNames(wrapper)).toEqual(['Config', 'Authorization', 'Users']);
             expect(selectedTab(wrapper)).toBe('Config');
             expect(inputLabelled(wrapper, 'Application Name').element.value).toBe('Feral');
             expect(wrapper.findAllComponents({ name: 'FrDataTable' })).toHaveLength(0);
@@ -736,6 +753,178 @@ describe('ApplicationDetails', () => {
 
             expect(applicationsStore.rotateAuthenticationKey).not.toHaveBeenCalled();
             expect(findDialog('Choose New Key')).toBeUndefined();
+        });
+    });
+
+    describe('users', () => {
+        // It has no heading, the tab naming it, so by the name it gives assistive tech
+        const usersTable = wrapper => wrapper.findAllComponents({ name: 'FrDataTable' })
+            .find(each => each.props('label') === 'Users');
+        // The username cell carries a Suspended chip too, so rows are found by name
+        const removeButton = (wrapper, name, username) => rowWith(usersTable(wrapper), name).find(`[aria-label="Remove ${username}"]`);
+        const removeTooltip = (wrapper, name, username) => rowWith(usersTable(wrapper), name)
+            .findAllComponents({ name: 'FrTooltip' })
+            .find(tooltip => tooltip.find(`[aria-label="Remove ${username}"]`).exists())
+            .props('text');
+        const addAutocomplete = wrapper => wrapper.findAllComponents({ name: 'FrAutocomplete' })
+            .find(each => each.props('label') === 'Add a user');
+
+        it('lists who has the application, with their names, roles and any suspension', async () => {
+            const { wrapper } = await mountDetails('app-2', {
+                tab: 'users', applicationUsers: [withAccess(alice, [admin, usersRead]), withAccess(bob, [], true)],
+            });
+
+            expect(tableHeaders(usersTable(wrapper))).toEqual(['Username', 'Name', 'Roles', 'Actions']);
+            expect(tableRows(usersTable(wrapper))).toEqual([
+                ['alice', 'Alice Smith', 'adminusers_read', ''],
+                ['bobSuspended', 'Bob Jones', '', ''],
+            ]);
+            expect(rowWith(usersTable(wrapper), 'Bob Jones').findAll('.fr-chip').map(chip => chip.text())).toEqual(['Suspended']);
+            expect(rowWith(usersTable(wrapper), 'Alice Smith').findAll('.fr-chip').map(chip => chip.text()))
+                .toEqual(['admin', 'users_read']);
+        });
+
+        it("shows a user's first three roles, and how many more, with the rest in a tooltip", async () => {
+            const roles = ['a', 'b', 'c', 'd'].map((name, i) => ({ roleId: `role-${name}`, name, description: `Role ${i}` }));
+            const { wrapper } = await mountDetails('app-2', { tab: 'users', applicationUsers: [withAccess(alice, roles)] });
+            const row = rowWith(usersTable(wrapper), 'Alice Smith');
+
+            expect(row.findAll('.fr-chip').map(chip => chip.text())).toEqual(['a', 'b', 'c', '+1 more']);
+            expect(row.findAllComponents({ name: 'FrTooltip' })[0].props('text')).toBe('d');
+        });
+
+        it('says so when no one has the application, and when no one matches the search', async () => {
+            const { wrapper } = await mountDetails('app-2', { tab: 'users' });
+            expect(usersTable(wrapper).text()).toContain('No one has access yet');
+
+            const { wrapper: searched } = await mountDetails('app-2', { tab: 'users', applicationUsers: [withAccess(alice)] });
+            await typeInto(searched, 'Search users', 'zed');
+            expect(usersTable(searched).props('search')).toBe('zed');
+            expect(usersTable(searched).text()).toContain('No user matches');
+        });
+
+        it('searches by name as well as username', async () => {
+            const { wrapper } = await mountDetails('app-2', {
+                tab: 'users', applicationUsers: [withAccess(alice), withAccess(bob)],
+            });
+
+            await typeInto(wrapper, 'Search users', 'Jones');
+
+            expect(tableRows(usersTable(wrapper)).map(row => row[0])).toEqual(['bob']);
+        });
+
+        it('offers to add only the users without access, with their names', async () => {
+            const { wrapper } = await mountDetails('app-2', { tab: 'users', applicationUsers: [withAccess(alice)] });
+
+            expect(addAutocomplete(wrapper).props('options').map(user => [user.username, user.name]))
+                .toEqual([['bob', 'Bob Jones'], ['carol', 'Carol Reyes']]);
+        });
+
+        it('adds the chosen user, with the authentication service to grant too, and clears the choice', async () => {
+            const { wrapper, applicationUsersStore } = await mountDetails('app-2', { tab: 'users' });
+            applicationUsersStore.addUser.mockResolvedValue(true);
+            const add = buttonLabelled(wrapper, 'Add');
+            expect(add.attributes('disabled')).toBeDefined();
+
+            addAutocomplete(wrapper).vm.$emit('update:modelValue', { ...bob, name: 'Bob Jones' });
+            await flushPromises();
+            await click(add);
+
+            expect(applicationUsersStore.addUser).toHaveBeenCalledWith(
+                { ...bob, name: 'Bob Jones' },
+                expect.objectContaining({ applicationId: 'app-2' }),
+                expect.objectContaining({ applicationId: 'app-1' }),
+            );
+            expect(addAutocomplete(wrapper).props('modelValue')).toBeNull();
+        });
+
+        it('keeps the choice when adding fails', async () => {
+            const { wrapper, applicationUsersStore } = await mountDetails('app-2', { tab: 'users' });
+            applicationUsersStore.addUser.mockResolvedValue(false);
+            addAutocomplete(wrapper).vm.$emit('update:modelValue', { ...bob, name: 'Bob Jones' });
+            await flushPromises();
+
+            await click(buttonLabelled(wrapper, 'Add'));
+
+            expect(addAutocomplete(wrapper).props('modelValue')).toEqual({ ...bob, name: 'Bob Jones' });
+        });
+
+        it('removes a user once confirmed, saying what they lose', async () => {
+            const { wrapper, applicationUsersStore } = await mountDetails('app-2', {
+                tab: 'users', applicationUsers: [withAccess(alice), withAccess(bob)],
+            });
+            applicationUsersStore.removeUser.mockResolvedValue(true);
+            await click(removeButton(wrapper, 'Bob Jones', 'bob'));
+            const dialog = dialogTitled('Remove access');
+            expect(dialog.text()).toContain('bob loses access to Harvest, and every role in it. Their sessions there end now.');
+
+            await click(buttonLabelled(dialog, 'Remove access'));
+
+            expect(applicationUsersStore.removeUser).toHaveBeenCalledWith(
+                expect.objectContaining({ userId: 'user-2' }), expect.objectContaining({ applicationId: 'app-2' }));
+        });
+
+        it('removes no one when the removal is cancelled', async () => {
+            const { wrapper, applicationUsersStore } = await mountDetails('app-2', {
+                tab: 'users', applicationUsers: [withAccess(bob)],
+            });
+            await click(removeButton(wrapper, 'Bob Jones', 'bob'));
+
+            await click(buttonLabelled(dialogTitled('Remove access'), 'Cancel'));
+
+            expect(applicationUsersStore.removeUser).not.toHaveBeenCalled();
+            expect(findDialog('Remove access')).toBeUndefined();
+        });
+
+        it("opens the user's Authorization page to change their roles", async () => {
+            const { wrapper, router } = await mountDetails('app-2', { tab: 'users', applicationUsers: [withAccess(bob)] });
+
+            await click(rowWith(usersTable(wrapper), 'Bob Jones').find('[aria-label="Change roles of bob"]'));
+
+            await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/admin/authorization/user-2'));
+        });
+
+        describe("on the authentication service's own tab", () => {
+            it("keeps an admin from removing their own access, and says why", async () => {
+                const { wrapper } = await mountDetails('app-1', {
+                    tab: 'users', actorId: 'user-1', applicationUsers: [withAccess(alice, [admin]), withAccess(bob, [admin])],
+                });
+
+                expect(removeButton(wrapper, 'Alice Smith', 'alice').attributes('disabled')).toBeDefined();
+                expect(removeTooltip(wrapper, 'Alice Smith', 'alice')).toBe("You can't remove your own access to this service");
+                expect(removeButton(wrapper, 'Bob Jones', 'bob').attributes('disabled')).toBeUndefined();
+                expect(removeTooltip(wrapper, 'Bob Jones', 'bob')).toBe('Remove');
+            });
+
+            it('keeps the last admin who is not suspended, and says why', async () => {
+                const { wrapper } = await mountDetails('app-1', {
+                    tab: 'users',
+                    applicationUsers: [withAccess(alice, [admin]), withAccess(bob, [admin], true), withAccess(carol, [usersRead])],
+                });
+
+                expect(removeButton(wrapper, 'Alice Smith', 'alice').attributes('disabled')).toBeDefined();
+                expect(removeTooltip(wrapper, 'Alice Smith', 'alice')).toBe("The last admin can't lose access to this service");
+                // The suspended admin may go: alice is left
+                expect(removeButton(wrapper, 'Bob Jones', 'bob').attributes('disabled')).toBeUndefined();
+                expect(removeButton(wrapper, 'Carol Reyes', 'carol').attributes('disabled')).toBeUndefined();
+            });
+
+            it('lets either of two admins who are not suspended go', async () => {
+                const { wrapper } = await mountDetails('app-1', {
+                    tab: 'users', applicationUsers: [withAccess(alice, [admin]), withAccess(bob, [admin])],
+                });
+
+                expect(removeButton(wrapper, 'Alice Smith', 'alice').attributes('disabled')).toBeUndefined();
+                expect(removeButton(wrapper, 'Bob Jones', 'bob').attributes('disabled')).toBeUndefined();
+            });
+        });
+
+        it("keeps no one on another application's tab, whatever their roles", async () => {
+            const { wrapper } = await mountDetails('app-2', {
+                tab: 'users', actorId: 'user-1', applicationUsers: [withAccess(alice, [admin])],
+            });
+
+            expect(removeButton(wrapper, 'Alice Smith', 'alice').attributes('disabled')).toBeUndefined();
         });
     });
 });

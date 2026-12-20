@@ -187,13 +187,52 @@ describe('useAccessStore', () => {
             expect(store.access.applications.map(each => each.applicationId)).toEqual(['app-1']);
         });
 
+        // Reading the other user's access only to see if they have this service
         it('leaves alone a user chosen while it saves', async () => {
             store.$patch({ access: accessWith('user-1') });
+            accessApi.fetchAccess.mockResolvedValue(accessWith('user-2', feralAuthentication));
 
             await store.grantApplication('user-2', billing, feralAuthentication);
 
-            expect(accessApi.fetchAccess).not.toHaveBeenCalled();
+            expect(accessApi.fetchAccess.mock.calls).toEqual([['a-token', 'user-2']]);
             expect(store.access.userId).toBe('user-1');
+        });
+
+        // As the Users tab of an application adds them
+        describe('to a user whose access is not shown', () => {
+            it("reads their access, and grants this service's application first if they lack it", async () => {
+                accessApi.fetchAccess.mockResolvedValue(accessWith('user-2'));
+
+                const saved = await store.grantApplication('user-2', billing, feralAuthentication);
+
+                expect(accessApi.fetchAccess.mock.calls).toEqual([['a-token', 'user-2']]);
+                expect(accessApi.grantApplication.mock.calls).toEqual([
+                    ['a-token', 'user-2', 'app-1'],
+                    ['a-token', 'user-2', 'app-2'],
+                ]);
+                expect(saved).toBe(true);
+                expect(lastMessage().text).toBe('Granted Billing, and Feral Authentication, which every login goes through');
+                expect(store.access).toBeNull();
+            });
+
+            it("grants only the application chosen to a user who has this service's", async () => {
+                accessApi.fetchAccess.mockResolvedValue(accessWith('user-2', feralAuthentication));
+
+                await store.grantApplication('user-2', billing, feralAuthentication);
+
+                expect(accessApi.grantApplication.mock.calls).toEqual([['a-token', 'user-2', 'app-2']]);
+                expect(lastMessage().text).toBe('Granted Billing');
+            });
+
+            it("says what failed, and grants nothing, when their access can't be read", async () => {
+                accessApi.fetchAccess.mockRejectedValue(httpError(500));
+
+                const saved = await store.grantApplication('user-2', billing, feralAuthentication);
+
+                expect(saved).toBe(false);
+                expect(accessApi.grantApplication).not.toHaveBeenCalled();
+                expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't grant Billing: the service failed (500)" });
+            });
         });
     });
 

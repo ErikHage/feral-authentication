@@ -33,11 +33,12 @@ Sign in to the feral-authentication app as an admin, and open **Admin**.
    - **Key:** the key from step 1.
 3. Open the application, and copy its **Application Id**. This is the OAuth `client_id`, and the
    id that every part of the application is configured with.
-4. **Roles and permissions** (optional), on the same page: add the roles that your backend
-   checks, such as `editor`. A role name is lowercase letters, digits and `_`, starting with a
-   letter. To check finer grants, add permissions, such as `edit:articles`, and choose which
-   ones each role holds. A permission name is an action and a resource, each written as a role
-   name is, and it can't be changed once made: your backend checks it by name.
+4. **Roles and permissions** (optional), on the same page's **Authorization** tab: add the
+   roles that your backend checks, such as `editor`. A role name is lowercase letters, digits
+   and `_`, starting with a letter. To check finer grants, add permissions, such as
+   `edit:articles`, and choose which ones each role holds. A permission name is an action and a
+   resource, each written as a role name is, and it can't be changed once made: your backend
+   checks it by name.
 
 Each environment's feral has its own database, and each database makes its own ids. Register
 the application in each environment, and keep its id in configuration, per environment, even
@@ -45,8 +46,11 @@ where two happen to be the same.
 
 ## 2. Give users access
 
-**Admin → Authorization.** Choose a user, **Grant an application**, and give them roles in it
-if your backend uses roles.
+On the application's page, the **Users** tab lists who has it, with their roles there. **Add a
+user** gives one access, along with Feral Authentication if they lack it, since every sign-in goes
+through it. A user's **Change roles** opens their access on **Admin → Authorization**, where you
+give them roles if your backend uses roles. That page works from the user's side: choose a user,
+then **Grant an application**.
 
 A user without access can't sign in to the application: feral sends them back with
 `access_denied`. Removing their access ends their sign-ins in the application, and suspending a

@@ -15,6 +15,15 @@ export const user = () => required();
  */
 export const role = () => required();
 
+/**
+ * A user's roles, separated by commas, by alias or as named; or `none`.
+ * Required: what a user holds is what its check is about.
+ */
+export const roles = () => required();
+
+/** Whether a user is marked suspended. Required: a check of a user says which. */
+export const suspended = () => required().allowedValues('yes', 'no');
+
 /** A permission the test added, by its alias, which starts its name. */
 export const permission = () => required();
 

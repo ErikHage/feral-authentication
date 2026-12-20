@@ -23,6 +23,13 @@ async function fetchCurrentAccess(token) {
     return response.data;
 }
 
+// The same access, from the application's side, in username order:
+// [{ userId, username, firstName, lastName, isSuspended, roles: [{ roleId, name, description }] }]
+async function fetchUsersOfApplication(token, applicationId) {
+    const response = await axios.get(`${feralAuthenticationServiceUrl.v0}/applications/${applicationId}/users`, auth(token));
+    return response.data;
+}
+
 async function grantApplication(token, userId, applicationId) {
     await axios.put(`${feralAuthenticationServiceUrl.v0}/users/${userId}/applications/${applicationId}`, {}, auth(token));
 }
@@ -43,6 +50,7 @@ async function removeRole(token, userId, roleId) {
 export default {
     fetchAccess,
     fetchCurrentAccess,
+    fetchUsersOfApplication,
     grantApplication,
     removeApplication,
     grantRole,

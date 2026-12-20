@@ -14,9 +14,14 @@ import { urlOf } from './urls';
  * are found by name. A permission's name has a colon and a role's can't, so
  * one never finds the other's row.
  *
- * The page has two tabs: Config, with the application and its keys, and
- * Authorization, with its roles and permissions. Each step that starts
- * from the page opens its tab first, as a person would, so a spec needn't.
+ * The page has three tabs: Config, with the application and its keys;
+ * Authorization, with its roles and permissions; and Users, with who has
+ * the application. Each step that starts from the page opens its tab
+ * first, as a person would, so a spec needn't.
+ *
+ * On Users, a row is found by its username, after searching for it: an
+ * application such as this service's own can have more users than a page
+ * shows.
  */
 export function createApplicationDetailsPageDriver(page) {
     const main = page.getByRole('main');
@@ -45,7 +50,21 @@ export function createApplicationDetailsPageDriver(page) {
     // A role's permissions are chips, which have no role of their own, so by class
     const permissionChipsOf = roleName => roles.row(roleName).getByRole('cell').nth(2).locator('.fr-chip');
 
+    const userSearch = main.getByRole('textbox', { name: 'Search users', exact: true });
+    const userRow = username => main.getByRole('row').filter({ has: page.getByText(username, { exact: true }) });
+    const userAction = (username, name) => userRow(username).getByRole('button', { name, exact: true });
+    // Chips have no role of their own, so by class: the username's Suspended, and the roles
+    const suspendedChipOf = username => userRow(username).getByRole('cell').nth(0).locator('.fr-chip');
+    const roleChipsOf = username => userRow(username).getByRole('cell').nth(2).locator('.fr-chip');
+    const addUserField = selectField(page, main, 'Add a user');
+    const addUserButton = main.getByRole('button', { name: 'Add', exact: true });
+
+    async function searchForUser(username) {
+        await userSearch.fill(username);
+    }
+
     // Dialogs open outside main
+    const removeUserDialog = page.getByRole('dialog').filter({ hasText: 'Remove access' });
     const rotateDialog = page.getByRole('dialog').filter({ hasText: 'Choose New Key' });
     const roleDialog = page.getByRole('dialog').filter({ hasText: /Add Role|Edit Role/ });
     const roleSaveButton = roleDialog.getByRole('button', { name: 'Save' });
@@ -378,6 +397,65 @@ export function createApplicationDetailsPageDriver(page) {
         },
     };
 
+    Object.assign(steps, {
+        /**
+         * Adds the user through Add a user, whose options read the username,
+         * then the name, and waits for their row.
+         */
+        async addUser({ username, firstName, lastName }, applicationName) {
+            const what = `adding ${username} to ${applicationName}`;
+
+            await chooseOption(page, addUserField, `${username} ${firstName} ${lastName}`);
+            await addUserButton.click();
+            await searchForUser(username);
+            await expectVisible(userRow(username), what);
+        },
+
+        /** The user's row: their roles' names, in order, and the Suspended chip, or none. */
+        async listsUser(username, roleNames, suspended) {
+            const what = `listing ${username} with the roles ${JSON.stringify(roleNames)}${suspended ? ', suspended' : ''}`;
+
+            await searchForUser(username);
+            await expectVisible(userRow(username), what);
+            await expectText(roleChipsOf(username), roleNames, what);
+            await expectText(suspendedChipOf(username), suspended ? ['Suspended'] : [], what);
+        },
+
+        async doesNotListUser(username) {
+            await searchForUser(username);
+            await expectCount(userRow(username), 0, `not listing ${username}`);
+        },
+
+        /** Through its confirmation, which says what the user loses. */
+        async removeUser(username, applicationName) {
+            const what = `removing ${username} from ${applicationName}`;
+
+            await searchForUser(username);
+            await userAction(username, `Remove ${username}`).click();
+            await expectText(removeUserDialog.getByText(/loses access to/),
+                `${username} loses access to ${applicationName}, and every role in it. Their sessions there end now.`, what);
+            await removeUserDialog.getByRole('button', { name: 'Remove access', exact: true }).click();
+            await expectCount(userRow(username), 0, what);
+        },
+
+        async openRolesOf(username) {
+            await searchForUser(username);
+            await userAction(username, `Change roles of ${username}`).click();
+        },
+
+        /** The user's Remove is disabled, and its tooltip, on hover, says why. */
+        async locksRemovalOf(username, reason) {
+            const what = `keeping ${username}'s access, as ${reason}`;
+            const remove = userAction(username, `Remove ${username}`);
+
+            await searchForUser(username);
+            await expectDisabled(remove, what);
+            // A disabled button takes no pointer events, so the tooltip's wrapper is hovered
+            await remove.locator('xpath=..').hover();
+            await expectVisible(page.getByRole('tooltip').filter({ hasText: reason }), what);
+        },
+    });
+
     const onTab = (name, step) => async (...args) => {
         await showTab(name);
         return step(...args);
@@ -391,6 +469,9 @@ export function createApplicationDetailsPageDriver(page) {
         'addPermission', 'openAddPermissionDialog', 'listsPermission', 'changePermissionDescription',
         'deletePermission']) {
         steps[step] = onTab('Authorization', steps[step]);
+    }
+    for (const step of ['addUser', 'listsUser', 'doesNotListUser', 'removeUser', 'openRolesOf', 'locksRemovalOf']) {
+        steps[step] = onTab('Users', steps[step]);
     }
     return steps;
 }

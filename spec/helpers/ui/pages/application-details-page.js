@@ -1,6 +1,6 @@
 import { optional, parseDslArgs, required } from '@feral-auth/ts-simple-dsl';
 
-import { application, key, permission, permissions, role } from '../params';
+import { application, key, permission, permissions, role, roles, suspended, user } from '../params';
 import { shellComponents } from './routed-page';
 
 /**
@@ -297,6 +297,65 @@ export function createApplicationDetailsPage(world, driver) {
             parseDslArgs(args, {});
 
             await driver.protectsTheAdminRole();
+        },
+
+        /**
+         * Adds the `user` to the `application` shown, on its Users tab. A user
+         * without access to this service gets that too.
+         */
+        async addUser(...args) {
+            const params = parseDslArgs(args, { application: application(), user: user() });
+
+            await driver.addUser(world.userNamed(params.user), world.applicationNameOf(params.application));
+        },
+
+        /**
+         * The `user` is listed on the Users tab with exactly the `roles`, by
+         * alias or, with `application`, as named, and marked suspended or not.
+         */
+        async checkUserIsListed(...args) {
+            const params = parseDslArgs(args, {
+                user: user(), roles: roles(), suspended: suspended(), application: optional(),
+            });
+            const applicationName = params.application === undefined
+                ? undefined : world.applicationNameOf(params.application);
+            const names = params.roles === 'none' ? []
+                : params.roles.split(',').map(each => world.roleOf(each.trim(), applicationName).name).sort();
+
+            await driver.listsUser(world.credentialsFor(params.user).username, names, params.suspended === 'yes');
+        },
+
+        /** After `removeUser`: the `user` is no longer on the Users tab. */
+        async checkUserIsNotListed(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.doesNotListUser(world.credentialsFor(params.user).username);
+        },
+
+        /** Takes the `user`'s access to the `application` shown, once confirmed. */
+        async removeUser(...args) {
+            const params = parseDslArgs(args, { application: application(), user: user() });
+
+            await driver.removeUser(
+                world.credentialsFor(params.user).username, world.applicationNameOf(params.application));
+        },
+
+        /** Opens the `user`'s Authorization page, where their roles are changed. */
+        async openRolesOf(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.openRolesOf(world.credentialsFor(params.user).username);
+        },
+
+        /**
+         * On this service's own Users tab, the logged-in admin, the `user`,
+         * can't remove their own access, and the page says why.
+         */
+        async checkOwnAccessIsLocked(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.locksRemovalOf(
+                world.credentialsFor(params.user).username, "You can't remove your own access to this service");
         },
 
         /** Types a new name, called `name`, without saving. */

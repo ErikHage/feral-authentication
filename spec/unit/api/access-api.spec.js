@@ -34,6 +34,16 @@ describe('accessApi', () => {
         expect(fetched).toEqual(access);
     });
 
+    it("fetches an application's users", async () => {
+        const users = [{ userId: 'user-1', username: 'alice', firstName: 'Alice', lastName: 'Smith', isSuspended: false, roles: [] }];
+        axios.get.mockResolvedValue({ data: users });
+
+        const fetched = await accessApi.fetchUsersOfApplication('a-token', 'app-1');
+
+        expect(axios.get).toHaveBeenCalledWith(`${baseUrl}/applications/app-1/users`, auth);
+        expect(fetched).toEqual(users);
+    });
+
     it('grants an application to a user', async () => {
         axios.put.mockResolvedValue({ data: '' });
 

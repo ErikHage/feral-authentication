@@ -447,10 +447,10 @@ export const useAccessStore = defineStore('access', {
          */
         async grantApplication(userId, application, authenticationService) {
             const token = storageUtils.tryToLoadTokenFromStorage();
-            const alsoGrant = authenticationService
-                && application.applicationId !== authenticationService.applicationId
-                && !this.hasApplication(authenticationService.applicationId);
             try {
+                const alsoGrant = authenticationService
+                    && application.applicationId !== authenticationService.applicationId
+                    && !(await this.userHasApplication(token, userId, authenticationService.applicationId));
                 if (alsoGrant) {
                     await accessApi.grantApplication(token, userId, authenticationService.applicationId);
                 }
@@ -506,6 +506,15 @@ export const useAccessStore = defineStore('access', {
                 return false;
             }
         },
+        // From the access shown, when it is this user's; otherwise read, as the
+        // Users tab of an application adds users nobody has chosen here
+        async userHasApplication(token, userId, applicationId) {
+            if (this.access?.userId === userId) {
+                return this.hasApplication(applicationId);
+            }
+            const access = await accessApi.fetchAccess(token, userId);
+            return access.applications.some(each => each.applicationId === applicationId);
+        },
         // Shows what was saved, unless another user was chosen meanwhile
         async reloadAfterChange(userId) {
             if (this.access?.userId === userId) {
@@ -519,6 +528,45 @@ export const useAccessStore = defineStore('access', {
             access: null,
             rolesByApplication: {},
             accessLoadError: null,
+        };
+    },
+});
+
+// An application's users, for its Users tab. Adding and removing are the
+// access store's grant and removal, as on the Authorization page, then a reload
+export const useApplicationUsersStore = defineStore('applicationUser', {
+    actions: {
+        async fetchUsersOfApplication(applicationId) {
+            try {
+                this.loading = true;
+                this.applicationUsersLoadError = null;
+                this.applicationUsers = await accessApi.fetchUsersOfApplication(
+                    storageUtils.tryToLoadTokenFromStorage(), applicationId);
+            } catch (err) {
+                console.log(err);
+                this.applicationUsersLoadError = failureMessage(err, "Couldn't load the application's users");
+            }
+            this.loading = false;
+        },
+        // Reloads either way: a first grant, of the authentication service, may have gone through
+        async addUser(user, application, authenticationService) {
+            const added = await useAccessStore().grantApplication(user.userId, application, authenticationService);
+            await this.fetchUsersOfApplication(application.applicationId);
+            return added;
+        },
+        async removeUser(user, application) {
+            const removed = await useAccessStore().removeApplication(user.userId, application);
+            if (removed) {
+                await this.fetchUsersOfApplication(application.applicationId);
+            }
+            return removed;
+        },
+    },
+    state: () => {
+        return {
+            applicationUsers: [],
+            loading: false,
+            applicationUsersLoadError: null,
         };
     },
 });
@@ -733,7 +781,8 @@ const applicationRefusals = {
 
 function resetDataStores() {
     for (const useStore of [
-        useRolesStore, usePermissionsStore, useUsersStore, useAccessStore, useSessionsStore, useKeysStore, useApplicationsStore,
+        useRolesStore, usePermissionsStore, useUsersStore, useAccessStore, useApplicationUsersStore, useSessionsStore,
+        useKeysStore, useApplicationsStore,
     ]) {
         useStore().$reset();
     }

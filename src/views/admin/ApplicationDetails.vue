@@ -1,6 +1,8 @@
 <template>
   <fr-page v-if="applicationDetails" title="Application Details">
-    <LoadErrors :messages="[applicationsLoadError, keysLoadError, rolesLoadError, permissionsLoadError]"/>
+    <LoadErrors :messages="[
+      applicationsLoadError, keysLoadError, rolesLoadError, permissionsLoadError, applicationUsersLoadError, usersLoadError,
+    ]"/>
     <!-- The tab is kept in the url, so a reload or a link opens the same one -->
     <fr-tabs v-model="tab" :options="tabs" label="Application">
       <template #default="{ tab: shown }">
@@ -66,12 +68,12 @@
               <!-- The first few, in name order, and how many more: a long row would crowd the table -->
               <template #cell.permissions="{ item }">
                 <fr-inline gap="small" wrap>
-                  <fr-chip v-for="permission in item.permissions.slice(0, shownPermissions)" :key="permission.permissionId"
+                  <fr-chip v-for="permission in item.permissions.slice(0, shownChips)" :key="permission.permissionId"
                            size="small" :label="permission.name"/>
-                  <fr-tooltip v-if="item.permissions.length > shownPermissions"
-                              :text="item.permissions.slice(shownPermissions).map(permission => permission.name).join(', ')">
+                  <fr-tooltip v-if="item.permissions.length > shownChips"
+                              :text="item.permissions.slice(shownChips).map(permission => permission.name).join(', ')">
                     <!-- Focusable, so the tooltip opens from the keyboard too -->
-                    <fr-chip size="small" tabindex="0" :label="`+${item.permissions.length - shownPermissions} more`"/>
+                    <fr-chip size="small" tabindex="0" :label="`+${item.permissions.length - shownChips} more`"/>
                   </fr-tooltip>
                 </fr-inline>
               </template>
@@ -159,8 +161,89 @@
             </fr-data-table>
           </fr-card>
         </fr-stack>
+
+        <fr-stack v-if="shown === 'users'">
+          <fr-card>
+            <fr-inline align="end">
+              <fr-autocomplete
+                  v-model="userToAdd"
+                  :options="usersWithoutAccess"
+                  option-label="username"
+                  option-value="userId"
+                  option-description="name"
+                  label="Add a user"
+                  empty-text="Everyone has access already"
+                  return-object
+                  class="flex-grow-1"
+              />
+              <fr-btn field-height :disabled="!userToAdd" @click="addChosenUser">Add</fr-btn>
+            </fr-inline>
+          </fr-card>
+
+          <fr-card padding="none">
+            <!-- The tab names it, so no heading; named for assistive tech -->
+            <fr-data-table
+                label="Users"
+                :columns="userColumns"
+                :items="shownApplicationUsers"
+                item-value="userId"
+                :loading="applicationUsersLoading"
+                :search="userSearch"
+                :empty-text="userSearch ? 'No user matches' : 'No one has access yet'"
+            >
+              <template #top>
+                <fr-text-field v-model="userSearch" label="Search users" size="small" clearable/>
+              </template>
+              <!-- A suspended user's access is kept, and comes back when the suspension is lifted -->
+              <template #cell.username="{ item }">
+                <fr-inline gap="small">
+                  <fr-text>{{ item.username }}</fr-text>
+                  <fr-chip v-if="item.isSuspended" size="small" color="warning" label="Suspended"/>
+                </fr-inline>
+              </template>
+              <template #cell.roles="{ item }">
+                <fr-inline gap="small" wrap>
+                  <fr-chip v-for="role in item.roles.slice(0, shownChips)" :key="role.roleId" size="small" :label="role.name"/>
+                  <fr-tooltip v-if="item.roles.length > shownChips"
+                              :text="item.roles.slice(shownChips).map(role => role.name).join(', ')">
+                    <fr-chip size="small" tabindex="0" :label="`+${item.roles.length - shownChips} more`"/>
+                  </fr-tooltip>
+                </fr-inline>
+              </template>
+              <!-- Roles are changed in one place: the user's Authorization page -->
+              <template #cell.actions="{ item }">
+                <fr-tooltip text="Change roles">
+                  <fr-icon-btn
+                      icon="mdi-account-key"
+                      :label="`Change roles of ${item.username}`"
+                      @click="$router.push(`/admin/authorization/${item.userId}`)"
+                  />
+                </fr-tooltip>
+                <fr-tooltip :text="removeUserBlockedReason(item) ?? 'Remove'">
+                  <fr-icon-btn
+                      icon="mdi-account-remove"
+                      :label="`Remove ${item.username}`"
+                      :disabled="!!removeUserBlockedReason(item)"
+                      @click="askToRemoveUser(item)"
+                  />
+                </fr-tooltip>
+              </template>
+            </fr-data-table>
+          </fr-card>
+        </fr-stack>
       </template>
     </fr-tabs>
+
+    <fr-confirmation-dialog
+        v-model="removeUserDialog"
+        title="Remove access"
+        :message="userToRemove && `${userToRemove.username} loses access to ${savedDetails.applicationName}, and every role in it. Their sessions there end now.`"
+        cancel-text="Cancel"
+        confirm-text="Remove access"
+        confirm-color="danger"
+        @confirm="removeChosenUser"
+        @cancel="userToRemove = null"
+    />
 
     <fr-dialog
         v-model="permissionDialog"
@@ -236,7 +319,10 @@
 <script>
 import { mapActions, mapState } from "pinia";
 
-import { useApplicationsStore, useKeysStore, usePermissionsStore, useRolesStore } from "@/store";
+import {
+  useApplicationsStore, useApplicationUsersStore, useAuthenticationStore, useKeysStore, usePermissionsStore, useRolesStore,
+  useUsersStore,
+} from "@/store";
 import {
   FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm, FrIconBtn,
   FrInline, FrPage, FrSelect, FrStack, FrTabs, FrText, FrTextField, FrTextarea, FrTooltip,
@@ -269,8 +355,8 @@ export default {
       form: {
         newKeyId: '',
       },
-      // How many of a role's permissions its row shows before "+N more"
-      shownPermissions: 3,
+      // How many of a row's permissions, or roles, show before "+N more"
+      shownChips: 3,
       roleDialog: false,
       roleFormValid: null,
       roleForm: { roleId: null, name: '', description: '', permissionIds: [] },
@@ -297,6 +383,16 @@ export default {
         value => /^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$/.test(value ?? '')
             || 'An action and a resource, such as read:invoices: each lower case letters, digits and underscores, starting with a letter',
       ],
+      userToAdd: null,
+      userToRemove: null,
+      removeUserDialog: false,
+      userSearch: '',
+      userColumns: [
+        { label: 'Username', key: 'username' },
+        { label: 'Name', key: 'name' },
+        { label: 'Roles', key: 'roles', sortable: false },
+        { label: 'Actions', key: 'actions', sortable: false },
+      ],
       permissionColumns: [
         { label: 'Name', key: 'name' },
         { label: 'Description', key: 'description' },
@@ -306,19 +402,36 @@ export default {
   },
 
   computed: {
-    // The application's own settings, then who may do what in it
+    // The application's own settings, then who may do what in it, then who has it
     tabs: () => [
       { label: 'Config', value: 'config' },
       { label: 'Authorization', value: 'authorization' },
+      { label: 'Users', value: 'users' },
     ],
 
     tab: {
       get() {
-        return this.$route.query.tab === 'authorization' ? 'authorization' : 'config';
+        const tab = this.$route.query.tab;
+        return this.tabs.some(each => each.value === tab) ? tab : 'config';
       },
       set(tab) {
         this.$router.replace({ query: { ...this.$route.query, tab } });
       },
+    },
+
+    // With a name to show, and to search by
+    shownApplicationUsers() {
+      return this.applicationUsers.map(user => ({ ...user, name: `${user.firstName} ${user.lastName}` }));
+    },
+
+    usersWithoutAccess() {
+      const listed = new Set(this.applicationUsers.map(user => user.userId));
+      return this.users.filter(user => !listed.has(user.userId))
+          .map(user => ({ ...user, name: `${user.firstName} ${user.lastName}` }));
+    },
+
+    authenticationService() {
+      return this.applications.find(application => application.isAuthenticationService) ?? null;
     },
 
     // The current key, and the one it was rotated off, if any
@@ -337,8 +450,17 @@ export default {
     },
 
     ...mapState(useApplicationsStore, [
-      'selectedApplication', 'loading', 'applicationsLoadError',
+      'applications', 'selectedApplication', 'loading', 'applicationsLoadError',
     ]),
+
+    ...mapState(useApplicationUsersStore, {
+      applicationUsers: 'applicationUsers', applicationUsersLoading: 'loading',
+      applicationUsersLoadError: 'applicationUsersLoadError',
+    }),
+
+    ...mapState(useUsersStore, ['users', 'usersLoadError']),
+
+    ...mapState(useAuthenticationStore, ['actor']),
 
     ...mapState(useKeysStore, [
       'availableKeys', 'keysLoadError',
@@ -375,6 +497,42 @@ export default {
       'fetchPermissionsOfApplication', 'addPermission', 'updatePermission', 'deletePermission',
       'setPermissionsOfRole',
     ]),
+
+    ...mapActions(useApplicationUsersStore, ['fetchUsersOfApplication', 'addUser', 'removeUser']),
+
+    ...mapActions(useUsersStore, ['fetchUsers']),
+
+    // As the service refuses them: an admin's own access to this service, and
+    // the access of the last admin, which would leave no one who is not
+    // suspended to give the admin role back
+    removeUserBlockedReason(user) {
+      if (!this.savedDetails?.isAuthenticationService) {
+        return null;
+      }
+      if (user.userId === this.actor?.userId) {
+        return "You can't remove your own access to this service";
+      }
+      const isAdmin = each => each.roles.some(role => role.name === 'admin');
+      const otherAdmins = this.applicationUsers.filter(each => each.userId !== user.userId && !each.isSuspended && isAdmin(each));
+      return isAdmin(user) && otherAdmins.length === 0 ? "The last admin can't lose access to this service" : null;
+    },
+
+    async addChosenUser() {
+      if (await this.addUser(this.userToAdd, this.savedDetails, this.authenticationService)) {
+        this.userToAdd = null;
+      }
+    },
+
+    askToRemoveUser(user) {
+      this.userToRemove = user;
+      this.removeUserDialog = true;
+    },
+
+    async removeChosenUser() {
+      const user = this.userToRemove;
+      this.userToRemove = null;
+      await this.removeUser(user, this.savedDetails);
+    },
 
     // This service's own admin role, which every admin page needs
     isAdminRole(role) {
@@ -496,6 +654,8 @@ export default {
       }
       await this.fetchRolesOfApplication(this.savedDetails.applicationId);
       await this.fetchPermissionsOfApplication(this.savedDetails.applicationId);
+      await this.fetchUsersOfApplication(this.savedDetails.applicationId);
+      await this.fetchUsers();
 
       this.currentKeyDetails = this.availableKeys.find(key => key.keyId === this.applicationDetails.keyPairId);
       this.previousKeyDetails = this.availableKeys.find(key => key.keyId === this.applicationDetails.previousKeyPairId);
