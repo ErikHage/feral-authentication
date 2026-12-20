@@ -14,6 +14,7 @@ import { createProfilePageDriver } from './profile-page-driver';
 import { recordServiceCalls } from './service-calls';
 import { createSessionsPageDriver } from './sessions-page-driver';
 import { createUserSessionsPageDriver } from './user-sessions-page-driver';
+import { createAuditLogPageDriver } from './audit-log-page-driver';
 import { createUsersAdminPageDriver } from './users-admin-page-driver';
 
 /**
@@ -40,6 +41,7 @@ export function createDrivers(page) {
         userSessionsPage: createUserSessionsPageDriver(page),
         authorizationAdminPage: createAuthorizationAdminPageDriver(page, serviceCalls),
         keysAdminPage: createKeysAdminPageDriver(page),
+        auditLogPage: createAuditLogPageDriver(page),
         keyDetailsPage: createKeyDetailsPageDriver(page),
         applicationsAdminPage: createApplicationsAdminPageDriver(page),
         applicationDetailsPage: createApplicationDetailsPageDriver(page),

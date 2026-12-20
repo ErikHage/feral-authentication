@@ -11,6 +11,7 @@ describe('navigation', () => {
             ['Authorization', '/admin/authorization'],
             ['Keys', '/admin/keys'],
             ['Applications', '/admin/applications'],
+            ['Audit Log', '/admin/audit-log'],
         ]);
     });
 

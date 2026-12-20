@@ -14,6 +14,7 @@ import { createNotFoundPage } from './pages/not-found-page';
 import { createProfilePage } from './pages/profile-page';
 import { createSessionsPage } from './pages/sessions-page';
 import { createUserSessionsPage } from './pages/user-sessions-page';
+import { createAuditLogPage } from './pages/audit-log-page';
 import { createUsersAdminPage } from './pages/users-admin-page';
 
 /** A fixture for a page object, over the driver of the same name. */
@@ -63,6 +64,7 @@ export const test = base.extend({
     keyDetailsPage: pageFixture('keyDetailsPage', createKeyDetailsPage),
     applicationsAdminPage: pageFixture('applicationsAdminPage', createApplicationsAdminPage),
     applicationDetailsPage: pageFixture('applicationDetailsPage', createApplicationDetailsPage),
+    auditLogPage: pageFixture('auditLogPage', createAuditLogPage),
 
     // A second browser, with its own login, for a test that needs the same
     // user logged in twice. It shares the test's names; cleanup stays with

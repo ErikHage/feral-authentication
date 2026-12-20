@@ -34,6 +34,9 @@ export function createNav(world, driver) {
         /** Follows the Admin group's Applications link. No parameters. */
         goToApplications: goTo('applications'),
 
+        /** Follows the Audit Log link. No parameters. */
+        goToAuditLog: goTo('auditLog'),
+
         /** On a desktop, from expanded: Collapse navigation turns the drawer into a rail of icons. No parameters. */
         async collapseToRail(...args) {
             parseDslArgs(args, {});

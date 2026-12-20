@@ -24,6 +24,7 @@ export const sections = [
             { value: 'AuthorizationAdmin', title: 'Authorization', icon: 'mdi-account-key', to: admin('authorization') },
             { value: 'KeysAdmin', title: 'Keys', icon: 'mdi-key', to: admin('keys') },
             { value: 'ApplicationsAdmin', title: 'Applications', icon: 'mdi-application-cog', to: admin('applications') },
+            { value: 'AuditLog', title: 'Audit Log', icon: 'mdi-history', to: admin('audit-log') },
         ],
     },
 ];

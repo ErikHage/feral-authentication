@@ -43,6 +43,12 @@ export const application = () => required();
 /** A key pair the test generated, by its alias. */
 export const key = () => required();
 
+/** An audit action in words, as the Action filter lists it, such as User suspended. */
+export const action = () => required();
+
+/** Audit actions in words, comma-separated, newest first. */
+export const actions = () => required();
+
 /** What a key pair signs with. Required: which one a key has is what a key test is about. */
 export const algorithm = () => required().allowedValues('RS256', 'EdDSA');
 

@@ -8,6 +8,7 @@ import usersApi from "@/api/users-api";
 import sessionsApi from "@/api/sessions-api";
 import keysApi from "@/api/keys-api";
 import applicationsApi from "@/api/applications-api";
+import auditApi from "@/api/audit-api";
 
 import storageUtils from "@/utils/storage-utils";
 import jwtUtils from "@/utils/jwt-utils";
@@ -787,6 +788,51 @@ export const useApplicationsStore = defineStore('application', {
     },
 });
 
+export const useAuditStore = defineStore('audit', {
+    actions: {
+        // The newest page for the filters, in place of what was shown
+        async fetchEvents(filters) {
+            await this.load(filters, null);
+        },
+        // The page after the last one shown, added below it
+        async fetchMoreEvents(filters) {
+            if (this.nextCursor) {
+                await this.load(filters, this.nextCursor);
+            }
+        },
+        async load(filters, cursor) {
+            // A filter changed while a page was on its way: only the latest request's page is shown
+            const request = ++this.requests;
+            try {
+                this.loading = true;
+                this.auditLoadError = null;
+                const page = await auditApi.fetchEvents(storageUtils.tryToLoadTokenFromStorage(), filters, cursor ?? undefined);
+                if (request !== this.requests) {
+                    return;
+                }
+                this.events = cursor ? [...this.events, ...page.events] : page.events;
+                this.nextCursor = page.nextCursor;
+            } catch (err) {
+                if (request !== this.requests) {
+                    return;
+                }
+                console.log(err);
+                this.auditLoadError = failureMessage(err, "Couldn't load the audit log");
+            }
+            this.loading = false;
+        },
+    },
+    state: () => {
+        return {
+            events: [],
+            nextCursor: null,
+            loading: false,
+            auditLoadError: null,
+            requests: 0,
+        };
+    },
+});
+
 // Why the service refuses an application. A redirect URI is its only 400
 const applicationRefusals = {
     400: 'the redirect URI must be a full https URL, or http on localhost, with no #fragment',
@@ -796,7 +842,7 @@ const applicationRefusals = {
 function resetDataStores() {
     for (const useStore of [
         useRolesStore, usePermissionsStore, useUsersStore, useAccessStore, useApplicationUsersStore, useSessionsStore,
-        useKeysStore, useApplicationsStore,
+        useKeysStore, useApplicationsStore, useAuditStore,
     ]) {
         useStore().$reset();
     }

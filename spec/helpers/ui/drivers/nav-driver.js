@@ -29,6 +29,7 @@ const destinations = {
     authorization: 'Authorization',
     keys: 'Keys',
     applications: 'Applications',
+    auditLog: 'Audit Log',
 };
 
 const phoneWidth = 960;

@@ -17,6 +17,7 @@ import KeyDetails from "@/views/admin/KeyDetails.vue";
 import ApplicationsAdmin from "@/views/admin/ApplicationsAdmin.vue";
 import UserSessions from "@/views/admin/UserSessions.vue";
 import ApplicationDetails from "@/views/admin/ApplicationDetails.vue";
+import AuditLog from "@/views/admin/AuditLog.vue";
 import NotFoundPage from "@/views/NotFoundPage.vue";
 import AuthorizePage from "@/views/AuthorizePage.vue";
 
@@ -135,6 +136,15 @@ const routes = [
                 path: 'applications/:id',
                 name: 'ApplicationDetails',
                 component: ApplicationDetails,
+                meta: {
+                    requiresAuthenticated: true,
+                },
+            },
+            {
+                // Its filters are in the query string
+                path: 'audit-log',
+                name: 'AuditLog',
+                component: AuditLog,
                 meta: {
                     requiresAuthenticated: true,
                 },

@@ -100,7 +100,7 @@ describe('App', () => {
             const links = wrapper.findAll('nav#app-nav a').map(link => link.attributes('aria-label'));
             expect(links).toEqual([
                 'My Applications', 'Profile', 'Sessions',
-                'Users', 'Authorization', 'Keys', 'Applications',
+                'Users', 'Authorization', 'Keys', 'Applications', 'Audit Log',
             ]);
         });
 
