@@ -124,6 +124,12 @@ describe('AuditLog', () => {
             expect(wrapper.findAllComponents({ name: 'FrChip' }).map(chip => chip.props('label'))).toContain('User: alice');
         });
 
+        it('is named by its id in the chip when it has no events', async () => {
+            const { wrapper } = await mountPage({ query: '?targetType=session&targetId=session-9', state: { events: [] } });
+
+            expect(wrapper.findAllComponents({ name: 'FrChip' }).map(chip => chip.props('label'))).toContain('Session: session-9');
+        });
+
         it('is no longer filtered to once its chip is removed, keeping its type', async () => {
             const { router, wrapper } = await mountPage({ query: '?targetType=user&targetId=user-2' });
 

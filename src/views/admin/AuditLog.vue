@@ -4,7 +4,7 @@
 
     <fr-card padding="none">
       <fr-table
-          title="Audit Log"
+          class="audit-table"
           label="Audit events, newest first"
           :items="events"
           item-value="eventId"
@@ -15,7 +15,7 @@
           <fr-btn @click="load">Refresh</fr-btn>
         </template>
         <template #top>
-          <fr-inline wrap class="pa-4">
+          <fr-inline wrap>
             <fr-autocomplete
                 :model-value="filters.actorId ?? null"
                 :options="users"
@@ -62,11 +62,11 @@
           </fr-inline>
         </template>
         <template #head>
-          <th>When</th>
-          <th>Who</th>
-          <th>Action</th>
-          <th>Target</th>
-          <th>Details</th>
+          <th class="when">When</th>
+          <th class="who">Who</th>
+          <th class="action">Action</th>
+          <th class="target">Target</th>
+          <th class="details">Details</th>
         </template>
         <template #row="{ item }">
           <tr>
@@ -74,7 +74,7 @@
             <td>{{ item.actorUsername }}</td>
             <td>{{ actionTitle(item.action) }}</td>
             <td>
-              <fr-inline gap="small">
+              <fr-inline gap="small" wrap>
                 <fr-btn
                     variant="text"
                     size="small"
@@ -90,7 +90,7 @@
       </fr-table>
     </fr-card>
 
-    <fr-inline v-if="nextCursor" justify="center">
+    <fr-inline v-if="nextCursor" justify="center" class="mt-4">
       <fr-btn variant="tonal" :disabled="loading" @click="showMore">Show more</fr-btn>
     </fr-inline>
   </fr-page>
@@ -132,9 +132,9 @@ export default {
       return this.filters.from ? [this.filters.from, this.filters.to] : [];
     },
 
-    // Every event shown is the target's, so any of them names it
+    // Every event shown is the target's, so any of them names it. With none, only its id is known
     targetLabel() {
-      return this.events[0]?.targetLabel ?? 'loading';
+      return this.events[0]?.targetLabel ?? (this.loading ? 'loading' : this.filters.targetId);
     },
   },
 
@@ -179,3 +179,35 @@ export default {
   },
 }
 </script>
+
+<style scoped>
+/* Shares set by the headings, not the rows shown, so filtering and paging don't move the columns */
+.audit-table :deep(table) {
+  table-layout: fixed;
+}
+
+.audit-table :deep(td) {
+  overflow-wrap: anywhere;
+}
+
+.when {
+  width: 18%;
+}
+
+.who {
+  width: 12%;
+}
+
+.action {
+  width: 16%;
+}
+
+.target {
+  width: 20%;
+}
+
+/* Its own share too: the empty row's one cell spans 1000 columns, which would otherwise share this one's */
+.details {
+  width: 34%;
+}
+</style>

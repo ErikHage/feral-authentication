@@ -22,7 +22,7 @@ export function createAuditLogPageDriver(page) {
         ...createRoutedPageDriver(page, {
             name: 'the audit log',
             path: 'admin/audit-log',
-            marker: main => main.getByText('Audit Log', { exact: true }),
+            marker: main => main.getByRole('table', { name: 'Audit events, newest first' }),
         }),
 
         async filterByAction(action) {

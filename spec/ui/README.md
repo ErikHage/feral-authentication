@@ -76,6 +76,8 @@ helpers/ui/drivers/assertions.js the only importer of expect
 
 The world remembers each one under its alias, so later steps can name it. When the test ends, pass or fail, the world deletes everything it named, newest first, over the API, as the admin. Deleting a user, role or application deletes its grants with it, so nothing a test granted stays behind, even a grant to the admin. Deleting a role or a permission takes the permission off the role. A role or a permission goes before its application, which the service refuses to delete while it has either: it was added later, so newest first does that. The service has no list of every permission, so cleanup reads each application's to find one. Cleanup finds an application by its URL, which no test changes, so one a test renamed is still found. Key pairs go last: the service refuses to delete one an application still uses. A spec never cleans up for itself.
 
+The audit events of what a test added stay when it is deleted. So the preflight, and a teardown after the last test, delete every audit event of the `ui` fixtures through the service's `DELETE /test-cleanup/audit-events?prefix=ui`. The service has that route only when its `.env` sets `ENABLE_TEST_CLEANUP=true` and `DEPLOYMENT_ENVIRONMENT=dev`. Without it the preflight stops the run, and a failed teardown fails it.
+
 Anything a failed cleanup leaves behind has a `ui-` name:
 
 ```sql

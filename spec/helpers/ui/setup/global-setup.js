@@ -4,12 +4,13 @@ import { chromium } from '@playwright/test';
 import { admin, appUrl, authServiceUrl, envFileHint } from './config';
 import { createLoginPageDriver } from '../drivers/login-page-driver';
 import { describeBlocked, guardNetwork, wiringHint } from '../support/network-guard';
-import { listUsers, login, ping, probeApp } from '../support/service-client';
+import { deleteTestAuditEvents, listUsers, login, ping, probeApp } from '../support/service-client';
 
 /**
  * Preflight: checks the service, the admin login and the app once, before
  * any test runs, and turns each way the suite can be misconfigured into a
- * message naming the fix, rather than a wall of identical timeouts.
+ * message naming the fix, rather than a wall of identical timeouts. Returns
+ * the teardown, which deletes the audit events the tests left.
  *
  * The suite never starts anything; ./start-feral-authentication.sh does.
  */
@@ -18,6 +19,24 @@ const startHint = 'Start both with ./start-feral-authentication.sh (the service 
     + 'or point UI_APP_URL / UI_AUTH_SERVICE_URL at running ones.';
 
 const describe = reply => reply.error || `status ${reply.status}`;
+
+// The world names all a test adds ui-<alias>-… or ui_<alias>_…
+const fixturePrefix = 'ui';
+
+/**
+ * Deletes the audit events of everything the tests added, which the world's
+ * cleanup can't: the service keeps events when what they are about is deleted.
+ */
+async function cleanUpAuditEvents() {
+    const loggedIn = await login(admin.username, admin.password);
+    const reply = await deleteTestAuditEvents(loggedIn.body?.token, fixturePrefix);
+
+    if (reply.status !== 200) {
+        throw new Error(`deleting the audit events of the ${fixturePrefix} fixtures failed (${describe(reply)}). `
+            + 'The service has DELETE /test-cleanup/audit-events only when its .env sets '
+            + 'ENABLE_TEST_CLEANUP=true and DEPLOYMENT_ENVIRONMENT=dev. Set both, and restart it.');
+    }
+}
 
 export default async function globalSetup() {
     if (!admin.username || !admin.password) {
@@ -57,6 +76,11 @@ export default async function globalSetup() {
     }
 
     await checkAppCallsTheService();
+
+    // Also clears those of a run that stopped before its teardown
+    await cleanUpAuditEvents();
+
+    return cleanUpAuditEvents;
 }
 
 /**

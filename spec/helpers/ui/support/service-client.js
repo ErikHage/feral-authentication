@@ -78,6 +78,10 @@ export const listKeys = token => call('GET', '/keys', { token });
 /** Refused with 409 while an application signs with the key, or was rotated off it. */
 export const deleteKey = (token, keyId) => call('DELETE', `/keys/${keyId}`, { token });
 
+// Only there when the service's .env sets ENABLE_TEST_CLEANUP=true
+export const deleteTestAuditEvents = (token, prefix) => call(
+    'DELETE', `/test-cleanup/audit-events?prefix=${encodeURIComponent(prefix)}`, { token });
+
 /**
  * Redeems an authorization code, as the application it was issued to would:
  * `body.access_token` on success. The token's session is ended by `logout`.
