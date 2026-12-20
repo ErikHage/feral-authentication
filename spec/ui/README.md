@@ -21,7 +21,7 @@ A preflight runs before any test. It checks that the service answers, that the a
 
 ## Safety: local services only
 
-The suite adds users, keys, applications and roles, and grants users the `admin` role. It must never run against the live service. Logging in as a local-only admin means a stray run fails at login, and three guards stop it before then:
+The suite adds users, keys, applications, roles and permissions, and grants users the `admin` role. It must never run against the live service. Logging in as a local-only admin means a stray run fails at login, and three guards stop it before then:
 
 1. **Local URLs only.** `setup/config.js` refuses a `UI_APP_URL` or `UI_AUTH_SERVICE_URL` whose host isn't `localhost`, `127.0.0.1` or `[::1]`.
 2. **The preflight checks where the app logs in.** The app in the browser calls whichever service it was built with, not `UI_AUTH_SERVICE_URL`. A production build (`vite build`, `vite preview`, `npm run serve`) reads `.env.production`, which names the live service. So the preflight logs in through the page, as a user who doesn't exist, and stops the run unless the request went to `UI_AUTH_SERVICE_URL`.
@@ -72,8 +72,9 @@ helpers/ui/drivers/assertions.js the only importer of expect
 - `keysAdminPage.generateExpiredKey('key: old', 'algorithm: RS256')` does the same with an expiration in 2020, for the pages' Expired mark. The service takes a past expiration. It's a step of its own, so a test says out loud that its key has expired.
 - `applicationsAdminPage.addApplication('application: game', 'key: signing')` adds an application named `ui-game-<random>`. Its URL is made up (`https://ui-game-<random>.example.test/`). The applications page and authorize page drivers answer for it, so the browser can land there. Add `'redirect: callback'` to give it a redirect URI, `https://ui-game-<random>.example.test/callback`, which turns sign-in with PKCE on.
 - `applicationDetailsPage.addRole('application: game', 'role: player')` adds a role to the application whose details are shown, named `ui_player_<random>`. A role name is lower case letters, digits and underscores, so the alias must be too.
+- `applicationDetailsPage.addPermission('application: game', 'permission: play')` adds a permission to the application whose details are shown, named `ui_play:things_<random>`: an action and a resource. The alias starts the action, so it must be written as a role name is.
 
-The world remembers each one under its alias, so later steps can name it. When the test ends, pass or fail, the world deletes everything it named, newest first, over the API, as the admin. Deleting a user, role or application deletes its grants with it, so nothing a test granted stays behind, even a grant to the admin. A role goes before its application, which the service refuses to delete while it has roles: the role was added later, so newest first does that. Cleanup finds an application by its URL, which no test changes, so one a test renamed is still found. Key pairs go last: the service refuses to delete one an application still uses. A spec never cleans up for itself.
+The world remembers each one under its alias, so later steps can name it. When the test ends, pass or fail, the world deletes everything it named, newest first, over the API, as the admin. Deleting a user, role or application deletes its grants with it, so nothing a test granted stays behind, even a grant to the admin. Deleting a role or a permission takes the permission off the role. A role or a permission goes before its application, which the service refuses to delete while it has either: it was added later, so newest first does that. The service has no list of every permission, so cleanup reads each application's to find one. Cleanup finds an application by its URL, which no test changes, so one a test renamed is still found. Key pairs go last: the service refuses to delete one an application still uses. A spec never cleans up for itself.
 
 Anything a failed cleanup leaves behind has a `ui-` name:
 
@@ -81,6 +82,7 @@ Anything a failed cleanup leaves behind has a `ui-` name:
 SELECT key_id, key_name, date_created FROM key_pairs WHERE key_name LIKE 'ui-%';
 SELECT application_id, application_name, date_created FROM applications WHERE application_name LIKE 'ui-%';
 SELECT role_id, application_id, role_name FROM roles WHERE role_name LIKE 'ui\_%';
+SELECT permission_id, application_id, permission_name FROM permissions WHERE permission_name LIKE 'ui\_%';
 ```
 
 Steps that only use a role or an application can name existing ones: `'application: Feral Authentication'` (its listed name), and a role by its name with the application it belongs to, `'role: admin', 'application: Feral Authentication'`.

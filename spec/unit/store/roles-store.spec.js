@@ -86,13 +86,13 @@ describe('useRolesStore', () => {
     });
 
     describe('addRole', () => {
-        it('adds the role to the application, names it, and resolves to true', async () => {
-            rolesApi.addRole.mockResolvedValue({});
+        it('adds the role to the application, names it, and resolves to the role added', async () => {
+            rolesApi.addRole.mockResolvedValue({ ...role, applicationId: 'app-1' });
 
             const saved = await store.addRole('app-1', role);
 
             expect(rolesApi.addRole).toHaveBeenCalledWith('a-token', 'app-1', role);
-            expect(saved).toBe(true);
+            expect(saved).toEqual({ ...role, applicationId: 'app-1' });
             expect(lastMessage()).toEqual({ color: 'success', text: 'Role users_read added' });
         });
 
@@ -101,7 +101,7 @@ describe('useRolesStore', () => {
 
             const saved = await store.addRole('app-1', role);
 
-            expect(saved).toBe(false);
+            expect(saved).toBeNull();
             expect(lastMessage()).toEqual({
                 color: 'error',
                 text: "Couldn't add the role users_read: a role name is lower case letters, digits and underscores, starting with a letter",

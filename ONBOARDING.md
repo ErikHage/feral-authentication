@@ -13,7 +13,8 @@ the sign-in itself from there.
   `x-feral-auth-token` header. A token lasts 15 minutes, and the client refreshes it with a
   refresh token, so a sign-in lasts up to 30 days.
 - **In the backend:** the token's claims, checked with the application's public keys: who the user
-  is (`userId`, `username`), and their roles in your application (`roles`).
+  is (`userId`, `username`), their roles in your application (`roles`), and the permissions
+  those roles hold (`permissions`).
 
 ## 1. Register the application
 
@@ -32,8 +33,11 @@ Sign in to the feral-authentication app as an admin, and open **Admin**.
    - **Key:** the key from step 1.
 3. Open the application, and copy its **Application Id**. This is the OAuth `client_id`, and the
    id that every part of the application is configured with.
-4. **Roles** (optional), on the same page: add the roles that your backend checks, such as
-   `editor`. A name is lowercase letters, digits and `_`, starting with a letter.
+4. **Roles and permissions** (optional), on the same page: add the roles that your backend
+   checks, such as `editor`. A role name is lowercase letters, digits and `_`, starting with a
+   letter. To check finer grants, add permissions, such as `edit:articles`, and choose which
+   ones each role holds. A permission name is an action and a resource, each written as a role
+   name is, and it can't be changed once made: your backend checks it by name.
 
 Each environment's feral has its own database, and each database makes its own ids. Register
 the application in each environment, and keep its id in configuration, per environment, even
@@ -47,7 +51,8 @@ if your backend uses roles.
 A user without access can't sign in to the application: feral sends them back with
 `access_denied`. Removing their access ends their sign-ins in the application, and suspending a
 user ends all their sign-ins: the client's next refresh is refused. Removing a role ends their
-sessions, and the next refresh gets a token with the new roles.
+sessions, and so does taking a permission off one of their roles or deleting it: the next
+refresh gets a token with the new roles and permissions.
 
 **Admin → Users → Sessions** shows a user's sign-ins: the browser and system each came from,
 when it started, and when it ends. **End** signs the user out of that one: the client's next
@@ -158,7 +163,7 @@ const verifier = createVerifier({
 });
 
 app.use(createAuthMiddleware({ verifier }));
-// req.actor holds the claims: userId, username, roles, ...
+// req.actor holds the claims: userId, username, roles, permissions, ...
 ```
 
 The verifier checks signatures locally, with the application's public keys, so it costs no

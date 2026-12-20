@@ -1,15 +1,22 @@
 import {
-    expectCount, expectDisabled, expectEnabled, expectMessageShown, expectText, expectUrl, expectValue, expectVisible,
+    expectCount, expectDisabled, expectEnabled, expectMessageShown, expectSelected, expectText, expectUrl, expectValue,
+    expectVisible,
 } from './assertions';
 import { createDataTable } from './data-table';
 import { messageSaying } from './messages';
-import { chooseKey, selectField } from './select';
+import { chooseKey, chooseOption, selectField } from './select';
 import { urlOf } from './urls';
 
 /**
  * An application's details page, as Playwright sees it. Its path holds the
  * application's id, so it's reached from the applications page, not opened.
- * Under the details, its roles are a table whose rows are found by name.
+ * Under the details, its roles and its permissions are tables whose rows
+ * are found by name. A permission's name has a colon and a role's can't, so
+ * one never finds the other's row.
+ *
+ * The page has two tabs: Config, with the application and its keys, and
+ * Authorization, with its roles and permissions. Each step that starts
+ * from the page opens its tab first, as a person would, so a spec needn't.
  */
 export function createApplicationDetailsPageDriver(page) {
     const main = page.getByRole('main');
@@ -31,7 +38,12 @@ export function createApplicationDetailsPageDriver(page) {
     const expiredChipOf = keyName => rowOfKey(keyName).getByText('Expired', { exact: true });
 
     const roles = createDataTable(page);
-    const addRoleButton = main.getByRole('button', { name: 'Add', exact: true });
+    const permissions = createDataTable(page);
+    // Both read Add; each is named for what it adds
+    const addRoleButton = main.getByRole('button', { name: 'Add Role', exact: true });
+    const addPermissionButton = main.getByRole('button', { name: 'Add Permission', exact: true });
+    // A role's permissions are chips, which have no role of their own, so by class
+    const permissionChipsOf = roleName => roles.row(roleName).getByRole('cell').nth(2).locator('.fr-chip');
 
     // Dialogs open outside main
     const rotateDialog = page.getByRole('dialog').filter({ hasText: 'Choose New Key' });
@@ -39,6 +51,32 @@ export function createApplicationDetailsPageDriver(page) {
     const roleSaveButton = roleDialog.getByRole('button', { name: 'Save' });
     const roleNameField = roleDialog.getByRole('textbox', { name: 'Name', exact: true });
     const deleteRoleDialog = page.getByRole('dialog').filter({ hasText: 'Delete Role' });
+    const rolePermissions = selectField(page, roleDialog, 'Permissions');
+    const permissionDialog = page.getByRole('dialog').filter({ hasText: /Add Permission|Edit Permission/ });
+    const permissionSaveButton = permissionDialog.getByRole('button', { name: 'Save' });
+    const permissionNameField = permissionDialog.getByRole('textbox', { name: 'Name', exact: true });
+    const permissionDescriptionField = permissionDialog.getByRole('textbox', { name: 'Description', exact: true });
+    const deletePermissionDialog = page.getByRole('dialog').filter({ hasText: 'Delete Permission' });
+
+    async function fillPermission({ name, description }) {
+        await permissionNameField.fill(name);
+        await permissionDescriptionField.fill(description);
+    }
+
+    // An option reads the permission's name, then its description, so finding
+    // it is also the check that the select shows the description. A click
+    // picks or unpicks it, and the menu stays open for the next, so Escape
+    // closes it, and leaves the dialog open
+    async function togglePermission({ name, description }) {
+        await chooseOption(page, rolePermissions, `${name} ${description}`, { atEnd: true });
+        await page.keyboard.press('Escape');
+        await expectVisible(roleDialog, `choosing the permission ${name}`);
+    }
+
+    async function editRole(name) {
+        await roles.showRow(name, `editing the role ${name}`);
+        await roles.action(name, `Edit ${name}`).click();
+    }
 
     async function fillRole({ name, description }) {
         await roleNameField.fill(name);
@@ -49,12 +87,21 @@ export function createApplicationDetailsPageDriver(page) {
     const openRotateDialog = () => main.getByRole('button', { name: 'Rotate Key' }).click();
     const chooseNewKey = key => chooseKey(page, selectField(page, rotateDialog, 'Key'), key);
 
-    return {
+    // Opens the tab, unless it is open already: a click on the open one changes nothing
+    async function showTab(name) {
+        const tab = main.getByRole('tab', { name, exact: true });
+        if (await tab.getAttribute('aria-selected') !== 'true') {
+            await tab.click();
+        }
+        await expectSelected(tab, `opening the ${name} tab`);
+    }
+
+    const steps = {
         /** Each key by its name, as a link; the Previous Key row shows only after a rotation. */
         async showsApplication({ applicationName, applicationUrl }, key, previousKey) {
             const what = `showing the details of ${applicationName}`;
 
-            await expectUrl(page, new RegExp(`^${urlOf('admin/applications/')}[0-9a-f-]{36}$`), what);
+            await expectUrl(page, new RegExp(`^${urlOf('admin/applications/')}[0-9a-f-]{36}(\\?tab=\\w+)?$`), what);
             await expectVisible(heading, what);
             await expectValue(field('Application Name'), applicationName, what);
             await expectValue(field('Application Landing Page'), applicationUrl, what);
@@ -131,11 +178,12 @@ export function createApplicationDetailsPageDriver(page) {
             await expectDisabled(roleSaveButton, what);
         },
 
+        /** A role just added, so holding no permissions. */
         async listsRole({ name, description }) {
             const what = `listing the role ${name}`;
 
             await roles.showRow(name, what);
-            await expectText(roles.detailsIn(name), [name, description], what);
+            await expectText(roles.detailsIn(name), [name, description, ''], what);
         },
 
         /** The role is still listed, once. */
@@ -148,8 +196,7 @@ export function createApplicationDetailsPageDriver(page) {
         },
 
         async changeRoleDescription({ name }, description) {
-            await roles.showRow(name, `editing the role ${name}`);
-            await roles.action(name, `Edit ${name}`).click();
+            await editRole(name);
             await roleDialog.getByRole('textbox', { name: 'Description', exact: true }).fill(description);
             await roleSaveButton.click();
         },
@@ -158,7 +205,123 @@ export function createApplicationDetailsPageDriver(page) {
             const what = `changing the description of ${name}`;
 
             await expectMessageShown(messageSaying(page, `Role ${name} saved`), what);
-            await expectText(roles.detailsIn(name), [name, description], what);
+            await expectText(roles.detailsIn(name), [name, description, ''], what);
+        },
+
+        async addRoleHolding(role, permission) {
+            await addRoleButton.click();
+            await fillRole(role);
+            await togglePermission(permission);
+            await roleSaveButton.click();
+        },
+
+        async givePermissionToRole({ name }, permission) {
+            await editRole(name);
+            await togglePermission(permission);
+            await roleSaveButton.click();
+        },
+
+        /** The Edit Role dialog says whose sessions taking a permission off ends. */
+        async takePermissionOffRole({ name }, permission, applicationName) {
+            await editRole(name);
+            await expectVisible(roleDialog.getByText(
+                `Taking a permission off ends the sessions in ${applicationName} of everyone who holds this role`,
+                { exact: true }), `taking ${permission.name} off the role ${name}`);
+            await togglePermission(permission);
+            await roleSaveButton.click();
+        },
+
+        /**
+         * The role's row shows these permission names, in order: the first
+         * three, then "+N more", whose tooltip, on hover, names the rest.
+         */
+        async roleHolds({ name }, permissionNames) {
+            const what = `the role ${name} holding ${permissionNames.join(', ') || 'no permissions'}`;
+            const shown = permissionNames.slice(0, 3);
+            const more = permissionNames.slice(3);
+
+            await roles.showRow(name, what);
+            await expectText(permissionChipsOf(name),
+                more.length === 0 ? shown : [...shown, `+${more.length} more`], what);
+            if (more.length > 0) {
+                // Every row icon has a tooltip too, so this one is found as the chip names it
+                const moreChip = permissionChipsOf(name).last();
+                await moreChip.hover();
+                const tooltip = page.locator(`[id="${await moreChip.getAttribute('aria-describedby')}"]`);
+                await expectText(tooltip, more.join(', '), what);
+            }
+        },
+
+        async addPermission(permission) {
+            await addPermissionButton.click();
+            await fillPermission(permission);
+            await permissionSaveButton.click();
+        },
+
+        async openAddPermissionDialog() {
+            await addPermissionButton.click();
+        },
+
+        /** In the open Add Permission dialog: typed, not saved. */
+        fillPermission,
+
+        /** The name field says what a permission name may be, and Save is disabled. */
+        async refusesThePermissionName(name) {
+            const what = `naming a permission ${name}`;
+
+            await expectVisible(permissionDialog.getByText('An action and a resource, such as read:invoices: '
+                + 'each lower case letters, digits and underscores, starting with a letter'), what);
+            await expectDisabled(permissionSaveButton, what);
+        },
+
+        async listsPermission({ name, description }) {
+            const what = `listing the permission ${name}`;
+
+            await permissions.showRow(name, what);
+            await expectText(permissions.detailsIn(name), [name, description], what);
+        },
+
+        /** The permission is still listed, once. */
+        async saysThePermissionNameIsTaken({ name }) {
+            const what = `adding the permission ${name} a second time`;
+
+            await expectMessageShown(messageSaying(page,
+                `Couldn't add the permission ${name}: the application has a permission of that name already`), what);
+            await expectCount(permissions.row(name), 1, what);
+        },
+
+        /** The Edit Permission dialog shows the name as text, with no field to change it. */
+        async changePermissionDescription({ name }, description) {
+            const what = `editing the permission ${name}`;
+
+            await permissions.showRow(name, what);
+            await permissions.action(name, `Edit ${name}`).click();
+            await expectText(permissionDialog.getByRole('group', { name: 'Name', exact: true }), name, what);
+            await expectCount(permissionNameField, 0, what);
+            await permissionDescriptionField.fill(description);
+            await permissionSaveButton.click();
+        },
+
+        async savesThePermissionDescription({ name }, description) {
+            const what = `changing the description of ${name}`;
+
+            await expectMessageShown(messageSaying(page, `Permission ${name} saved`), what);
+            await expectText(permissions.detailsIn(name), [name, description], what);
+        },
+
+        async deletePermission({ name }, applicationName) {
+            await permissions.showRow(name, `deleting the permission ${name}`);
+            await permissions.action(name, `Delete ${name}`).click();
+            await expectText(deletePermissionDialog.getByText(/^Delete the permission/),
+                `Delete the permission ${name}? Every role that holds it loses it, and the sessions in `
+                + `${applicationName} of everyone who holds those roles end now. This cannot be undone.`,
+                `confirming the deletion of ${name}`);
+            await deletePermissionDialog.getByRole('button', { name: 'Delete' }).click();
+        },
+
+        /** After `deletePermission`: the row was there, so waiting for it to go is safe. */
+        async noLongerListsPermission({ name }) {
+            await expectCount(permissions.row(name), 0, `deleting the permission ${name}`);
         },
 
         async deleteRole({ name }, applicationName) {
@@ -214,4 +377,20 @@ export function createApplicationDetailsPageDriver(page) {
             await expectValue(field('Application Name'), newName, what);
         },
     };
+
+    const onTab = (name, step) => async (...args) => {
+        await showTab(name);
+        return step(...args);
+    };
+    for (const step of ['showsApplication', 'openKey', 'marksTheKeyExpired', 'doesNotMarkTheKeyExpired', 'rotateKey',
+        'openRotateDialog', 'changeName']) {
+        steps[step] = onTab('Config', steps[step]);
+    }
+    for (const step of ['addRole', 'openAddRoleDialog', 'listsRole', 'changeRoleDescription', 'deleteRole',
+        'protectsTheAdminRole', 'addRoleHolding', 'givePermissionToRole', 'takePermissionOffRole', 'roleHolds',
+        'addPermission', 'openAddPermissionDialog', 'listsPermission', 'changePermissionDescription',
+        'deletePermission']) {
+        steps[step] = onTab('Authorization', steps[step]);
+    }
+    return steps;
 }

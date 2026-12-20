@@ -4,10 +4,10 @@ import { mountWithPlugins } from '../../../helpers/mount';
 import { buttonLabelled, fieldLabelled, fieldLabels, inputLabelled, typeInto } from '../../../helpers/fields';
 import { dialogTitled, findDialog } from '../../../helpers/dialogs';
 import { chipsOf, detailOf, detailsOf, groupOf } from '../../../helpers/details';
-import { rowWith, tableHeaders, tableRows } from '../../../helpers/tables';
+import { rowWith, tableHeaders, tableRows, tableTitled } from '../../../helpers/tables';
 import { routerAt } from '../../../helpers/routers';
 import ApplicationDetails from '@/views/admin/ApplicationDetails.vue';
-import { useApplicationsStore, useKeysStore, useRolesStore } from '@/store';
+import { useApplicationsStore, useKeysStore, usePermissionsStore, useRolesStore } from '@/store';
 
 const keys = [
     { keyId: 'key-1', keyName: 'first', algorithm: 'RS256', expiration: '2020-01-01T00:00:00.000Z' },
@@ -23,16 +23,26 @@ const neverRotated = {
     redirectUri: 'https://harvest.test/callback', keyPairId: 'key-1', previousKeyPairId: null,
     isAuthenticationService: false,
 };
-const admin = { roleId: 'role-1', applicationId: 'app-1', name: 'admin', description: 'Administers this service' };
-const usersRead = { roleId: 'role-2', applicationId: 'app-1', name: 'users_read', description: 'Reads users' };
+const readUsers = { permissionId: 'perm-1', applicationId: 'app-1', name: 'read:users', description: 'Lists users' };
+const writeUsers = { permissionId: 'perm-2', applicationId: 'app-1', name: 'write:users', description: 'Changes users' };
+const held = ({ permissionId, name, description }) => ({ permissionId, name, description });
+const admin = {
+    roleId: 'role-1', applicationId: 'app-1', name: 'admin', description: 'Administers this service',
+    permissions: [held(readUsers), held(writeUsers)],
+};
+const usersRead = {
+    roleId: 'role-2', applicationId: 'app-1', name: 'users_read', description: 'Reads users', permissions: [],
+};
 
-async function mountDetails(applicationId = 'app-1', { state = {}, listedKeys = keys } = {}) {
+// `tab` puts ?tab= in the url, as choosing a tab does; without it the page opens on Config
+async function mountDetails(applicationId = 'app-1', { state = {}, listedKeys = keys, tab } = {}) {
     // Copies, so a test that changes a stored application can't change the next one's
     const pinia = createTestingPinia({
         initialState: {
             application: { applications: [{ ...rotated }, { ...neverRotated }], ...state },
             key: { availableKeys: listedKeys },
             role: { roles: [admin, usersRead] },
+            permission: { permissions: [readUsers, writeUsers] },
         },
     });
     const applicationsStore = useApplicationsStore(pinia);
@@ -42,17 +52,38 @@ async function mountDetails(applicationId = 'app-1', { state = {}, listedKeys = 
         };
     });
 
+    const router = await routerAt('/admin/applications/:id',
+        `/admin/applications/${applicationId}${tab === undefined ? '' : `?tab=${tab}`}`);
     const wrapper = mountWithPlugins(ApplicationDetails, {
         attachTo: document.body,
-        global: { plugins: [pinia, await routerAt('/admin/applications/:id', `/admin/applications/${applicationId}`)] },
+        global: { plugins: [pinia, router] },
     });
     await flushPromises();
 
-    return { wrapper, applicationsStore, keysStore: useKeysStore(pinia), rolesStore: useRolesStore(pinia) };
+    return {
+        wrapper, router, applicationsStore, keysStore: useKeysStore(pinia), rolesStore: useRolesStore(pinia),
+        permissionsStore: usePermissionsStore(pinia),
+    };
 }
 
 async function click(target) {
     await target.trigger('click');
+    await flushPromises();
+}
+
+// The FrSelect labelled `label`. Its menu renders outside the dialog, so a
+// choice is made as the select reports one, through its v-model
+function selectLabelled(wrapper, label) {
+    const select = wrapper.findAllComponents({ name: 'FrSelect' }).find(each => each.props('label') === label);
+
+    if (!select) {
+        throw new Error(`no select labelled "${label}"`);
+    }
+    return select;
+}
+
+async function chooseInSelect(wrapper, label, values) {
+    selectLabelled(wrapper, label).vm.$emit('update:modelValue', values);
     await flushPromises();
 }
 
@@ -65,19 +96,21 @@ describe('ApplicationDetails', () => {
         vi.restoreAllMocks();
     });
 
-    it("loads the keys and applications, then selects the one in the url and loads its roles", async () => {
-        const { applicationsStore, keysStore, rolesStore } = await mountDetails('app-2');
+    it("loads the keys and applications, then selects the one in the url and loads its roles and permissions", async () => {
+        const { applicationsStore, keysStore, rolesStore, permissionsStore } = await mountDetails('app-2');
 
         expect(keysStore.fetchKeys).toHaveBeenCalledTimes(1);
         expect(applicationsStore.fetchApplications).toHaveBeenCalledTimes(1);
         expect(applicationsStore.selectApplication).toHaveBeenCalledWith('app-2');
         expect(rolesStore.fetchRolesOfApplication).toHaveBeenCalledWith('app-2');
+        expect(permissionsStore.fetchPermissionsOfApplication).toHaveBeenCalledWith('app-2');
     });
 
-    it('loads no roles for an unknown application', async () => {
-        const { rolesStore } = await mountDetails('app-9');
+    it('loads no roles or permissions for an unknown application', async () => {
+        const { rolesStore, permissionsStore } = await mountDetails('app-9');
 
         expect(rolesStore.fetchRolesOfApplication).not.toHaveBeenCalled();
+        expect(permissionsStore.fetchPermissionsOfApplication).not.toHaveBeenCalled();
     });
 
     it('shows its id as text, and its name, landing page and redirect URI as fields to edit', async () => {
@@ -272,48 +305,140 @@ describe('ApplicationDetails', () => {
         });
     });
 
+    describe('tabs', () => {
+        const tabNames = wrapper => wrapper.findAll('[role="tab"]').map(each => each.text());
+        const selectedTab = wrapper => wrapper.find('[role="tab"][aria-selected="true"]').text();
+
+        it('opens on Config, with the application and its keys, and no roles or permissions', async () => {
+            const { wrapper } = await mountDetails();
+
+            expect(tabNames(wrapper)).toEqual(['Config', 'Authorization']);
+            expect(selectedTab(wrapper)).toBe('Config');
+            expect(inputLabelled(wrapper, 'Application Name').element.value).toBe('Feral');
+            expect(wrapper.findAllComponents({ name: 'FrDataTable' })).toHaveLength(0);
+        });
+
+        it('shows the roles and permissions on Authorization, and not the application', async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'authorization' });
+
+            expect(selectedTab(wrapper)).toBe('Authorization');
+            expect(wrapper.findAllComponents({ name: 'FrDataTable' }).map(table => table.props('title')))
+                .toEqual(['Roles', 'Permissions']);
+            expect(() => inputLabelled(wrapper, 'Application Name')).toThrow();
+        });
+
+        it('keeps the tab chosen in the url', async () => {
+            const { wrapper, router } = await mountDetails();
+
+            await click(wrapper.findAll('[role="tab"]').find(each => each.text() === 'Authorization'));
+
+            // The router settles a navigation a tick after the click
+            await vi.waitFor(() => expect(router.currentRoute.value.query).toEqual({ tab: 'authorization' }));
+            expect(selectedTab(wrapper)).toBe('Authorization');
+        });
+
+        it('opens on Config for a tab it has no such tab for', async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'billing' });
+
+            expect(selectedTab(wrapper)).toBe('Config');
+        });
+    });
+
     describe('roles', () => {
         async function openAddRole(wrapper) {
-            await click(buttonLabelled(wrapper, 'Add'));
+            await click(buttonLabelled(tableTitled(wrapper, 'Roles'), 'Add'));
             return dialogTitled('Add Role');
         }
 
-        it("lists the application's roles", async () => {
-            const { wrapper } = await mountDetails();
+        it("lists the application's roles, each with its permissions", async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'authorization' });
+            const roles = tableTitled(wrapper, 'Roles');
 
-            expect(tableHeaders(wrapper)).toEqual(['Name', 'Description', 'Actions']);
-            expect(tableRows(wrapper)).toEqual([
-                ['admin', 'Administers this service', ''],
-                ['users_read', 'Reads users', ''],
+            expect(tableHeaders(roles)).toEqual(['Name', 'Description', 'Permissions', 'Actions']);
+            // A cell's text runs its chips together, so they are read one by one too
+            expect(tableRows(roles)).toEqual([
+                ['admin', 'Administers this service', 'read:userswrite:users', ''],
+                ['users_read', 'Reads users', '', ''],
             ]);
+            expect(rowWith(roles, 'admin').findAll('.fr-chip').map(chip => chip.text()))
+                .toEqual(['read:users', 'write:users']);
+        });
+
+        describe('a role with many permissions', () => {
+            const permissionsNamed = (...names) => names.map((name, i) => (
+                { permissionId: `perm-${name}`, name, description: `Permission ${i}` }));
+            const chipsIn = row => row.findAll('.fr-chip').map(chip => chip.text());
+
+            async function withRole(rolesStore, permissions) {
+                rolesStore.roles = [{ ...usersRead, permissions }];
+                await flushPromises();
+            }
+
+            it('shows the first three, and how many more, with the rest in a tooltip', async () => {
+                const { wrapper, rolesStore } = await mountDetails('app-1', { tab: 'authorization' });
+                await withRole(rolesStore, permissionsNamed('a:one', 'b:two', 'c:three', 'd:four', 'e:five'));
+                const row = rowWith(tableTitled(wrapper, 'Roles'), 'users_read');
+
+                expect(chipsIn(row)).toEqual(['a:one', 'b:two', 'c:three', '+2 more']);
+                const tooltip = row.findComponent({ name: 'FrTooltip' });
+                expect(tooltip.props('text')).toBe('d:four, e:five');
+                // So the tooltip opens from the keyboard too
+                expect(tooltip.find('.fr-chip').attributes('tabindex')).toBe('0');
+            });
+
+            it('shows three as they are, with no more to tell', async () => {
+                const { wrapper, rolesStore } = await mountDetails('app-1', { tab: 'authorization' });
+                await withRole(rolesStore, permissionsNamed('a:one', 'b:two', 'c:three'));
+                const row = rowWith(tableTitled(wrapper, 'Roles'), 'users_read');
+
+                expect(chipsIn(row)).toEqual(['a:one', 'b:two', 'c:three']);
+                expect(row.findAllComponents({ name: 'FrTooltip' }).filter(each => each.find('.fr-chip').exists()))
+                    .toHaveLength(0);
+            });
         });
 
         it("shows why the roles couldn't be loaded", async () => {
-            const { wrapper } = await mountDetails('app-1', {});
+            const { wrapper } = await mountDetails('app-1', { tab: 'authorization' });
             useRolesStore().rolesLoadError = "Couldn't load the roles: the service failed (500)";
             await flushPromises();
 
             expect(wrapper.findComponent({ name: 'FrAlert' }).text()).toContain("Couldn't load the roles: the service failed (500)");
         });
 
-        it('adds a role to the application, closes and reloads the roles', async () => {
-            const { wrapper, rolesStore } = await mountDetails();
-            rolesStore.addRole.mockResolvedValue(true);
+        it('adds a role to the application, gives it the permissions chosen, closes and reloads the roles', async () => {
+            const { wrapper, rolesStore, permissionsStore } = await mountDetails('app-1', { tab: 'authorization' });
+            const added = { roleId: 'role-3', applicationId: 'app-1', name: 'users_write', description: 'Changes users' };
+            rolesStore.addRole.mockResolvedValue(added);
             const dialog = await openAddRole(wrapper);
             await inputLabelled(dialog, 'Name').setValue('users_write');
             await inputLabelled(dialog, 'Description').setValue('Changes users');
-            await flushPromises();
+            await chooseInSelect(dialog, 'Permissions', ['perm-2']);
 
             await click(buttonLabelled(dialog, 'Save'));
 
-            expect(rolesStore.addRole).toHaveBeenCalledWith('app-1', { roleId: null, name: 'users_write', description: 'Changes users' });
+            expect(rolesStore.addRole).toHaveBeenCalledWith('app-1', {
+                roleId: null, name: 'users_write', description: 'Changes users', permissionIds: ['perm-2'],
+            });
+            expect(permissionsStore.setPermissionsOfRole).toHaveBeenCalledWith(added, [], ['perm-2']);
             expect(rolesStore.fetchRolesOfApplication).toHaveBeenCalledTimes(2);
             expect(findDialog('Add Role')).toBeUndefined();
         });
 
+        it('offers the application\'s permissions in the role dialog, each with its description', async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'authorization' });
+            const dialog = await openAddRole(wrapper);
+
+            const select = selectLabelled(dialog, 'Permissions');
+
+            expect(select.props('options')).toEqual([readUsers, writeUsers]);
+            expect(select.props('optionLabel')).toBe('name');
+            expect(select.props('optionDescription')).toBe('description');
+            expect(select.props('multiple')).toBe(true);
+        });
+
         it('keeps the dialog open, with what was typed, when the add fails', async () => {
-            const { wrapper, rolesStore } = await mountDetails();
-            rolesStore.addRole.mockResolvedValue(false);
+            const { wrapper, rolesStore, permissionsStore } = await mountDetails('app-1', { tab: 'authorization' });
+            rolesStore.addRole.mockResolvedValue(null);
             const dialog = await openAddRole(wrapper);
             await inputLabelled(dialog, 'Name').setValue('users_write');
             await inputLabelled(dialog, 'Description').setValue('Changes users');
@@ -322,13 +447,14 @@ describe('ApplicationDetails', () => {
             await click(buttonLabelled(dialog, 'Save'));
 
             expect(rolesStore.fetchRolesOfApplication).toHaveBeenCalledTimes(1);
+            expect(permissionsStore.setPermissionsOfRole).not.toHaveBeenCalled();
             expect(inputLabelled(dialogTitled('Add Role'), 'Name').element.value).toBe('users_write');
         });
 
         // Tokens carry the name, and applications compare it in code
         it.each(['Users', 'users-read', '1users', 'users read'])(
             'refuses the name %j, saying what a name may be', async name => {
-                const { wrapper, rolesStore } = await mountDetails();
+                const { wrapper, rolesStore } = await mountDetails('app-1', { tab: 'authorization' });
                 const dialog = await openAddRole(wrapper);
                 await inputLabelled(dialog, 'Name').setValue(name);
                 await inputLabelled(dialog, 'Description').setValue('Something');
@@ -342,7 +468,7 @@ describe('ApplicationDetails', () => {
             });
 
         it("edits a role's name and description", async () => {
-            const { wrapper, rolesStore } = await mountDetails();
+            const { wrapper, rolesStore } = await mountDetails('app-1', { tab: 'authorization' });
             rolesStore.updateRole.mockResolvedValue(true);
             await click(rowWith(wrapper, 'users_read').find('[aria-label="Edit users_read"]'));
             const dialog = dialogTitled('Edit Role');
@@ -352,12 +478,45 @@ describe('ApplicationDetails', () => {
 
             await click(buttonLabelled(dialog, 'Save'));
 
-            expect(rolesStore.updateRole).toHaveBeenCalledWith({ roleId: 'role-2', name: 'users_list', description: 'Reads users' });
+            expect(rolesStore.updateRole).toHaveBeenCalledWith({
+                roleId: 'role-2', name: 'users_list', description: 'Reads users', permissionIds: [],
+            });
             expect(findDialog('Edit Role')).toBeUndefined();
         });
 
+        it("changes a role's permissions from those it holds to those chosen, and says what taking one off ends", async () => {
+            const { wrapper, rolesStore, permissionsStore } = await mountDetails('app-1', { tab: 'authorization' });
+            rolesStore.updateRole.mockResolvedValue(true);
+            await click(rowWith(tableTitled(wrapper, 'Roles'), 'admin').find('[aria-label="Edit admin"]'));
+            const dialog = dialogTitled('Edit Role');
+            expect(selectLabelled(dialog, 'Permissions').props('modelValue')).toEqual(['perm-1', 'perm-2']);
+            expect(fieldLabelled(dialog, 'Permissions').text())
+                .toContain('Taking a permission off ends the sessions in Feral of everyone who holds this role');
+            await chooseInSelect(dialog, 'Permissions', ['perm-1']);
+
+            await click(buttonLabelled(dialog, 'Save'));
+
+            const saved = { roleId: 'role-1', name: 'admin', description: 'Administers this service', permissionIds: ['perm-1'] };
+            expect(rolesStore.updateRole).toHaveBeenCalledWith(saved);
+            expect(permissionsStore.setPermissionsOfRole).toHaveBeenCalledWith(saved, admin.permissions, ['perm-1']);
+            expect(rolesStore.fetchRolesOfApplication).toHaveBeenCalledTimes(2);
+        });
+
+        it("changes no permissions when the role isn't saved", async () => {
+            const { wrapper, rolesStore, permissionsStore } = await mountDetails('app-1', { tab: 'authorization' });
+            rolesStore.updateRole.mockResolvedValue(false);
+            await click(rowWith(tableTitled(wrapper, 'Roles'), 'admin').find('[aria-label="Edit admin"]'));
+            const dialog = dialogTitled('Edit Role');
+            await chooseInSelect(dialog, 'Permissions', []);
+
+            await click(buttonLabelled(dialog, 'Save'));
+
+            expect(permissionsStore.setPermissionsOfRole).not.toHaveBeenCalled();
+            expect(dialogTitled('Edit Role')).toBeDefined();
+        });
+
         it("keeps this service's admin role from being renamed or deleted", async () => {
-            const { wrapper } = await mountDetails();
+            const { wrapper } = await mountDetails('app-1', { tab: 'authorization' });
 
             expect(rowWith(wrapper, 'admin').find('[aria-label="Delete admin"]').attributes('disabled')).toBeDefined();
             await click(rowWith(wrapper, 'admin').find('[aria-label="Edit admin"]'));
@@ -369,7 +528,7 @@ describe('ApplicationDetails', () => {
         });
 
         it("lets another application's admin role be renamed and deleted", async () => {
-            const { wrapper } = await mountDetails('app-2');
+            const { wrapper } = await mountDetails('app-2', { tab: 'authorization' });
 
             expect(rowWith(wrapper, 'admin').find('[aria-label="Delete admin"]').attributes('disabled')).toBeUndefined();
             await click(rowWith(wrapper, 'admin').find('[aria-label="Edit admin"]'));
@@ -377,7 +536,7 @@ describe('ApplicationDetails', () => {
         });
 
         it('deletes a role once confirmed, then reloads the roles', async () => {
-            const { wrapper, rolesStore } = await mountDetails();
+            const { wrapper, rolesStore } = await mountDetails('app-1', { tab: 'authorization' });
             rolesStore.deleteRole.mockResolvedValue(true);
             await click(rowWith(wrapper, 'users_read').find('[aria-label="Delete users_read"]'));
             const dialog = dialogTitled('Delete Role');
@@ -390,13 +549,130 @@ describe('ApplicationDetails', () => {
         });
 
         it('deletes nothing when cancelled', async () => {
-            const { wrapper, rolesStore } = await mountDetails();
+            const { wrapper, rolesStore } = await mountDetails('app-1', { tab: 'authorization' });
             await click(rowWith(wrapper, 'users_read').find('[aria-label="Delete users_read"]'));
 
             await click(buttonLabelled(dialogTitled('Delete Role'), 'Cancel'));
 
             expect(rolesStore.deleteRole).not.toHaveBeenCalled();
             expect(findDialog('Delete Role')).toBeUndefined();
+        });
+    });
+
+    describe('permissions', () => {
+        async function openAddPermission(wrapper) {
+            await click(buttonLabelled(tableTitled(wrapper, 'Permissions'), 'Add'));
+            return dialogTitled('Add Permission');
+        }
+
+        it("lists the application's permissions", async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'authorization' });
+            const permissions = tableTitled(wrapper, 'Permissions');
+
+            expect(tableHeaders(permissions)).toEqual(['Name', 'Description', 'Actions']);
+            expect(tableRows(permissions)).toEqual([
+                ['read:users', 'Lists users', ''],
+                ['write:users', 'Changes users', ''],
+            ]);
+        });
+
+        it("shows why the permissions couldn't be loaded", async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'authorization' });
+            usePermissionsStore().permissionsLoadError = "Couldn't load the permissions: the service failed (500)";
+            await flushPromises();
+
+            expect(wrapper.findComponent({ name: 'FrAlert' }).text())
+                .toContain("Couldn't load the permissions: the service failed (500)");
+        });
+
+        it('adds a permission to the application, closes and reloads the permissions', async () => {
+            const { wrapper, permissionsStore } = await mountDetails('app-1', { tab: 'authorization' });
+            permissionsStore.addPermission.mockResolvedValue(true);
+            const dialog = await openAddPermission(wrapper);
+            await inputLabelled(dialog, 'Name').setValue('delete:users');
+            await inputLabelled(dialog, 'Description').setValue('Removes users');
+            await flushPromises();
+
+            await click(buttonLabelled(dialog, 'Save'));
+
+            expect(permissionsStore.addPermission).toHaveBeenCalledWith('app-1', {
+                permissionId: null, name: 'delete:users', description: 'Removes users',
+            });
+            expect(permissionsStore.fetchPermissionsOfApplication).toHaveBeenCalledTimes(2);
+            expect(findDialog('Add Permission')).toBeUndefined();
+        });
+
+        it('keeps the dialog open, with what was typed, when the add fails', async () => {
+            const { wrapper, permissionsStore } = await mountDetails('app-1', { tab: 'authorization' });
+            permissionsStore.addPermission.mockResolvedValue(false);
+            const dialog = await openAddPermission(wrapper);
+            await inputLabelled(dialog, 'Name').setValue('read:users');
+            await inputLabelled(dialog, 'Description').setValue('Lists users');
+            await flushPromises();
+
+            await click(buttonLabelled(dialog, 'Save'));
+
+            expect(permissionsStore.fetchPermissionsOfApplication).toHaveBeenCalledTimes(1);
+            expect(inputLabelled(dialogTitled('Add Permission'), 'Name').element.value).toBe('read:users');
+        });
+
+        // Tokens carry the name, and applications compare it in code
+        it.each(['users', 'Read:users', 'read:users:all', 'read:2fa', 'read-all:users', ':users'])(
+            'refuses the name %j, saying what a name may be', async name => {
+                const { wrapper, permissionsStore } = await mountDetails('app-1', { tab: 'authorization' });
+                const dialog = await openAddPermission(wrapper);
+                await inputLabelled(dialog, 'Name').setValue(name);
+                await inputLabelled(dialog, 'Description').setValue('Something');
+                await flushPromises();
+
+                await click(buttonLabelled(dialog, 'Save'));
+
+                expect(fieldLabelled(dialog, 'Name').text()).toContain('An action and a resource, such as read:invoices');
+                expect(permissionsStore.addPermission).not.toHaveBeenCalled();
+            });
+
+        it("shows a permission's name as text, which can't change, and saves its description", async () => {
+            const { wrapper, permissionsStore } = await mountDetails('app-1', { tab: 'authorization' });
+            permissionsStore.updatePermission.mockResolvedValue(true);
+            await click(rowWith(tableTitled(wrapper, 'Permissions'), 'read:users').find('[aria-label="Edit read:users"]'));
+            const dialog = dialogTitled('Edit Permission');
+            expect(detailOf(dialog, 'Name')).toBe('read:users');
+            expect(() => fieldLabelled(dialog, 'Name')).toThrow('no field labelled "Name"');
+            await inputLabelled(dialog, 'Description').setValue('Lists every user');
+            await flushPromises();
+
+            await click(buttonLabelled(dialog, 'Save'));
+
+            expect(permissionsStore.updatePermission).toHaveBeenCalledWith({
+                permissionId: 'perm-1', name: 'read:users', description: 'Lists every user',
+            });
+            expect(permissionsStore.fetchPermissionsOfApplication).toHaveBeenCalledTimes(2);
+            expect(findDialog('Edit Permission')).toBeUndefined();
+        });
+
+        it('deletes a permission once confirmed, saying what it ends, then reloads the permissions and roles', async () => {
+            const { wrapper, permissionsStore, rolesStore } = await mountDetails('app-1', { tab: 'authorization' });
+            permissionsStore.deletePermission.mockResolvedValue(true);
+            await click(rowWith(tableTitled(wrapper, 'Permissions'), 'read:users').find('[aria-label="Delete read:users"]'));
+            const dialog = dialogTitled('Delete Permission');
+            expect(dialog.text()).toContain('Delete the permission read:users? Every role that holds it loses it, '
+                + 'and the sessions in Feral of everyone who holds those roles end now. This cannot be undone.');
+
+            await click(buttonLabelled(dialog, 'Delete'));
+
+            expect(permissionsStore.deletePermission).toHaveBeenCalledWith(readUsers);
+            expect(permissionsStore.fetchPermissionsOfApplication).toHaveBeenCalledTimes(2);
+            expect(rolesStore.fetchRolesOfApplication).toHaveBeenCalledTimes(2);
+        });
+
+        it('deletes nothing when cancelled', async () => {
+            const { wrapper, permissionsStore } = await mountDetails('app-1', { tab: 'authorization' });
+            await click(rowWith(tableTitled(wrapper, 'Permissions'), 'read:users').find('[aria-label="Delete read:users"]'));
+
+            await click(buttonLabelled(dialogTitled('Delete Permission'), 'Cancel'));
+
+            expect(permissionsStore.deletePermission).not.toHaveBeenCalled();
+            expect(findDialog('Delete Permission')).toBeUndefined();
         });
     });
 

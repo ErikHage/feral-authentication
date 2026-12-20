@@ -18,3 +18,13 @@ export function rowWith(wrapper, text) {
     }
     return row;
 }
+
+// The FrDataTable in `wrapper` with the title `title`, header bar and all, for a page with more than one
+export function tableTitled(wrapper, title) {
+    const table = wrapper.findAllComponents({ name: 'FrDataTable' }).find(each => each.props('title') === title);
+
+    if (!table) {
+        throw new Error(`no table titled "${title}"`);
+    }
+    return table;
+}

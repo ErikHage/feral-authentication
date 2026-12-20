@@ -61,9 +61,16 @@ export const listRoles = token => call('GET', '/roles', { token });
 
 export const deleteRole = (token, roleId) => call('DELETE', `/roles/${roleId}`, { token });
 
+/** One application's permissions: there is no list of every application's. */
+export const listPermissionsOfApplication = (token, applicationId) => call(
+    'GET', `/applications/${applicationId}/permissions`, { token });
+
+/** Takes it off every role that holds it, too. */
+export const deletePermission = (token, permissionId) => call('DELETE', `/permissions/${permissionId}`, { token });
+
 export const listApplications = token => call('GET', '/applications', { token });
 
-/** Refused with 409 while the application has roles. */
+/** Refused with 409 while the application has roles or permissions. */
 export const deleteApplication = (token, applicationId) => call('DELETE', `/applications/${applicationId}`, { token });
 
 export const listKeys = token => call('GET', '/keys', { token });

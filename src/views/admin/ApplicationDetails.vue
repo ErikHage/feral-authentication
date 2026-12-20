@@ -1,106 +1,205 @@
 <template>
   <fr-page v-if="applicationDetails" title="Application Details">
-    <LoadErrors :messages="[applicationsLoadError, keysLoadError, rolesLoadError]"/>
-    <fr-card>
-      <fr-form v-model="formValid">
-        <fr-stack>
-          <!-- An application keeps its id: it is text under its label, not a field -->
-          <DetailValue label="Application Id"><fr-text>{{ applicationDetails.applicationId }}</fr-text></DetailValue>
-          <fr-text-field
-              required
-              v-model="applicationDetails.applicationName"
-              label="Application Name"
-          ></fr-text-field>
-          <fr-text-field
-              required
-              v-model="applicationDetails.applicationUrl"
-              label="Application Landing Page"
-          ></fr-text-field>
-          <fr-text-field
-              v-model="applicationDetails.redirectUri"
-              label="Redirect URI"
-              hint="Where sign-in with PKCE returns, matched exactly. Empty turns it off"
-          ></fr-text-field>
-          <!-- Each key by its name, linked to its page; by its id if the keys don't list it -->
-          <DetailValue v-for="row in keyRows" :key="row.label" :label="row.label">
-            <fr-inline gap="small" wrap>
-              <fr-btn v-if="row.key" variant="text" :to="`/admin/keys/${row.keyId}`">{{ row.key.keyName }}</fr-btn>
-              <fr-text v-else>{{ row.keyId }}</fr-text>
-              <fr-chip v-if="row.key && hasExpired(row.key.expiration, loadedAt)" color="danger" label="Expired"/>
-            </fr-inline>
-          </DetailValue>
-        </fr-stack>
-      </fr-form>
-      <template #actions>
-        <fr-btn
-            @click="openDialog">
-          Rotate Key
-        </fr-btn>
-        <fr-btn
-            @click="refreshData">
-          Reset
-        </fr-btn>
-        <fr-btn
-            :disabled="!formValid || !isChanged"
-            @click="updateApplicationDetails">
-          Save
-        </fr-btn>
-      </template>
-    </fr-card>
+    <LoadErrors :messages="[applicationsLoadError, keysLoadError, rolesLoadError, permissionsLoadError]"/>
+    <!-- The tab is kept in the url, so a reload or a link opens the same one -->
+    <fr-tabs v-model="tab" :options="tabs" label="Application">
+      <template #default="{ tab: shown }">
+        <fr-card v-if="shown === 'config'">
+          <fr-form v-model="formValid">
+            <fr-stack>
+              <!-- An application keeps its id: it is text under its label, not a field -->
+              <DetailValue label="Application Id"><fr-text>{{ applicationDetails.applicationId }}</fr-text></DetailValue>
+              <fr-text-field
+                  required
+                  v-model="applicationDetails.applicationName"
+                  label="Application Name"
+              ></fr-text-field>
+              <fr-text-field
+                  required
+                  v-model="applicationDetails.applicationUrl"
+                  label="Application Landing Page"
+              ></fr-text-field>
+              <fr-text-field
+                  v-model="applicationDetails.redirectUri"
+                  label="Redirect URI"
+                  hint="Where sign-in with PKCE returns, matched exactly. Empty turns it off"
+              ></fr-text-field>
+              <!-- Each key by its name, linked to its page; by its id if the keys don't list it -->
+              <DetailValue v-for="row in keyRows" :key="row.label" :label="row.label">
+                <fr-inline gap="small" wrap>
+                  <fr-btn v-if="row.key" variant="text" :to="`/admin/keys/${row.keyId}`">{{ row.key.keyName }}</fr-btn>
+                  <fr-text v-else>{{ row.keyId }}</fr-text>
+                  <fr-chip v-if="row.key && hasExpired(row.key.expiration, loadedAt)" color="danger" label="Expired"/>
+                </fr-inline>
+              </DetailValue>
+            </fr-stack>
+          </fr-form>
+          <template #actions>
+            <fr-btn
+                @click="openDialog">
+              Rotate Key
+            </fr-btn>
+            <fr-btn
+                @click="refreshData">
+              Reset
+            </fr-btn>
+            <fr-btn
+                :disabled="!formValid || !isChanged"
+                @click="updateApplicationDetails">
+              Save
+            </fr-btn>
+          </template>
+        </fr-card>
 
-    <fr-card padding="none">
-      <fr-data-table
-          title="Roles"
-          :columns="roleColumns"
-          :items="roles"
-          item-value="roleId"
-          :loading="rolesLoading"
-      >
-        <template #actions>
-          <fr-btn @click="openRoleDialog()">Add</fr-btn>
-        </template>
-        <template #cell.actions="{ item }">
-          <fr-icon-btn icon="mdi-pencil" :label="`Edit ${item.name}`" @click="openRoleDialog(item)"/>
-          <fr-tooltip :text="isAdminRole(item) ? 'Every admin page needs this role' : ''">
-            <fr-icon-btn
-                icon="mdi-delete"
-                :label="`Delete ${item.name}`"
-                :disabled="isAdminRole(item)"
-                @click="askToDeleteRole(item)"
-            />
-          </fr-tooltip>
-        </template>
-      </fr-data-table>
-    </fr-card>
+        <fr-stack v-if="shown === 'authorization'">
+          <fr-card padding="none">
+            <fr-data-table
+                title="Roles"
+                :columns="roleColumns"
+                :items="roles"
+                item-value="roleId"
+                :loading="rolesLoading"
+            >
+              <template #actions>
+                <fr-btn aria-label="Add Role" @click="openRoleDialog()">Add</fr-btn>
+              </template>
+              <!-- The first few, in name order, and how many more: a long row would crowd the table -->
+              <template #cell.permissions="{ item }">
+                <fr-inline gap="small" wrap>
+                  <fr-chip v-for="permission in item.permissions.slice(0, shownPermissions)" :key="permission.permissionId"
+                           size="small" :label="permission.name"/>
+                  <fr-tooltip v-if="item.permissions.length > shownPermissions"
+                              :text="item.permissions.slice(shownPermissions).map(permission => permission.name).join(', ')">
+                    <!-- Focusable, so the tooltip opens from the keyboard too -->
+                    <fr-chip size="small" tabindex="0" :label="`+${item.permissions.length - shownPermissions} more`"/>
+                  </fr-tooltip>
+                </fr-inline>
+              </template>
+              <!-- Each icon has a tooltip, as on the Users page, which also lines them up -->
+              <template #cell.actions="{ item }">
+                <fr-tooltip text="Edit">
+                  <fr-icon-btn icon="mdi-pencil" :label="`Edit ${item.name}`" @click="openRoleDialog(item)"/>
+                </fr-tooltip>
+                <fr-tooltip :text="isAdminRole(item) ? 'Every admin page needs this role' : 'Delete'">
+                  <fr-icon-btn
+                      icon="mdi-delete"
+                      :label="`Delete ${item.name}`"
+                      :disabled="isAdminRole(item)"
+                      @click="askToDeleteRole(item)"
+                  />
+                </fr-tooltip>
+              </template>
+            </fr-data-table>
+          </fr-card>
+
+          <fr-dialog
+              v-model="roleDialog"
+              :title="roleForm.roleId ? 'Edit Role' : 'Add Role'"
+              confirm-text="Save"
+              :confirm-disabled="!roleFormValid"
+              @cancel="roleDialog = false"
+              @confirm="saveRole"
+          >
+            <fr-form ref="roleForm" v-model="roleFormValid">
+              <fr-stack>
+                <!-- The admin role keeps its name, so it is text under its label, with the reason -->
+                <DetailValue
+                    v-if="isAdminRole(roleForm)"
+                    label="Name"
+                    description="Every admin page needs this role, by this name"
+                ><fr-text>{{ roleForm.name }}</fr-text></DetailValue>
+                <fr-text-field
+                    v-else
+                    v-model="roleForm.name"
+                    label="Name"
+                    required
+                    :rules="roleNameRules"
+                    hint="Such as users_read"
+                ></fr-text-field>
+                <fr-textarea v-model="roleForm.description" label="Description" required></fr-textarea>
+                <fr-select
+                    v-model="roleForm.permissionIds"
+                    :options="permissions"
+                    option-label="name"
+                    option-value="permissionId"
+                    option-description="description"
+                    label="Permissions"
+                    multiple
+                    chips
+                    removable-chips
+                    empty-text="This application has no permissions yet"
+                    :description="roleForm.roleId
+                      ? `Taking a permission off ends the sessions in ${savedDetails.applicationName} of everyone who holds this role`
+                      : ''"
+                ></fr-select>
+              </fr-stack>
+            </fr-form>
+          </fr-dialog>
+
+          <fr-card padding="none">
+            <fr-data-table
+                title="Permissions"
+                :columns="permissionColumns"
+                :items="permissions"
+                item-value="permissionId"
+                :loading="permissionsLoading"
+                empty-text="No permissions yet"
+            >
+              <template #actions>
+                <fr-btn aria-label="Add Permission" @click="openPermissionDialog()">Add</fr-btn>
+              </template>
+              <template #cell.actions="{ item }">
+                <fr-tooltip text="Edit">
+                  <fr-icon-btn icon="mdi-pencil" :label="`Edit ${item.name}`" @click="openPermissionDialog(item)"/>
+                </fr-tooltip>
+                <fr-tooltip text="Delete">
+                  <fr-icon-btn icon="mdi-delete" :label="`Delete ${item.name}`" @click="askToDeletePermission(item)"/>
+                </fr-tooltip>
+              </template>
+            </fr-data-table>
+          </fr-card>
+        </fr-stack>
+      </template>
+    </fr-tabs>
 
     <fr-dialog
-        v-model="roleDialog"
-        :title="roleForm.roleId ? 'Edit Role' : 'Add Role'"
+        v-model="permissionDialog"
+        :title="permissionForm.permissionId ? 'Edit Permission' : 'Add Permission'"
         confirm-text="Save"
-        :confirm-disabled="!roleFormValid"
-        @cancel="roleDialog = false"
-        @confirm="saveRole"
+        :confirm-disabled="!permissionFormValid"
+        @cancel="permissionDialog = false"
+        @confirm="savePermission"
     >
-      <fr-form ref="roleForm" v-model="roleFormValid">
+      <fr-form ref="permissionForm" v-model="permissionFormValid">
         <fr-stack>
-          <!-- The admin role keeps its name, so it is text under its label, with the reason -->
+          <!-- A permission keeps its name, so once made it is text under its label -->
           <DetailValue
-              v-if="isAdminRole(roleForm)"
+              v-if="permissionForm.permissionId"
               label="Name"
-              description="Every admin page needs this role, by this name"
-          ><fr-text>{{ roleForm.name }}</fr-text></DetailValue>
+          ><fr-text>{{ permissionForm.name }}</fr-text></DetailValue>
           <fr-text-field
               v-else
-              v-model="roleForm.name"
+              v-model="permissionForm.name"
               label="Name"
               required
-              :rules="roleNameRules"
-              hint="Such as users_read"
+              :rules="permissionNameRules"
+              hint="An action and a resource, such as read:invoices. It can't be changed later"
           ></fr-text-field>
-          <fr-textarea v-model="roleForm.description" label="Description" required></fr-textarea>
+          <fr-textarea v-model="permissionForm.description" label="Description" required></fr-textarea>
         </fr-stack>
       </fr-form>
     </fr-dialog>
+
+    <fr-confirmation-dialog
+        v-model="deletePermissionDialog"
+        title="Delete Permission"
+        :message="permissionToDelete && `Delete the permission ${permissionToDelete.name}? Every role that holds it loses it, and the sessions in ${savedDetails.applicationName} of everyone who holds those roles end now. This cannot be undone.`"
+        cancel-text="Cancel"
+        confirm-text="Delete"
+        confirm-color="danger"
+        @confirm="deleteChosenPermission"
+        @cancel="permissionToDelete = null"
+    />
 
     <fr-confirmation-dialog
         v-model="deleteRoleDialog"
@@ -137,10 +236,10 @@
 <script>
 import { mapActions, mapState } from "pinia";
 
-import { useApplicationsStore, useKeysStore, useRolesStore } from "@/store";
+import { useApplicationsStore, useKeysStore, usePermissionsStore, useRolesStore } from "@/store";
 import {
   FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm, FrIconBtn,
-  FrInline, FrPage, FrStack, FrText, FrTextField, FrTextarea, FrTooltip,
+  FrInline, FrPage, FrSelect, FrStack, FrTabs, FrText, FrTextField, FrTextarea, FrTooltip,
 } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
@@ -151,7 +250,7 @@ export default {
 
   components: {
     DetailValue, LoadErrors, FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm,
-    FrIconBtn, FrInline, FrPage, FrStack, FrText, FrTextField, FrTextarea, FrTooltip,
+    FrIconBtn, FrInline, FrPage, FrSelect, FrStack, FrTabs, FrText, FrTextField, FrTextarea, FrTooltip,
   },
 
   data() {
@@ -170,9 +269,11 @@ export default {
       form: {
         newKeyId: '',
       },
+      // How many of a role's permissions its row shows before "+N more"
+      shownPermissions: 3,
       roleDialog: false,
       roleFormValid: null,
-      roleForm: { roleId: null, name: '', description: '' },
+      roleForm: { roleId: null, name: '', description: '', permissionIds: [] },
       roleToDelete: null,
       deleteRoleDialog: false,
       // As the service checks it: tokens carry the name, and code compares it
@@ -183,12 +284,43 @@ export default {
       roleColumns: [
         { label: 'Name', key: 'name' },
         { label: 'Description', key: 'description' },
+        { label: 'Permissions', key: 'permissions', sortable: false },
+        { label: 'Actions', key: 'actions', sortable: false },
+      ],
+      permissionDialog: false,
+      permissionFormValid: null,
+      permissionForm: { permissionId: null, name: '', description: '' },
+      permissionToDelete: null,
+      deletePermissionDialog: false,
+      // As the service checks it: an action and a resource, each as a role name is
+      permissionNameRules: [
+        value => /^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$/.test(value ?? '')
+            || 'An action and a resource, such as read:invoices: each lower case letters, digits and underscores, starting with a letter',
+      ],
+      permissionColumns: [
+        { label: 'Name', key: 'name' },
+        { label: 'Description', key: 'description' },
         { label: 'Actions', key: 'actions', sortable: false },
       ],
     };
   },
 
   computed: {
+    // The application's own settings, then who may do what in it
+    tabs: () => [
+      { label: 'Config', value: 'config' },
+      { label: 'Authorization', value: 'authorization' },
+    ],
+
+    tab: {
+      get() {
+        return this.$route.query.tab === 'authorization' ? 'authorization' : 'config';
+      },
+      set(tab) {
+        this.$router.replace({ query: { ...this.$route.query, tab } });
+      },
+    },
+
     // The current key, and the one it was rotated off, if any
     keyRows() {
       const rows = [
@@ -215,6 +347,10 @@ export default {
     ...mapState(useRolesStore, {
       roles: 'roles', rolesLoading: 'loading', rolesLoadError: 'rolesLoadError',
     }),
+
+    ...mapState(usePermissionsStore, {
+      permissions: 'permissions', permissionsLoading: 'loading', permissionsLoadError: 'permissionsLoadError',
+    }),
   },
 
   methods: {
@@ -235,6 +371,11 @@ export default {
       'fetchRolesOfApplication', 'addRole', 'updateRole', 'deleteRole',
     ]),
 
+    ...mapActions(usePermissionsStore, [
+      'fetchPermissionsOfApplication', 'addPermission', 'updatePermission', 'deletePermission',
+      'setPermissionsOfRole',
+    ]),
+
     // This service's own admin role, which every admin page needs
     isAdminRole(role) {
       return !!this.savedDetails?.isAuthenticationService && !!role.roleId
@@ -243,24 +384,72 @@ export default {
 
     async openRoleDialog(role) {
       this.roleForm = role
-          ? { roleId: role.roleId, name: role.name, description: role.description }
-          : { roleId: null, name: '', description: '' };
+          ? {
+            roleId: role.roleId,
+            name: role.name,
+            description: role.description,
+            permissionIds: role.permissions.map(permission => permission.permissionId),
+          }
+          : { roleId: null, name: '', description: '', permissionIds: [] };
       this.roleDialog = true;
       // The dialog keeps its form between openings, so clear the last one's errors
       await this.$nextTick();
       this.$refs.roleForm.resetValidation();
     },
 
-    // A failed save keeps the dialog open, to correct
+    // A failed save keeps the dialog open, to correct. Once the role is
+    // saved the dialog closes, even if a permission was refused: saving
+    // again would add the role twice. The reload shows what it holds
     async saveRole() {
       if (!(await this.$refs.roleForm.validate())) {
         return;
       }
-      const saved = this.roleForm.roleId
-          ? await this.updateRole(this.roleForm)
+      const { roleId, permissionIds } = this.roleForm;
+      const saved = roleId
+          ? (await this.updateRole(this.roleForm)) && this.roleForm
           : await this.addRole(this.savedDetails.applicationId, this.roleForm);
       if (saved) {
         this.roleDialog = false;
+        const held = this.roles.find(role => role.roleId === roleId)?.permissions ?? [];
+        await this.setPermissionsOfRole(saved, held, permissionIds);
+        await this.fetchRolesOfApplication(this.savedDetails.applicationId);
+      }
+    },
+
+    async openPermissionDialog(permission) {
+      this.permissionForm = permission
+          ? { permissionId: permission.permissionId, name: permission.name, description: permission.description }
+          : { permissionId: null, name: '', description: '' };
+      this.permissionDialog = true;
+      await this.$nextTick();
+      this.$refs.permissionForm.resetValidation();
+    },
+
+    // A failed save keeps the dialog open, to correct
+    async savePermission() {
+      if (!(await this.$refs.permissionForm.validate())) {
+        return;
+      }
+      const saved = this.permissionForm.permissionId
+          ? await this.updatePermission(this.permissionForm)
+          : await this.addPermission(this.savedDetails.applicationId, this.permissionForm);
+      if (saved) {
+        this.permissionDialog = false;
+        await this.fetchPermissionsOfApplication(this.savedDetails.applicationId);
+      }
+    },
+
+    askToDeletePermission(permission) {
+      this.permissionToDelete = permission;
+      this.deletePermissionDialog = true;
+    },
+
+    // Deleting a permission takes it off every role, so both lists reload
+    async deleteChosenPermission() {
+      const permission = this.permissionToDelete;
+      this.permissionToDelete = null;
+      if (await this.deletePermission(permission)) {
+        await this.fetchPermissionsOfApplication(this.savedDetails.applicationId);
         await this.fetchRolesOfApplication(this.savedDetails.applicationId);
       }
     },
@@ -306,6 +495,7 @@ export default {
         return;
       }
       await this.fetchRolesOfApplication(this.savedDetails.applicationId);
+      await this.fetchPermissionsOfApplication(this.savedDetails.applicationId);
 
       this.currentKeyDetails = this.availableKeys.find(key => key.keyId === this.applicationDetails.keyPairId);
       this.previousKeyDetails = this.availableKeys.find(key => key.keyId === this.applicationDetails.previousKeyPairId);

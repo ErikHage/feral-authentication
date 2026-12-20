@@ -16,9 +16,18 @@ export function selectField(page, within, label) {
  * select's own menu until the option is there. Typing would bring it into
  * view too, but a select chooses every option that matches on the way, and
  * on the authorization page each choice loads that user's grants.
+ *
+ * `atEnd` clicks the field by its arrow, at the right end: in a select of
+ * several, the middle of the field may be a chip already chosen, and a click
+ * on a chip opens nothing.
  */
-export async function chooseOption(page, select, option) {
-    await select.click();
+export async function chooseOption(page, select, option, { atEnd = false } = {}) {
+    if (atEnd) {
+        const { width, height } = await select.boundingBox();
+        await select.click({ position: { x: width - 24, y: height / 2 } });
+    } else {
+        await select.click();
+    }
     // The open select names its menu; a closing one may still be shown
     const menu = page.locator(`[id="${await select.getAttribute('aria-owns')}"]`);
     const list = menu.getByRole('listbox');

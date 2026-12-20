@@ -1,12 +1,12 @@
 import { optional, parseDslArgs, required } from '@feral-auth/ts-simple-dsl';
 
-import { application, key, role } from '../params';
+import { application, key, permission, permissions, role } from '../params';
 import { shellComponents } from './routed-page';
 
 /**
  * An application's details page, in words. It's reached from the
  * applications page, through `applicationsAdminPage.openDetails`. The role
- * steps name the `application` shown, whose roles they are.
+ * and permission steps that add one name the `application` shown, whose it is.
  */
 export function createApplicationDetailsPage(world, driver) {
     return {
@@ -168,6 +168,125 @@ export function createApplicationDetailsPage(world, driver) {
             const params = parseDslArgs(args, { role: role() });
 
             await driver.noLongerListsRole(world.roleNamed(params.role));
+        },
+
+        /**
+         * Adds a new `role` to the `application`, holding the `permission`,
+         * chosen in the Add Role dialog.
+         */
+        async addRoleHolding(...args) {
+            const params = parseDslArgs(args, { application: application(), role: role(), permission: permission() });
+
+            await driver.addRoleHolding(
+                world.newRole(params.role, world.applicationNameOf(params.application)),
+                world.permissionNamed(params.permission));
+        },
+
+        /** Gives the `role` the `permission`, chosen in the Edit Role dialog. */
+        async givePermissionToRole(...args) {
+            const params = parseDslArgs(args, { role: role(), permission: permission() });
+
+            await driver.givePermissionToRole(world.roleNamed(params.role), world.permissionNamed(params.permission));
+        },
+
+        /**
+         * Takes the `permission` off the `role` in the Edit Role dialog, which
+         * says whose sessions that ends.
+         */
+        async takePermissionOffRole(...args) {
+            const params = parseDslArgs(args, { role: role(), permission: permission() });
+            const details = world.roleNamed(params.role);
+
+            await driver.takePermissionOffRole(
+                details, world.permissionNamed(params.permission), details.applicationName);
+        },
+
+        /** The `role` is listed holding exactly the `permissions`: aliases separated by commas, or `none`. */
+        async checkRoleHolds(...args) {
+            const params = parseDslArgs(args, { role: role(), permissions: permissions() });
+            const names = params.permissions === 'none' ? []
+                : params.permissions.split(',').map(alias => world.permissionNamed(alias.trim()).name).sort();
+
+            await driver.roleHolds(world.roleNamed(params.role), names);
+        },
+
+        /**
+         * Adds a new `permission` to the `application` through the Add
+         * Permission dialog. Its name starts with the alias, and is unique to the run.
+         */
+        async addPermission(...args) {
+            const params = parseDslArgs(args, { application: application(), permission: permission() });
+
+            await driver.addPermission(
+                world.newPermission(params.permission, world.applicationNameOf(params.application)));
+        },
+
+        /** Adds the `permission` again, under the same name. */
+        async addPermissionAgain(...args) {
+            const params = parseDslArgs(args, { permission: permission() });
+
+            await driver.addPermission(world.permissionNamed(params.permission));
+        },
+
+        /** Opens the Add Permission dialog, and types the `name`, exactly as given, without saving. */
+        async typePermissionName(...args) {
+            const params = parseDslArgs(args, { name: required() });
+
+            await driver.openAddPermissionDialog();
+            await driver.fillPermission({ name: params.name, description: 'A permission with a name to check' });
+        },
+
+        /** After `typePermissionName`: the dialog says what a permission name may be, and won't save. */
+        async checkPermissionNameIsRejected(...args) {
+            const params = parseDslArgs(args, { name: required() });
+
+            await driver.refusesThePermissionName(params.name);
+        },
+
+        /** The `permission` is listed with its name and description. */
+        async checkPermissionIsListed(...args) {
+            const params = parseDslArgs(args, { permission: permission() });
+
+            await driver.listsPermission(world.permissionNamed(params.permission));
+        },
+
+        /** After `addPermissionAgain`: the second was refused, as the application has one of that name. */
+        async checkDuplicatePermissionIsRejected(...args) {
+            const params = parseDslArgs(args, { permission: permission() });
+
+            await driver.saysThePermissionNameIsTaken(world.permissionNamed(params.permission));
+        },
+
+        /**
+         * Gives the `permission` a new `description` through the Edit
+         * Permission dialog, which shows its name as text that can't change.
+         */
+        async changePermissionDescription(...args) {
+            const params = parseDslArgs(args, { permission: permission(), description: required() });
+
+            await driver.changePermissionDescription(world.permissionNamed(params.permission), params.description);
+        },
+
+        /** After `changePermissionDescription`: listed under the same name, with the new `description`. */
+        async checkPermissionDescriptionIsSaved(...args) {
+            const params = parseDslArgs(args, { permission: permission(), description: required() });
+
+            await driver.savesThePermissionDescription(world.permissionNamed(params.permission), params.description);
+        },
+
+        /** Deletes the `permission`, confirming in the Delete Permission dialog, which names what it ends. */
+        async deletePermission(...args) {
+            const params = parseDslArgs(args, { permission: permission() });
+            const details = world.permissionNamed(params.permission);
+
+            await driver.deletePermission(details, details.applicationName);
+        },
+
+        /** After `deletePermission`: the `permission` is no longer listed. */
+        async checkPermissionIsDeleted(...args) {
+            const params = parseDslArgs(args, { permission: permission() });
+
+            await driver.noLongerListsPermission(world.permissionNamed(params.permission));
         },
 
         /**

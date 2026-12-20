@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { admin } from './setup/config';
 import { createDrivers } from './drivers/drivers';
 import {
-    deleteApplication, deleteKey, deleteRole, deleteUser, listApplications, listKeys, listRoles, listUsers, login,
-    logout,
+    deleteApplication, deleteKey, deletePermission, deleteRole, deleteUser, listApplications, listKeys,
+    listPermissionsOfApplication, listRoles, listUsers, login, logout,
 } from './support/service-client';
 
 const suffix = () => randomUUID().slice(0, 8);
@@ -15,10 +15,11 @@ const capitalized = word => word.charAt(0).toUpperCase() + word.slice(1);
  * How cleanup finds and deletes each kind of thing a test adds: none of them
  * has an id the test can see, so each is looked up in its list first.
  *
- * Deleting a user, a role or an application deletes its grants with it. The
- * service refuses to delete an application that still has roles, so a role
- * goes before its application: it was added after it, and cleanup deletes
- * newest first.
+ * Deleting a user, a role or an application deletes its grants with it, and
+ * deleting a role or a permission takes the permission off the role. The
+ * service refuses to delete an application that still has roles or
+ * permissions, so they go before their application: they were added after
+ * it, and cleanup deletes newest first.
  */
 const kinds = {
     user: {
@@ -33,6 +34,25 @@ const kinds = {
         matches: (role, listed) => listed.name === role.name,
         remove: (token, listed) => deleteRole(token, listed.roleId),
         describe: role => `the role ${role.name}`,
+    },
+    permission: {
+        // There is no list of every permission, so every application's, one by one
+        list: async token => {
+            const applications = await listApplications(token);
+            if (!Array.isArray(applications.body)) {
+                return applications;
+            }
+            const permissions = [];
+            for (const { applicationId } of applications.body) {
+                const reply = await listPermissionsOfApplication(token, applicationId);
+                permissions.push(...(Array.isArray(reply.body) ? reply.body : []));
+            }
+            return { status: 200, body: permissions };
+        },
+        // Its name is unique to the run, whichever application it is in
+        matches: (permission, listed) => listed.name === permission.name,
+        remove: (token, listed) => deletePermission(token, listed.permissionId),
+        describe: permission => `the permission ${permission.name}`,
     },
     application: {
         list: listApplications,
@@ -103,6 +123,7 @@ async function deleteAll(added) {
 export function createWorld(page, names = {
     usersByAlias: new Map(),
     rolesByAlias: new Map(),
+    permissionsByAlias: new Map(),
     keysByAlias: new Map(),
     applicationsByAlias: new Map(),
     applicationNamesByAlias: new Map(),
@@ -112,7 +133,7 @@ export function createWorld(page, names = {
     added: [],
 }) {
     const {
-        usersByAlias, rolesByAlias, keysByAlias, applicationsByAlias, applicationNamesByAlias,
+        usersByAlias, rolesByAlias, permissionsByAlias, keysByAlias, applicationsByAlias, applicationNamesByAlias,
         signInRequestsByAlias, added,
     } = names;
 
@@ -135,6 +156,8 @@ export function createWorld(page, names = {
 
     const userNamed = alias => named(usersByAlias, alias, 'user', 'usersAdminPage.addUser');
     const roleNamed = alias => named(rolesByAlias, alias, 'role', 'applicationDetailsPage.addRole');
+    const permissionNamed = alias => named(
+        permissionsByAlias, alias, 'permission', 'applicationDetailsPage.addPermission');
     const keyNamed = alias => named(keysByAlias, alias, 'key', 'keysAdminPage.generateKey');
     const applicationNamed = alias => named(
         applicationsByAlias, alias, 'application', 'applicationsAdminPage.addApplication');
@@ -188,6 +211,25 @@ export function createWorld(page, names = {
         },
 
         roleNamed,
+
+        /**
+         * As `newRole`, for a permission. Its name is
+         * `ui_<alias>:things_<random>`, an action and a resource, so `alias`
+         * must start an action: lower case letters, digits and underscores,
+         * starting with a letter.
+         */
+        newPermission(alias, applicationName) {
+            if (!/^[a-z][a-z0-9_]*$/.test(alias)) {
+                throw new Error(`"${alias}" can't start a permission name: use lower case letters, digits and underscores`);
+            }
+            return remember('permission', permissionsByAlias, alias, {
+                name: `ui_${alias}:things_${suffix()}`,
+                description: `Added by the UI tests as ${alias}`,
+                applicationName,
+            });
+        },
+
+        permissionNamed,
 
         /**
          * A role the test added, by alias; or else an existing role, named
@@ -317,6 +359,7 @@ export function createWorld(page, names = {
             const toDelete = keysLast(added.splice(0, added.length));
             usersByAlias.clear();
             rolesByAlias.clear();
+            permissionsByAlias.clear();
             keysByAlias.clear();
             applicationsByAlias.clear();
             applicationNamesByAlias.clear();

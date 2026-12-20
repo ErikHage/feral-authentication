@@ -15,6 +15,15 @@ export const user = () => required();
  */
 export const role = () => required();
 
+/** A permission the test added, by its alias, which starts its name. */
+export const permission = () => required();
+
+/**
+ * The permissions the test added that a role holds, by alias, separated by
+ * commas; or `none`. Required: what a role holds is what its check is about.
+ */
+export const permissions = () => required();
+
 /**
  * An application the test added, by its alias; or, where a step only uses
  * it, an existing one by the name it's listed under, e.g. `Feral

@@ -48,6 +48,11 @@ export async function expectDisabled(locator, what) {
     await expect(locator, failureMessage(what, `${locator} to be disabled`)).toBeDisabled();
 }
 
+/** A tab that is the selected one. */
+export async function expectSelected(locator, what) {
+    await expect(locator, failureMessage(what, `${locator} to be selected`)).toHaveAttribute('aria-selected', 'true');
+}
+
 /** A toggle button, such as one in a segmented control, that is pressed. */
 export async function expectPressed(locator, what) {
     await expect(locator, failureMessage(what, `${locator} to be pressed`)).toHaveAttribute('aria-pressed', 'true');

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 
 import authenticationApi from '@/api/authentication-api';
 import rolesApi from "@/api/roles-api";
+import permissionsApi from "@/api/permissions-api";
 import accessApi from "@/api/access-api";
 import usersApi from "@/api/users-api";
 import sessionsApi from "@/api/sessions-api";
@@ -125,18 +126,19 @@ export const useRolesStore = defineStore('role', {
             }
             this.loading = false;
         },
-        // Each of these three resolves to whether it saved
+        // The role added, with its id, or null if it wasn't
         async addRole(applicationId, role) {
             try {
-                await rolesApi.addRole(storageUtils.tryToLoadTokenFromStorage(), applicationId, role);
+                const added = await rolesApi.addRole(storageUtils.tryToLoadTokenFromStorage(), applicationId, role);
                 notify('success', `Role ${role.name} added`);
-                return true;
+                return added;
             } catch (err) {
                 console.log(err);
                 notify('error', failureMessage(err, `Couldn't add the role ${role.name}`, roleRefusals));
-                return false;
+                return null;
             }
         },
+        // These two resolve to whether they saved
         async updateRole(role) {
             try {
                 await rolesApi.updateRole(storageUtils.tryToLoadTokenFromStorage(), role);
@@ -167,6 +169,90 @@ export const useRolesStore = defineStore('role', {
             roles: [],
             loading: false,
             rolesLoadError: null,
+        };
+    },
+});
+
+export const usePermissionsStore = defineStore('permission', {
+    actions: {
+        async fetchPermissionsOfApplication(applicationId) {
+            try {
+                this.loading = true;
+                this.permissionsLoadError = null;
+                this.permissions = await permissionsApi.fetchPermissionsOfApplication(
+                    storageUtils.tryToLoadTokenFromStorage(), applicationId);
+            } catch (err) {
+                console.log(err);
+                this.permissionsLoadError = failureMessage(err, "Couldn't load the permissions");
+            }
+            this.loading = false;
+        },
+        // Each of these resolves to whether it saved
+        async addPermission(applicationId, permission) {
+            try {
+                await permissionsApi.addPermission(
+                    storageUtils.tryToLoadTokenFromStorage(), applicationId, permission);
+                notify('success', `Permission ${permission.name} added`);
+                return true;
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't add the permission ${permission.name}`, {
+                    400: 'a permission name is an action and a resource, such as read:invoices',
+                    409: 'the application has a permission of that name already',
+                }));
+                return false;
+            }
+        },
+        async updatePermission(permission) {
+            try {
+                await permissionsApi.updatePermission(storageUtils.tryToLoadTokenFromStorage(), permission);
+                notify('success', `Permission ${permission.name} saved`);
+                return true;
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't save the permission ${permission.name}`));
+                return false;
+            }
+        },
+        async deletePermission(permission) {
+            try {
+                await permissionsApi.deletePermission(storageUtils.tryToLoadTokenFromStorage(), permission.permissionId);
+                notify('success', `Permission ${permission.name} deleted`);
+                return true;
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't delete the permission ${permission.name}`));
+                return false;
+            }
+        },
+        /**
+         * Gives the role each of `permissionIds` it lacks, and takes off each
+         * it holds that isn't there. Stops at the first refusal, so the role
+         * may be left part way: the reload after shows where.
+         */
+        async setPermissionsOfRole(role, held, permissionIds) {
+            const token = storageUtils.tryToLoadTokenFromStorage();
+            const heldIds = held.map(permission => permission.permissionId);
+            try {
+                for (const permissionId of permissionIds.filter(id => !heldIds.includes(id))) {
+                    await permissionsApi.addPermissionToRole(token, role.roleId, permissionId);
+                }
+                for (const permissionId of heldIds.filter(id => !permissionIds.includes(id))) {
+                    await permissionsApi.removePermissionFromRole(token, role.roleId, permissionId);
+                }
+                return true;
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't change the permissions of the role ${role.name}`));
+                return false;
+            }
+        },
+    },
+    state: () => {
+        return {
+            permissions: [],
+            loading: false,
+            permissionsLoadError: null,
         };
     },
 });
@@ -647,7 +733,7 @@ const applicationRefusals = {
 
 function resetDataStores() {
     for (const useStore of [
-        useRolesStore, useUsersStore, useAccessStore, useSessionsStore, useKeysStore, useApplicationsStore,
+        useRolesStore, usePermissionsStore, useUsersStore, useAccessStore, useSessionsStore, useKeysStore, useApplicationsStore,
     ]) {
         useStore().$reset();
     }
