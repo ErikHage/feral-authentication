@@ -60,6 +60,17 @@ async function updateCurrentUser(token, { firstName, lastName }) {
     return response.data;
 }
 
+// The caller's own. The service ends their other sessions, and keeps this one
+async function changeOwnPassword(token, { currentPassword, newPassword }) {
+    await axios.put(`${feralAuthenticationServiceUrl.v0}/users/current/password`,
+        { currentPassword, newPassword },
+        {
+            headers: {
+                'x-feral-auth-token': token,
+            },
+        });
+}
+
 async function addUser(token, user) {
     const requestData = {
         userId: user.userId !== '' ? user.userId : undefined,
@@ -127,6 +138,7 @@ export default {
     fetchUser,
     fetchCurrentUser,
     updateCurrentUser,
+    changeOwnPassword,
     addUser,
     updateUser,
     deleteUser,

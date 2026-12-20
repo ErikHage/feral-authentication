@@ -52,6 +52,41 @@ test.describe('Profile page', () => {
 
         await profilePage.checkHeadingIsUnchanged('user: bob');
     });
+
+    test('changes the password, which the next login takes', async ({ profilePage, loginPage, applicationPickerPage }) => {
+        await profilePage.changePassword('user: bob', 'current: correct');
+        await profilePage.checkPasswordIsChanged();
+
+        await profilePage.appBar.logOut();
+        await loginPage.checkIsShown();
+        await loginPage.logIn('user: bob');
+
+        await applicationPickerPage.checkIsShown();
+    });
+
+    test('says when the current password is wrong', async ({ profilePage }) => {
+        await profilePage.changePassword('user: bob', 'current: wrong');
+
+        await profilePage.checkPasswordChangeIsRejected();
+    });
+
+    test('keeps Change disabled for a new password under 12 characters', async ({ profilePage }) => {
+        await profilePage.enterNewPassword('user: bob', 'new: too short');
+
+        await profilePage.checkCannotChangePassword('field: new', 'reason: too short');
+    });
+
+    test('keeps Change disabled for a new password that is the current one', async ({ profilePage }) => {
+        await profilePage.enterNewPassword('user: bob', 'new: same as current');
+
+        await profilePage.checkCannotChangePassword('field: new', 'reason: same as current');
+    });
+
+    test("keeps Change disabled when the confirmation doesn't match", async ({ profilePage }) => {
+        await profilePage.enterNewPassword('user: bob', 'new: mismatched');
+
+        await profilePage.checkCannotChangePassword('field: confirm', 'reason: mismatched');
+    });
 });
 
 test.describe('Profile page, after switching users', () => {

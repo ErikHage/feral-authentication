@@ -64,7 +64,7 @@ helpers/ui/drivers/assertions.js the only importer of expect
 
 `drivers/routed-page-driver.js` checks a page by its URL and by something only that page shows. A page with nothing else to do yet gets a page object of only those steps and components, over a plain routed driver in `drivers/drivers.js`. It gets its own driver file once it has steps of its own, as every page now has.
 
-**Logging in is a step.** `loginPage.logIn('user: admin')` logs in as the account in `.env.ui`. `admin` is a reserved name; any other is a user the test added. Add `'password: wrong'` to log in with a wrong password. Nothing is restored from a saved session: the app keeps "logged in" only in memory, so any page load goes through the login page. Each test logs in for itself.
+**Logging in is a step.** `loginPage.logIn('user: admin')` logs in as the account in `.env.ui`. `admin` is a reserved name; any other is a user the test added. Add `'password: wrong'` to log in with a wrong password. A user who changes their password with `profilePage.changePassword` logs in with the new one from then on. Only a user the test added does that: the admin's password is never changed. Nothing is restored from a saved session: the app keeps "logged in" only in memory, so any page load goes through the login page. Each test logs in for itself.
 
 **What a test adds is made up, and deleted afterwards.**
 - `usersAdminPage.addUser('user: bob')` adds a user through the page, with details unique to the run (the username is `ui-bob-<random>`).

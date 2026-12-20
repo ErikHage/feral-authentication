@@ -47,7 +47,7 @@ async function fillIn(dialog, entries) {
 
 const carol = [
     ['First Name', 'Carol'], ['Last Name', 'White'], ['Email', 'carol@example.test'],
-    ['Username', 'carol'], ['Password', 'secret'],
+    ['Username', 'carol'], ['Password', 'a-secret-for-carol'],
 ];
 
 describe('UsersAdmin', () => {
@@ -104,7 +104,7 @@ describe('UsersAdmin', () => {
 
             expect(store.addUser).toHaveBeenCalledWith({
                 userId: '', firstName: 'Carol', lastName: 'White',
-                email: 'carol@example.test', username: 'carol', password: 'secret',
+                email: 'carol@example.test', username: 'carol', password: 'a-secret-for-carol',
             });
             expect(store.fetchUsers).toHaveBeenCalledTimes(2);
             expect(findDialog('Add User')).toBeUndefined();
@@ -162,6 +162,17 @@ describe('UsersAdmin', () => {
 
             expect(store.addUser).not.toHaveBeenCalled();
             expect(findDialog('Add User')).toBeUndefined();
+        });
+
+        it('keeps Save disabled, and says why, for a password under 12 characters', async () => {
+            const { wrapper } = await mountPage();
+            await click(buttonLabelled(wrapper, 'Add'));
+            const dialog = dialogTitled('Add User');
+
+            await fillIn(dialog, [...carol.slice(0, -1), ['Password', 'elevenchars']]);
+
+            expect(buttonLabelled(dialog, 'Save').attributes('disabled')).toBeDefined();
+            expect(fieldLabelled(dialog, 'Password').text()).toContain('At least 12 characters');
         });
 
         it('hides the password until its eye is clicked', async () => {

@@ -72,6 +72,7 @@
               v-if="!isEditMode"
               v-model="form.password"
               required
+              :rules="newPasswordRules"
               :end-icon="showPassword ? 'mdi-eye' : 'mdi-eye-off'"
               :type="showPassword ? 'text' : 'password'"
               label="Password"
@@ -135,6 +136,7 @@ import {
 } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
+import { newPasswordRules } from "@/utils/passwords";
 
 export default {
   name: "UsersAdmin",
@@ -152,6 +154,7 @@ export default {
       suspendDialog: false,
       userToSuspend: null,
       showPassword: false,
+      newPasswordRules,
       isEditMode: false,
       // Vuetify's: null until every field has been checked, then true or false
       formValid: null,

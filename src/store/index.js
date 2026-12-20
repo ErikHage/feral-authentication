@@ -382,6 +382,20 @@ export const useUsersStore = defineStore('user', {
                 return false;
             }
         },
+        // Resolves to whether it changed. The page checks the rules first, so a
+        // 400 is the current password
+        async changeOwnPassword(passwords) {
+            try {
+                await usersApi.changeOwnPassword(storageUtils.tryToLoadTokenFromStorage(), passwords);
+                notify('success', 'Password changed. Your other sessions have ended.');
+                return true;
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, "Couldn't change your password",
+                    { 400: 'the current password is wrong' }));
+                return false;
+            }
+        },
         clearSelectedUser() {
             // A selection still loading is dropped too
             startSelection(this);

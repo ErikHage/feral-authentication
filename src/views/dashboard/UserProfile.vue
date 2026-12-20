@@ -1,5 +1,9 @@
 <template>
   <fr-page v-if="userDetails" :title="`${savedDetails.firstName} ${savedDetails.lastName}`">
+    <!-- What the user can do with their account, beyond editing their details -->
+    <template #actions>
+      <fr-btn @click="openPasswordDialog">Change Password</fr-btn>
+    </template>
     <fr-row>
       <fr-col cols="12" md="6">
         <fr-card title="Personal Details">
@@ -61,6 +65,41 @@
         </fr-card>
       </fr-col>
     </fr-row>
+
+    <fr-dialog
+        v-model="passwordDialog"
+        title="Change Password"
+        persistent
+        confirm-text="Change"
+        :confirm-disabled="!canChangePassword"
+        @cancel="passwordDialog = false"
+        @confirm="changePassword"
+    >
+      <fr-form v-model="passwordFormValid">
+        <fr-stack>
+          <fr-text-field
+              required
+              v-model="passwords.current"
+              type="password"
+              label="Current Password"
+          ></fr-text-field>
+          <fr-text-field
+              required
+              v-model="passwords.new"
+              :rules="newRules"
+              type="password"
+              label="New Password"
+          ></fr-text-field>
+          <fr-text-field
+              required
+              v-model="passwords.confirm"
+              :rules="confirmRules"
+              type="password"
+              label="Confirm New Password"
+          ></fr-text-field>
+        </fr-stack>
+      </fr-form>
+    </fr-dialog>
   </fr-page>
   <!-- A failed load leaves no form, so its alert shows on its own -->
   <fr-page v-else>
@@ -73,17 +112,20 @@
 import { mapActions, mapState } from "pinia";
 import { useUsersStore } from "@/store";
 import {
-  FrBtn, FrCard, FrChip, FrCol, FrForm, FrInline, FrPage, FrRow, FrStack, FrText, FrTextField,
+  FrBtn, FrCard, FrChip, FrCol, FrDialog, FrForm, FrInline, FrPage, FrRow, FrStack, FrText, FrTextField,
   formatDateTime, vFrTooltip,
 } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
+import { newPasswordRules } from "@/utils/passwords";
+
+const noPasswords = () => ({ current: '', new: '', confirm: '' });
 
 export default {
   name: 'UserProfile',
 
   components: {
-    DetailValue, LoadErrors, FrBtn, FrCard, FrChip, FrCol, FrForm, FrInline, FrPage, FrRow,
+    DetailValue, LoadErrors, FrBtn, FrCard, FrChip, FrCol, FrDialog, FrForm, FrInline, FrPage, FrRow,
     FrStack, FrText, FrTextField,
   },
 
@@ -99,10 +141,28 @@ export default {
       applications: [],
       // Vuetify's: null until every field has been checked, then true or false
       formValid: null,
+      // The Change Password dialog's, kept apart from the details
+      passwordDialog: false,
+      passwords: noPasswords(),
+      passwordFormValid: null,
+      newRules: [
+        ...newPasswordRules,
+        value => value !== this.passwords.current || 'Must differ from the current password',
+      ],
+      confirmRules: [
+        value => value === this.passwords.new || "Doesn't match the new password",
+      ],
     };
   },
 
   computed: {
+    // Each field checks itself; the confirmation and the difference are checked again here,
+    // since a field isn't checked again when another one changes
+    canChangePassword() {
+      const { current, new: next, confirm } = this.passwords;
+      return this.passwordFormValid === true && next === confirm && next !== current;
+    },
+
     isChanged() {
       return ['firstName', 'lastName']
           .some(field => this.userDetails[field] !== this.savedDetails[field]);
@@ -119,7 +179,22 @@ export default {
     ...mapActions(useUsersStore, [
       'loadCurrentUser',
       'updateCurrentUser',
+      'changeOwnPassword',
     ]),
+
+    // Empty each time, so nothing typed before is left in it
+    openPasswordDialog() {
+      this.passwords = noPasswords();
+      this.passwordDialog = true;
+    },
+
+    // A failed change keeps the dialog open with what was typed, to correct
+    async changePassword() {
+      const { current, new: next } = this.passwords;
+      if (await this.changeOwnPassword({ currentPassword: current, newPassword: next })) {
+        this.passwordDialog = false;
+      }
+    },
 
     async refreshData() {
       await this.loadCurrentUser();

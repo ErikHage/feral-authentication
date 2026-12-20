@@ -11,6 +11,7 @@ vi.mock('@/api/users-api', () => ({
         fetchUser: vi.fn(),
         fetchCurrentUser: vi.fn(),
         updateCurrentUser: vi.fn(),
+        changeOwnPassword: vi.fn(),
         addUser: vi.fn(),
         updateUser: vi.fn(),
         deleteUser: vi.fn(),
@@ -232,6 +233,40 @@ describe('useUsersStore', () => {
 
             expect(store.currentUser).toBeNull();
             expect(store.currentUserLoadError).toBe("Couldn't load your profile: the service failed (500)");
+        });
+    });
+
+    describe('changeOwnPassword', () => {
+        const passwords = { currentPassword: 'the-first-password', newPassword: 'the-second-password' };
+
+        it('changes it with the stored token, says the other sessions ended, and resolves to true', async () => {
+            usersApi.changeOwnPassword.mockResolvedValue(undefined);
+
+            await expect(store.changeOwnPassword(passwords)).resolves.toBe(true);
+
+            expect(usersApi.changeOwnPassword).toHaveBeenCalledWith('a-token', passwords);
+            expect(lastMessage()).toEqual({
+                color: 'success', text: 'Password changed. Your other sessions have ended.',
+            });
+        });
+
+        // The page checks the new one, so a 400 is the current one
+        it('says the current password is wrong on a 400, and resolves to false', async () => {
+            usersApi.changeOwnPassword.mockRejectedValue(httpError(400));
+
+            await expect(store.changeOwnPassword(passwords)).resolves.toBe(false);
+
+            expect(lastMessage()).toEqual({
+                color: 'error', text: "Couldn't change your password: the current password is wrong",
+            });
+        });
+
+        it('says what failed, and why, on any other failure', async () => {
+            usersApi.changeOwnPassword.mockRejectedValue(httpError(500));
+
+            await expect(store.changeOwnPassword(passwords)).resolves.toBe(false);
+
+            expect(lastMessage().text).toBe("Couldn't change your password: the service failed (500)");
         });
     });
 

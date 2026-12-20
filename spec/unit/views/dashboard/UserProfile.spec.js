@@ -3,6 +3,7 @@ import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
 import { buttonLabelled, fieldLabelled, fieldLabels, inputLabelled, typeInto } from '../../../helpers/fields';
 import { detailsOf } from '../../../helpers/details';
+import { dialogTitled, findDialog } from '../../../helpers/dialogs';
 import UserProfile from '@/views/dashboard/UserProfile.vue';
 import { useUsersStore } from '@/store';
 
@@ -25,6 +26,10 @@ const applications = [
     { applicationId: 'app-2', applicationName: 'Harvest', roles: [] },
 ];
 
+// The card titled `title`, to look for fields in only that one
+const cardTitled = (wrapper, title) => wrapper.findAllComponents({ name: 'FrCard' })
+    .find(card => card.props('title') === title);
+
 async function mountProfile({ state = {}, granted = applications, details = alice } = {}) {
     const pinia = createTestingPinia({ initialState: { user: state } });
     const usersStore = useUsersStore(pinia);
@@ -36,7 +41,8 @@ async function mountProfile({ state = {}, granted = applications, details = alic
         };
     });
 
-    const wrapper = mountWithPlugins(UserProfile, { global: { plugins: [pinia] } });
+    // Attached, as the Change Password dialog renders into the body
+    const wrapper = mountWithPlugins(UserProfile, { attachTo: document.body, global: { plugins: [pinia] } });
     await flushPromises();
 
     return { wrapper, usersStore };
@@ -65,9 +71,10 @@ describe('UserProfile', () => {
 
     it('shows the name as fields to edit, and the other personal details as text', async () => {
         const { wrapper } = await mountProfile();
+        const card = cardTitled(wrapper, 'Personal Details');
 
-        const fields = fieldLabels(wrapper)
-            .map(label => [label, inputLabelled(wrapper, label).element.value, inputLabelled(wrapper, label).element.disabled]);
+        const fields = fieldLabels(card)
+            .map(label => [label, inputLabelled(card, label).element.value, inputLabelled(card, label).element.disabled]);
         expect(fields).toEqual([
             ['First Name', 'Alice', false],
             ['Last Name', 'Smith', false],
@@ -175,6 +182,122 @@ describe('UserProfile', () => {
             expect(wrapper.find('h1').text()).toBe('Alice Smith');
             expect(usersStore.currentUser.details.firstName).toBe('Alice');
             expect(usersStore.updateCurrentUser).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('changing the password', () => {
+        const FIELDS = ['Current Password', 'New Password', 'Confirm New Password'];
+        let mounted;
+        const dialog = () => dialogTitled('Change Password');
+        const change = () => buttonLabelled(dialog(), 'Change');
+
+        async function click(target) {
+            await target.trigger('click');
+            await flushPromises();
+        }
+
+        // Current, new and confirmation, in that order
+        async function typePasswords(current, next, confirmation) {
+            await typeInto(dialog(), 'Current Password', current);
+            await typeInto(dialog(), 'New Password', next);
+            await typeInto(dialog(), 'Confirm New Password', confirmation);
+        }
+
+        beforeEach(async () => {
+            mounted = await mountProfile();
+            await click(buttonLabelled(mounted.wrapper, 'Change Password'));
+        });
+
+        // The dialog renders into the body, outside the page
+        it('opens in a dialog, leaving only the name as fields on the page', () => {
+            expect(fieldLabels(mounted.wrapper)).toEqual(['First Name', 'Last Name']);
+            expect(findDialog('Change Password')).toBeDefined();
+        });
+
+        it('asks for the current password, a new one, and the new one again, hidden', () => {
+            expect(fieldLabels(dialog())).toEqual(FIELDS);
+            expect(FIELDS.map(label => inputLabelled(dialog(), label).attributes('type')))
+                .toEqual(['password', 'password', 'password']);
+        });
+
+        it('is not possible before anything is typed', () => {
+            expect(change().attributes('disabled')).toBeDefined();
+        });
+
+        it('is possible once all three are typed, and the new one is taken', async () => {
+            await typePasswords('the-first-password', 'the-second-password', 'the-second-password');
+
+            expect(change().attributes('disabled')).toBeUndefined();
+        });
+
+        it('is not possible, and says why, with a new password under 12 characters', async () => {
+            await typePasswords('the-first-password', 'elevenchars', 'elevenchars');
+
+            expect(change().attributes('disabled')).toBeDefined();
+            expect(fieldLabelled(dialog(), 'New Password').text()).toContain('At least 12 characters');
+        });
+
+        it('is not possible, and says why, with a new password that is the current one', async () => {
+            await typePasswords('the-first-password', 'the-first-password', 'the-first-password');
+
+            expect(change().attributes('disabled')).toBeDefined();
+            expect(fieldLabelled(dialog(), 'New Password').text()).toContain('Must differ from the current password');
+        });
+
+        it("is not possible, and says why, when the confirmation doesn't match", async () => {
+            await typePasswords('the-first-password', 'the-second-password', 'the-second-passw0rd');
+
+            expect(change().attributes('disabled')).toBeDefined();
+            expect(fieldLabelled(dialog(), 'Confirm New Password').text()).toContain("Doesn't match the new password");
+        });
+
+        // A field is checked as it's typed in, not when another changes
+        it('is not possible once the new password is changed after the confirmation', async () => {
+            await typePasswords('the-first-password', 'the-second-password', 'the-second-password');
+
+            await typeInto(dialog(), 'New Password', 'the-third-password');
+
+            expect(change().attributes('disabled')).toBeDefined();
+        });
+
+        it('changes it, then closes', async () => {
+            mounted.usersStore.changeOwnPassword.mockResolvedValue(true);
+            await typePasswords('the-first-password', 'the-second-password', 'the-second-password');
+
+            await click(change());
+
+            expect(mounted.usersStore.changeOwnPassword).toHaveBeenCalledWith({
+                currentPassword: 'the-first-password', newPassword: 'the-second-password',
+            });
+            expect(findDialog('Change Password')).toBeUndefined();
+        });
+
+        it('stays open with what was typed when the change fails', async () => {
+            mounted.usersStore.changeOwnPassword.mockResolvedValue(false);
+            await typePasswords('not-the-first-password', 'the-second-password', 'the-second-password');
+
+            await click(change());
+
+            expect(inputLabelled(dialog(), 'Current Password').element.value).toBe('not-the-first-password');
+            expect(change().attributes('disabled')).toBeUndefined();
+        });
+
+        it('changes nothing when cancelled', async () => {
+            await typePasswords('the-first-password', 'the-second-password', 'the-second-password');
+
+            await click(buttonLabelled(dialog(), 'Cancel'));
+
+            expect(findDialog('Change Password')).toBeUndefined();
+            expect(mounted.usersStore.changeOwnPassword).not.toHaveBeenCalled();
+        });
+
+        it('opens empty again, after a cancel', async () => {
+            await typePasswords('the-first-password', 'the-second-password', 'the-second-password');
+            await click(buttonLabelled(dialog(), 'Cancel'));
+
+            await click(buttonLabelled(mounted.wrapper, 'Change Password'));
+
+            expect(FIELDS.map(label => inputLabelled(dialog(), label).element.value)).toEqual(['', '', '']);
         });
     });
 

@@ -184,7 +184,8 @@ export function createWorld(page, names = {
             const username = `ui-${alias}-${suffix()}`;
             return remember('user', usersByAlias, alias, {
                 username,
-                password: `pw-${suffix()}`,
+                // As long as the service's shortest, 12 characters, and more
+                password: `password-${suffix()}`,
                 firstName: capitalized(alias),
                 lastName: 'Tester',
                 email: `${username}@example.test`,
@@ -192,6 +193,15 @@ export function createWorld(page, names = {
         },
 
         userNamed,
+
+        /**
+         * The `alias`'s password, from here on: once they've changed it, a
+         * later login has to present the new one. Cleanup goes by username,
+         * so it is unaffected.
+         */
+        rememberPassword(alias, password) {
+            usersByAlias.set(alias, { ...userNamed(alias), password });
+        },
 
         /**
          * As `newUser`, for a role of the application listed as

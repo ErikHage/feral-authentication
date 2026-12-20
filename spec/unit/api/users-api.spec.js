@@ -112,6 +112,19 @@ describe('usersApi', () => {
         });
     });
 
+    describe('changeOwnPassword', () => {
+        it("sends the logged-in user's current and new passwords", async () => {
+            axios.put.mockResolvedValue({ data: '' });
+
+            await usersApi.changeOwnPassword('a-token', {
+                currentPassword: 'the-first-password', newPassword: 'the-second-password',
+            });
+
+            expect(axios.put).toHaveBeenCalledWith(`${baseUrl}/users/current/password`,
+                { currentPassword: 'the-first-password', newPassword: 'the-second-password' }, auth);
+        });
+    });
+
     describe('addUser', () => {
         const newUser = {
             userId: 'user-1',
