@@ -18,6 +18,7 @@ const harvest = {
 const keys = [
     { keyId: 'key-1', keyName: 'first', algorithm: 'RS256' },
     { keyId: 'key-2', keyName: 'second', algorithm: 'EdDSA' },
+    { keyId: 'key-3', keyName: 'third', algorithm: 'RS256' },
 ];
 
 async function mountPage({ state = {} } = {}) {
@@ -100,14 +101,16 @@ describe('ApplicationsAdmin', () => {
     });
 
     describe('adding an application', () => {
-        it('opens an empty form, offering every key', async () => {
+        // The service refuses a key another application signs with or was rotated off
+        it('opens an empty form, offering only the keys no application holds', async () => {
             const { wrapper } = await mountPage();
 
             const dialog = await openAddDialog(wrapper);
 
             expect(['Name', 'Url', 'Redirect URI'].map(label => inputLabelled(dialog, label).element.value))
                 .toEqual(['', '', '']);
-            expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('options')).toEqual(keys);
+            expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('options').map(key => key.keyId))
+                .toEqual(['key-3']);
         });
 
         it('describes each key it offers by its algorithm', async () => {
@@ -123,14 +126,14 @@ describe('ApplicationsAdmin', () => {
             const dialog = await openAddDialog(wrapper);
             await inputLabelled(dialog, 'Name').setValue('Recipes');
             await inputLabelled(dialog, 'Url').setValue('https://recipes.test');
-            await wrapper.findComponent({ name: 'FrAutocomplete' }).setValue('key-2');
+            await wrapper.findComponent({ name: 'FrAutocomplete' }).setValue('key-3');
             // Create is enabled once the form has validated
             await flushPromises();
 
             await click(buttonLabelled(dialogTitled('Add Application'), 'Create'));
 
             expect(applicationsStore.createApplication).toHaveBeenCalledWith({
-                applicationName: 'Recipes', applicationUrl: 'https://recipes.test', redirectUri: '', keyPairId: 'key-2',
+                applicationName: 'Recipes', applicationUrl: 'https://recipes.test', redirectUri: '', keyPairId: 'key-3',
             });
             expect(applicationsStore.fetchApplications).toHaveBeenCalledTimes(2);
             expect(findDialog('Add Application')).toBeUndefined();
@@ -142,7 +145,7 @@ describe('ApplicationsAdmin', () => {
             await inputLabelled(dialog, 'Name').setValue('Recipes');
             await inputLabelled(dialog, 'Url').setValue('https://recipes.test');
             await inputLabelled(dialog, 'Redirect URI').setValue('https://recipes.test/callback');
-            await wrapper.findComponent({ name: 'FrAutocomplete' }).setValue('key-2');
+            await wrapper.findComponent({ name: 'FrAutocomplete' }).setValue('key-3');
             await flushPromises();
 
             await click(buttonLabelled(dialogTitled('Add Application'), 'Create'));
@@ -162,7 +165,7 @@ describe('ApplicationsAdmin', () => {
             await flushPromises();
             expect(create().attributes('disabled')).toBeDefined();
 
-            await wrapper.findComponent({ name: 'FrAutocomplete' }).setValue('key-2');
+            await wrapper.findComponent({ name: 'FrAutocomplete' }).setValue('key-3');
             await flushPromises();
             expect(create().attributes('disabled')).toBeUndefined();
         });

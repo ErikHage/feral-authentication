@@ -694,14 +694,26 @@ describe('ApplicationDetails', () => {
     });
 
     describe('rotating the key', () => {
-        it('offers every key but the current one', async () => {
-            const { wrapper } = await mountDetails();
+        it('offers every key but the current one, the one it was rotated off included', async () => {
+            const { wrapper } = await mountDetails('app-1', {
+                state: { applications: [{ ...rotated }, { ...neverRotated, keyPairId: 'key-4' }] },
+            });
 
             await click(buttonLabelled(wrapper, 'Rotate Key'));
 
             expect(dialogTitled('Choose New Key').exists()).toBe(true);
             expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('options').map(key => key.keyId))
                 .toEqual(['key-1', 'key-3']);
+        });
+
+        // The service refuses a key another application signs with or was rotated off
+        it('leaves out the keys another application holds', async () => {
+            const { wrapper } = await mountDetails();
+
+            await click(buttonLabelled(wrapper, 'Rotate Key'));
+
+            expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('options').map(key => key.keyId))
+                .toEqual(['key-3']);
         });
 
         it("describes each key it offers by its algorithm", async () => {

@@ -51,7 +51,8 @@ test.describe('Key details page', () => {
         await keyDetailsPage.checkNoApplicationIsListed();
     });
 
-    test('lists the applications that sign with the key, and that were rotated off it', async ({
+    // An application that signs with the key is listed as Current in the next test
+    test('lists an application that was rotated off the key', async ({
         keysAdminPage, applicationsAdminPage, applicationDetailsPage, keyDetailsPage,
     }) => {
         await keysAdminPage.generateKey('key: first', 'algorithm: RS256');
@@ -59,8 +60,6 @@ test.describe('Key details page', () => {
         await keysAdminPage.checkKeyIsListed('key: second');
         await keysAdminPage.nav.goToApplications();
         await applicationsAdminPage.addApplication('application: game', 'key: first');
-        await applicationsAdminPage.addApplication('application: shop', 'key: first');
-        await applicationsAdminPage.checkApplicationIsListed('application: shop');
         await applicationsAdminPage.openDetails('application: game');
         await applicationDetailsPage.rotateKey('key: second');
         await applicationDetailsPage.checkShowsApplication('application: game', 'key: second', 'previousKey: first');
@@ -69,7 +68,6 @@ test.describe('Key details page', () => {
 
         await keyDetailsPage.checkShowsKey('key: first');
         await keyDetailsPage.checkApplicationIsListed('application: game', 'use: Previous');
-        await keyDetailsPage.checkApplicationIsListed('application: shop', 'use: Current');
     });
 
     test('leads to an application that uses the key', async ({

@@ -136,6 +136,17 @@ describe('useApplicationsStore', () => {
             expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't create the application New: the service failed (500)" });
         });
 
+        it('says another application has the name or key, when the service finds one (409)', async () => {
+            applicationsApi.createApplication.mockRejectedValue(httpError(409));
+
+            await store.createApplication(newApplication);
+
+            expect(lastMessage()).toEqual({
+                color: 'error',
+                text: "Couldn't create the application New: another application has that name or key",
+            });
+        });
+
         it("says why the service can't take the redirect URI (400)", async () => {
             applicationsApi.createApplication.mockRejectedValue(httpError(400));
 
@@ -207,6 +218,22 @@ describe('useApplicationsStore', () => {
             await store.rotateAuthenticationKey('app-1', 'key-2');
 
             expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't rotate the key: the service refused it (400)" });
+        });
+
+        it('says another application uses the key, when the service finds one (409)', async () => {
+            applicationsApi.rotateAuthenticationKey.mockRejectedValue(httpError(409));
+
+            await store.rotateAuthenticationKey('app-1', 'key-2');
+
+            expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't rotate the key: another application uses that key" });
+        });
+
+        it("says the key wasn't found, when it has been deleted (404)", async () => {
+            applicationsApi.rotateAuthenticationKey.mockRejectedValue(httpError(404));
+
+            await store.rotateAuthenticationKey('app-1', 'key-2');
+
+            expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't rotate the key: the key wasn't found" });
         });
     });
 });

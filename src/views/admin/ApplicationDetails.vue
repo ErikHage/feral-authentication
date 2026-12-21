@@ -330,6 +330,7 @@ import {
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { hasExpired } from "@/utils/dates";
+import { keysFreeFor } from "@/utils/keys";
 
 export default {
   name: "ApplicationDetails",
@@ -659,7 +660,8 @@ export default {
 
       this.currentKeyDetails = this.availableKeys.find(key => key.keyId === this.applicationDetails.keyPairId);
       this.previousKeyDetails = this.availableKeys.find(key => key.keyId === this.applicationDetails.previousKeyPairId);
-      this.rotateKeysSelect = this.availableKeys.filter(key => key.keyId !== this.applicationDetails.keyPairId);
+      this.rotateKeysSelect = keysFreeFor(this.availableKeys, this.applications, this.applicationDetails.applicationId)
+        .filter(key => key.keyId !== this.applicationDetails.keyPairId);
 
       console.log('refreshData', {
         currentKey: this.currentKeyDetails,

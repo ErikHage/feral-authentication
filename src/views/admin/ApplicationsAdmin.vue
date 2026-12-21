@@ -39,7 +39,7 @@
           ></fr-text-field>
           <fr-autocomplete
               v-model="form.keyPairId"
-              :options="availableKeys"
+              :options="freeKeys"
               option-label="keyName"
               option-value="keyId"
               option-description="algorithm"
@@ -57,6 +57,7 @@
 import { mapActions, mapState } from "pinia";
 
 import { useApplicationsStore, useKeysStore } from "@/store";
+import { keysFreeFor } from "@/utils/keys";
 import {
   FrAutocomplete, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage,
   FrStack, FrTextField,
@@ -100,6 +101,10 @@ export default {
     ...mapState(useKeysStore, [
       'availableKeys', 'keysLoadError',
     ]),
+
+    freeKeys() {
+      return keysFreeFor(this.availableKeys, this.applications, undefined);
+    },
   },
 
   methods: {

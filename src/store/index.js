@@ -737,7 +737,7 @@ export const useApplicationsStore = defineStore('application', {
             } catch (err) {
                 console.log(err);
                 notify('error', failureMessage(err,
-                    `Couldn't create the application ${application.applicationName}`, applicationRefusals));
+                    `Couldn't create the application ${application.applicationName}`, creationRefusals));
             }
             this.loading = false;
         },
@@ -761,7 +761,7 @@ export const useApplicationsStore = defineStore('application', {
                 notify('success', `Key Rotated!`);
             } catch (err) {
                 console.log(err);
-                notify('error', failureMessage(err, "Couldn't rotate the key"));
+                notify('error', failureMessage(err, "Couldn't rotate the key", rotationRefusals));
             }
         },
         async fetchApplicationsForCurrentUser() {
@@ -837,6 +837,17 @@ export const useAuditStore = defineStore('audit', {
 const applicationRefusals = {
     400: 'the redirect URI must be a full https URL, or http on localhost, with no #fragment',
     409: 'another application has that name',
+};
+
+// The key pickers leave out keys another application holds, so a key is
+// refused only when the list has gone stale
+const creationRefusals = {
+    ...applicationRefusals,
+    409: 'another application has that name or key',
+};
+const rotationRefusals = {
+    404: "the key wasn't found",
+    409: 'another application uses that key',
 };
 
 function resetDataStores() {
