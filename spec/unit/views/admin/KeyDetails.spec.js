@@ -15,7 +15,9 @@ const expired = { ...signing, expiration: '2020-01-01T00:00:00.000Z' };
 
 const feral = { applicationId: 'app-1', applicationName: 'Feral', keyPairId: 'key-4', previousKeyPairId: null };
 const harvest = { applicationId: 'app-2', applicationName: 'Harvest', keyPairId: 'key-1', previousKeyPairId: 'key-2' };
-const rotated = { ...harvest, keyPairId: 'key-3', previousKeyPairId: 'key-1' };
+// Rotated in the hour before the page loads, then an hour or more before it
+const rotated = { ...harvest, keyPairId: 'key-3', previousKeyPairId: 'key-1', keyRotatedAt: new Date(Date.now() - 30 * 60 * 1000).toISOString() };
+const rotatedLongAgo = { ...rotated, keyRotatedAt: '2026-01-01T00:00:00.000Z' };
 const rotatedTwice = { ...harvest, keyPairId: 'key-5', previousKeyPairId: 'key-3' };
 
 async function mountPage({ keyId = 'key-1', key = {}, applications = [feral, harvest] } = {}) {
@@ -124,6 +126,7 @@ describe('KeyDetails', () => {
 
     it.each([
         ['Previous, once the application is rotated off it', rotated, 'Previous'],
+        ['Not in use, an hour after it is rotated off', rotatedLongAgo, 'Not in use'],
         ['Not in use, once it is rotated off twice', rotatedTwice, 'Not in use'],
     ])("says what the key does now: %s", async (_, application, status) => {
         const { wrapper } = await mountPage({ applications: [feral, application] });

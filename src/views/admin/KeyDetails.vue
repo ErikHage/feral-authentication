@@ -97,7 +97,7 @@ export default {
       if (!this.application) {
         return 'Unknown';
       }
-      return keyStatus(this.keyDetails, this.application) ?? 'Not in use';
+      return keyStatus(this.keyDetails, this.application, this.loadedAt) ?? 'Not in use';
     },
   },
 

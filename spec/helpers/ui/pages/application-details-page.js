@@ -174,7 +174,10 @@ export function createApplicationDetailsPage(world, driver) {
             await driver.warnsTheCurrentKeyExpired(world.keyNamed(params.key));
         },
 
-        /** The `key`'s Delete is disabled, and says the key still verifies tokens: it is the previous key. */
+        /**
+         * The `key`'s Delete is disabled, and says until when it verifies
+         * tokens: it is the previous key, within the hour after the rotation.
+         */
         async checkCannotDeleteKey(...args) {
             const params = parseDslArgs(args, { key: key() });
 

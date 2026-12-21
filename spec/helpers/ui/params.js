@@ -45,8 +45,9 @@ export const key = () => required();
 
 /**
  * A key's part in its application: `Current` signs its tokens, `Previous`
- * still verifies those signed before the last rotation, and `unused` does
- * neither. Required: which it is is what a key check is about.
+ * still verifies those signed before the last rotation, for an hour after
+ * it, and `unused` does neither. Required: which it is is what a key check
+ * is about.
  */
 export const status = () => required().allowedValues('Current', 'Previous', 'unused');
 

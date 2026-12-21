@@ -267,7 +267,7 @@ export function createApplicationDetailsPageDriver(page) {
             // A disabled button takes no pointer events, so the tooltip's wrapper is hovered
             await remove.locator('xpath=..').hover();
             await expectVisible(page.getByRole('tooltip')
-                .filter({ hasText: 'Tokens signed before the last rotation still verify with it' }), what);
+                .filter({ hasText: /^Verifies tokens signed before the rotation until .+/ }), what);
         },
 
         async addRole(role) {

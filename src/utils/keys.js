@@ -24,16 +24,32 @@ export function defaultKeyExpiration(now) {
     return toDatetimeLocal(later);
 }
 
+// As the service's: a token lives at most an hour, so a previous key has nothing left to verify after that
+const PREVIOUS_KEY_HOUR_MS = 60 * 60 * 1000;
+
 /**
- * The key's part in its application: Current signs its tokens, Previous
- * still verifies those signed before the last rotation, and null does
- * neither.
+ * Until when the application's previous key verifies tokens signed before
+ * the rotation, or null if it has none. With no rotation time, as the
+ * service does, it is taken as past.
  */
-export function keyStatus(key, application) {
+export function previousKeyVerifiesUntil(application) {
+    if (!application?.previousKeyPairId || !application.keyRotatedAt) {
+        return null;
+    }
+    return new Date(new Date(application.keyRotatedAt).getTime() + PREVIOUS_KEY_HOUR_MS);
+}
+
+/**
+ * The key's part in its application at `now`: Current signs its tokens,
+ * Previous still verifies those signed before the last rotation, for an
+ * hour after it, and null does neither.
+ */
+export function keyStatus(key, application, now) {
     if (application?.keyPairId === key.keyId) {
         return 'Current';
     }
-    if (application?.previousKeyPairId === key.keyId) {
+    const until = previousKeyVerifiesUntil(application);
+    if (application?.previousKeyPairId === key.keyId && until && now < until) {
         return 'Previous';
     }
     return null;

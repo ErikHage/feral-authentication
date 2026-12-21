@@ -21,6 +21,8 @@ const keys = [
 const rotated = {
     applicationId: 'app-1', applicationName: 'Feral', applicationUrl: 'https://feral.test',
     redirectUri: null, keyPairId: 'key-2', previousKeyPairId: 'key-1', isAuthenticationService: true,
+    // Half an hour before the keys tests' clock, so first is within its hour
+    keyRotatedAt: '2026-12-21T15:00:45.000Z',
 };
 const neverRotated = {
     applicationId: 'app-2', applicationName: 'Harvest', applicationUrl: 'https://harvest.test',
@@ -782,8 +784,19 @@ describe('ApplicationDetails', () => {
             const { wrapper } = await mountDetails('app-1', { tab: 'keys' });
 
             expect(actionOf(wrapper, 'first', 'Delete first').attributes('disabled')).toBeDefined();
-            expect(tooltipOf(wrapper, 'first', 'Delete first')).toBe('Tokens signed before the last rotation still verify with it');
+            expect(tooltipOf(wrapper, 'first', 'Delete first')).toBe('Verifies tokens signed before the rotation until Dec 21, 2026, 11:00 AM');
             expect(actionOf(wrapper, 'first', 'Make first current').attributes('disabled')).toBeUndefined();
+        });
+
+        // The service lets it go once nothing it signed can still be live
+        it('shows the previous key as unused once its hour is up, and lets it be deleted', async () => {
+            const { wrapper } = await mountDetails('app-1', {
+                tab: 'keys', state: { applications: [{ ...rotated, keyRotatedAt: '2026-12-21T14:30:45.000Z' }, neverRotated] },
+            });
+
+            expect(rowWith(keysTable(wrapper), 'first').findAll('td')[3].text()).toBe('');
+            expect(actionOf(wrapper, 'first', 'Delete first').attributes('disabled')).toBeUndefined();
+            expect(tooltipOf(wrapper, 'first', 'Delete first')).toBe('Delete');
         });
 
         it('lets a key that is in no use be made current or deleted', async () => {
@@ -870,7 +883,7 @@ describe('ApplicationDetails', () => {
                 await click(actionOf(wrapper, 'third', 'Make third current'));
                 const dialog = dialogTitled('Make Current');
                 expect(dialog.text()).toContain("Sign Feral's tokens with third from now on? "
-                    + 'second still verifies the tokens it signed. Tokens signed with first no longer verify.');
+                    + 'Tokens signed with second keep verifying for an hour. Tokens signed with first stop verifying now.');
 
                 await click(buttonLabelled(dialog, 'Make current'));
 
@@ -885,8 +898,21 @@ describe('ApplicationDetails', () => {
                 await click(actionOf(wrapper, 'first', 'Make first current'));
 
                 expect(dialogTitled('Make Current').text()).toContain(
-                    "Sign Feral's tokens with first from now on? second still verifies the tokens it signed.");
-                expect(dialogTitled('Make Current').text()).not.toContain('no longer verify');
+                    "Sign Feral's tokens with first from now on? Tokens signed with second keep verifying for an hour.");
+                expect(dialogTitled('Make Current').text()).not.toContain('stop verifying');
+            });
+
+            // Nothing it signed still verifies
+            it('says nothing of the previous key once its hour is up', async () => {
+                const { wrapper } = await mountDetails('app-1', {
+                    tab: 'keys', state: { applications: [{ ...rotated, keyRotatedAt: '2026-12-21T14:30:00.000Z' }, neverRotated] },
+                });
+
+                await click(actionOf(wrapper, 'third', 'Make third current'));
+
+                expect(dialogTitled('Make Current').text()).toContain(
+                    "Sign Feral's tokens with third from now on? Tokens signed with second keep verifying for an hour.");
+                expect(dialogTitled('Make Current').text()).not.toContain('stop verifying');
             });
 
             it('makes nothing current when cancelled', async () => {

@@ -85,7 +85,7 @@
                       @click="askToMakeCurrent(item)"
                   />
                 </fr-tooltip>
-                <fr-tooltip :text="item.status === 'Previous' ? 'Tokens signed before the last rotation still verify with it' : 'Delete'">
+                <fr-tooltip :text="item.status === 'Previous' ? previousKeyHoldMessage : 'Delete'">
                   <fr-icon-btn
                       icon="mdi-delete"
                       :label="`Delete ${item.keyName}`"
@@ -404,6 +404,7 @@ import LoadErrors from "@/components/LoadErrors.vue";
 import { hasExpired } from "@/utils/dates";
 import {
   defaultAlgorithm, defaultKeyExpiration, expiryWarningOf, futureExpirationRule, keyStatus, nextKeyName,
+  previousKeyVerifiesUntil,
 } from "@/utils/keys";
 
 export default {
@@ -523,7 +524,13 @@ export default {
     applicationKeys() {
       return this.availableKeys
           .filter(key => key.applicationId === this.savedDetails.applicationId)
-          .map(key => ({ ...key, status: keyStatus(key, this.savedDetails) ?? '' }));
+          .map(key => ({ ...key, status: keyStatus(key, this.savedDetails, this.loadedAt) ?? '' }));
+    },
+
+    // Why the previous key can't be deleted yet. After its hour it shows as unused, and can be
+    previousKeyHoldMessage() {
+      const until = previousKeyVerifiesUntil(this.savedDetails);
+      return `Verifies tokens signed before the rotation until ${until && formatDateTime(until)}`;
     },
 
     // The key the application signs with: whether it has expired, or soon will. Logins to the application fail
@@ -766,8 +773,9 @@ export default {
       const { applicationName } = this.savedDetails;
       const current = this.applicationKeys.find(each => each.status === 'Current');
       const previous = this.applicationKeys.find(each => each.status === 'Previous' && each.keyId !== key.keyId);
-      const kept = current ? ` ${current.keyName} still verifies the tokens it signed.` : '';
-      const dropped = previous ? ` Tokens signed with ${previous.keyName} no longer verify.` : '';
+      const kept = current ? ` Tokens signed with ${current.keyName} keep verifying for an hour.` : '';
+      // Only while it is within its hour: after that, nothing it signed still verifies
+      const dropped = previous ? ` Tokens signed with ${previous.keyName} stop verifying now.` : '';
       return `Sign ${applicationName}'s tokens with ${key.keyName} from now on?${kept}${dropped}`;
     },
 
