@@ -20,19 +20,23 @@ the sign-in itself from there.
 
 Sign in to the feral-authentication app as an admin, and open **Admin**.
 
-1. **Keys → Generate Key.** Give a key name, an expiration date and an algorithm: `RS256` or
-   `EdDSA`. feral signs the application's tokens with this key pair. Its private key never leaves
-   feral.
-2. **Applications → Add Application.**
+1. **Applications → Add Application.**
    - **Name:** what users see on their applications page, and on the sign-in page.
    - **Url:** the application's landing page. It must not start or end with a space.
    - **Redirect URI:** the page that feral sends the browser back to with a code, for example
      `https://theferalrooster.com/apps/my-app/callback`. It must use `https` (or `http` on
      `localhost`), and have no fragment. feral compares it by exact string. Without a redirect
      URI, the application can't use PKCE.
-   - **Key:** the key from step 1.
-3. Open the application, and copy its **Application Id**. This is the OAuth `client_id`, and the
+   - **Key Name, Algorithm and Key Expiration:** the application's first key pair, made with it.
+     feral signs the application's tokens with it, and its private key never leaves feral. The
+     dialog offers a name after the application, `EdDSA`, and an expiration two years on. The
+     key belongs to this application alone.
+2. Open the application, and copy its **Application Id**. This is the OAuth `client_id`, and the
    id that every part of the application is configured with.
+3. **Keys, later,** on the same page's **Keys** tab. Once the key expires, feral can't sign the
+   application's tokens, and every sign-in to it fails. The page warns 30 days ahead. Before
+   then, **Generate** a key and make it current with its **Make current**. Tokens signed with
+   the old key keep verifying for an hour, and after that it can be deleted.
 4. **Roles and permissions** (optional), on the same page's **Authorization** tab: add the
    roles that your backend checks, such as `editor`. A role name is lowercase letters, digits
    and `_`, starting with a letter. To check finer grants, add permissions, such as
@@ -190,7 +194,8 @@ README has the details, and the status to answer each refusal with.
 
 ## Checklist
 
-- [ ] A key, and the application with its URL and redirect URI, in each environment's feral
+- [ ] The application, with its URL, redirect URI and key, in each environment's feral
+- [ ] A reminder to replace the key before it expires
 - [ ] The application id in the app's and the backend's configuration, per environment
 - [ ] Users granted access, and roles if the backend uses them
 - [ ] A `CORS_ORIGINS` entry, only if the browser code runs on another origin
