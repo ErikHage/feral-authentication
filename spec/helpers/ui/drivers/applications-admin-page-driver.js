@@ -1,7 +1,7 @@
-import { expectDisabled, expectText, expectValue } from './assertions';
+import { expectDisabled, expectPressed, expectText, expectValue } from './assertions';
 import { createDataTable } from './data-table';
 import { createRoutedPageDriver } from './routed-page-driver';
-import { chooseKey, selectField } from './select';
+import { localDateYearsOn } from './times';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -13,6 +13,12 @@ export function createApplicationsAdminPageDriver(page) {
 
     // Dialogs open outside main
     const dialog = page.getByRole('dialog').filter({ hasText: 'Add Application' });
+    const nameField = dialog.getByRole('textbox', { name: 'Name', exact: true });
+    const keyNameField = dialog.getByRole('textbox', { name: 'Key Name', exact: true });
+    const expirationField = dialog.getByLabel('Key Expiration');
+    // A segmented control: a group of buttons, the picked one pressed
+    const algorithmButton = algorithm => dialog.getByRole('group', { name: 'Algorithm' })
+        .getByRole('button', { name: algorithm, exact: true });
 
     return {
         ...createRoutedPageDriver(page, {
@@ -21,14 +27,17 @@ export function createApplicationsAdminPageDriver(page) {
             marker: main => main.getByText('Manage Applications', { exact: true }),
         }),
 
-        async addApplication({ applicationName, applicationUrl, redirectUri }, key) {
+        /** With its first key: `expiration` as a datetime-local field takes it. */
+        async addApplication({ applicationName, applicationUrl, redirectUri }, { keyName, algorithm, expiration }) {
             await addButton.click();
-            await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(applicationName);
+            await nameField.fill(applicationName);
             await dialog.getByLabel('Url').fill(applicationUrl);
             if (redirectUri) {
                 await dialog.getByLabel('Redirect URI').fill(redirectUri);
             }
-            await chooseKey(page, selectField(page, dialog, 'Key'), key);
+            await keyNameField.fill(keyName);
+            await algorithmButton(algorithm).click();
+            await expirationField.fill(expiration);
             await dialog.getByRole('button', { name: 'Create' }).click();
         },
 
@@ -36,12 +45,26 @@ export function createApplicationsAdminPageDriver(page) {
             await addButton.click();
         },
 
+        async typeApplicationName(applicationName) {
+            await nameField.fill(applicationName);
+        },
+
         async cannotCreateAnEmptyApplication() {
             const what = 'creating an application from an empty form';
 
-            await expectValue(dialog.getByRole('textbox', { name: 'Name', exact: true }), '', what);
+            await expectValue(nameField, '', what);
             await expectValue(dialog.getByLabel('Url'), '', what);
             await expectDisabled(dialog.getByRole('button', { name: 'Create' }), what);
+        },
+
+        /** Only the date of the expiration is checked: the minute can turn while the dialog is open. */
+        async offersFirstKey(applicationName) {
+            const what = `offering a first key for ${applicationName}`;
+            const date = await localDateYearsOn(page, 2);
+
+            await expectValue(keyNameField, `${applicationName} 1`, what);
+            await expectPressed(algorithmButton('EdDSA'), what);
+            await expectValue(expirationField, new RegExp(`^${date}T\\d{2}:\\d{2}$`), what);
         },
 
         /** A new application: a key id, and no previous one. */

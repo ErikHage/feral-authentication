@@ -1,10 +1,11 @@
 import {
-    expectCount, expectDisabled, expectEnabled, expectMessageShown, expectSelected, expectText, expectUrl, expectValue,
+    expectCount, expectDisabled, expectMessageShown, expectPressed, expectSelected, expectText, expectUrl, expectValue,
     expectVisible,
 } from './assertions';
 import { createDataTable } from './data-table';
 import { messageSaying } from './messages';
-import { chooseKey, chooseOption, selectField } from './select';
+import { chooseOption, selectField } from './select';
+import { localDateYearsOn } from './times';
 import { urlOf } from './urls';
 
 /**
@@ -14,10 +15,11 @@ import { urlOf } from './urls';
  * are found by name. A permission's name has a colon and a role's can't, so
  * one never finds the other's row.
  *
- * The page has three tabs: Config, with the application and its keys;
- * Authorization, with its roles and permissions; and Users, with who has
- * the application. Each step that starts from the page opens its tab
- * first, as a person would, so a spec needn't.
+ * The page has four tabs: Config, with the application; Keys, with its key
+ * pairs, whose rows are found by key name; Authorization, with its roles
+ * and permissions; and Users, with who has the application. Each step that
+ * starts from the page opens its tab first, as a person would, so a spec
+ * needn't.
  *
  * On Users, a row is found by its username, after searching for it: an
  * application such as this service's own can have more users than a page
@@ -35,12 +37,12 @@ export function createApplicationDetailsPageDriver(page) {
         return page.locator(ids.map(id => `[id="${id}"]`).join(', ')).filter({ hasText: message });
     };
 
-    // A key's row: its label, the key's name as a link to its page, and any Expired chip
-    const keyRow = label => main.getByRole('group', { name: label, exact: true });
-    const keyLink = (label, keyName) => keyRow(label).getByRole('link', { name: keyName, exact: true });
-    const rowOfKey = keyName => main.getByRole('group')
-        .filter({ has: page.getByRole('link', { name: keyName, exact: true }) });
-    const expiredChipOf = keyName => rowOfKey(keyName).getByText('Expired', { exact: true });
+    // Name, as a link to its page; Algorithm; Expiration, with any Expired chip; Status; then Actions
+    const keys = createDataTable(page);
+    const keyCell = (keyName, index) => keys.row(keyName).getByRole('cell').nth(index);
+    const expiredChipOf = keyName => keyCell(keyName, 2).getByText('Expired', { exact: true });
+    const statusAsShown = { Current: 'Current', Previous: 'Previous', unused: '' };
+    const generateButton = main.getByRole('button', { name: 'Generate', exact: true });
 
     const roles = createDataTable(page);
     const permissions = createDataTable(page);
@@ -65,7 +67,14 @@ export function createApplicationDetailsPageDriver(page) {
 
     // Dialogs open outside main
     const removeUserDialog = page.getByRole('dialog').filter({ hasText: 'Remove access' });
-    const rotateDialog = page.getByRole('dialog').filter({ hasText: 'Choose New Key' });
+    const generateDialog = page.getByRole('dialog').filter({ hasText: 'Generate Key' });
+    const keyNameField = generateDialog.getByRole('textbox', { name: 'Key Name', exact: true });
+    const expirationField = generateDialog.getByLabel('Expiration Date');
+    // A segmented control: a group of buttons, the picked one pressed
+    const algorithmButton = algorithm => generateDialog.getByRole('group', { name: 'Algorithm' })
+        .getByRole('button', { name: algorithm, exact: true });
+    const makeCurrentDialog = page.getByRole('dialog').filter({ hasText: 'Make Current' });
+    const deleteKeyDialog = page.getByRole('dialog').filter({ hasText: 'Delete Key' });
     const roleDialog = page.getByRole('dialog').filter({ hasText: /Add Role|Edit Role/ });
     const roleSaveButton = roleDialog.getByRole('button', { name: 'Save' });
     const roleNameField = roleDialog.getByRole('textbox', { name: 'Name', exact: true });
@@ -101,10 +110,6 @@ export function createApplicationDetailsPageDriver(page) {
         await roleNameField.fill(name);
         await roleDialog.getByRole('textbox', { name: 'Description', exact: true }).fill(description);
     }
-    const rotateSaveButton = rotateDialog.getByRole('button', { name: 'Save' });
-
-    const openRotateDialog = () => main.getByRole('button', { name: 'Rotate Key' }).click();
-    const chooseNewKey = key => chooseKey(page, selectField(page, rotateDialog, 'Key'), key);
 
     // Opens the tab, unless it is open already: a click on the open one changes nothing
     async function showTab(name) {
@@ -116,56 +121,96 @@ export function createApplicationDetailsPageDriver(page) {
     }
 
     const steps = {
-        /** Each key by its name, as a link; the Previous Key row shows only after a rotation. */
-        async showsApplication({ applicationName, applicationUrl }, key, previousKey) {
+        async showsApplication({ applicationName, applicationUrl }) {
             const what = `showing the details of ${applicationName}`;
 
             await expectUrl(page, new RegExp(`^${urlOf('admin/applications/')}[0-9a-f-]{36}(\\?tab=\\w+)?$`), what);
             await expectVisible(heading, what);
             await expectValue(field('Application Name'), applicationName, what);
             await expectValue(field('Application Landing Page'), applicationUrl, what);
-            await expectVisible(keyLink('Key', key.keyName), what);
-            if (previousKey === undefined) {
-                await expectCount(keyRow('Previous Key'), 0, what);
-            } else {
-                await expectVisible(keyLink('Previous Key', previousKey.keyName), what);
-            }
+        },
+
+        /** `expiration` as a datetime-local field takes it. */
+        async generateKey({ keyName, algorithm, expiration }) {
+            await generateButton.click();
+            await keyNameField.fill(keyName);
+            await algorithmButton(algorithm).click();
+            await expirationField.fill(expiration);
+            await generateDialog.getByRole('button', { name: 'Generate', exact: true }).click();
+        },
+
+        async openGenerateDialog() {
+            await generateButton.click();
+        },
+
+        /** Only the date of the expiration is checked: the minute can turn while the dialog is open. */
+        async offersKey({ applicationName }, number) {
+            const what = `offering key ${number} of ${applicationName}`;
+            const date = await localDateYearsOn(page, 2);
+
+            await expectValue(keyNameField, `${applicationName} ${number}`, what);
+            await expectPressed(algorithmButton('EdDSA'), what);
+            await expectValue(expirationField, new RegExp(`^${date}T\\d{2}:\\d{2}$`), what);
+        },
+
+        /** `status` is Current, Previous or unused, which shows as nothing. */
+        async listsKey({ keyName, algorithm }, status) {
+            const what = `listing the key ${keyName}, ${status}`;
+
+            await keys.showRow(keyName, what);
+            await expectText(keyCell(keyName, 0), keyName, what);
+            await expectText(keyCell(keyName, 1), algorithm, what);
+            await expectText(keyCell(keyName, 3), statusAsShown[status], what);
+        },
+
+        /** Right after the step that removed it, while the page shows the change. */
+        async doesNotListKey({ keyName }) {
+            await expectCount(keys.row(keyName), 0, `no longer listing the key ${keyName}`);
         },
 
         async openKey({ keyName }) {
-            await rowOfKey(keyName).getByRole('link', { name: keyName, exact: true }).click();
+            await keys.showRow(keyName, `opening the key ${keyName}`);
+            await keyCell(keyName, 0).getByRole('link', { name: keyName, exact: true }).click();
         },
 
         async marksTheKeyExpired({ keyName }) {
-            await expectVisible(expiredChipOf(keyName), `marking the key ${keyName} expired`);
+            const what = `marking the key ${keyName} expired`;
+
+            await keys.showRow(keyName, what);
+            await expectVisible(expiredChipOf(keyName), what);
         },
 
         async doesNotMarkTheKeyExpired({ keyName }) {
             const what = `leaving the key ${keyName} unmarked, as it hasn't expired`;
 
-            await expectVisible(rowOfKey(keyName), what);
+            await keys.showRow(keyName, what);
+            await expectVisible(keyCell(keyName, 2), what);
             await expectCount(expiredChipOf(keyName), 0, what);
         },
 
-        async rotateKey(key) {
-            await openRotateDialog();
-            await chooseNewKey(key);
-            await rotateSaveButton.click();
+        async makeKeyCurrent({ keyName }) {
+            await keys.showRow(keyName, `making the key ${keyName} current`);
+            await keys.action(keyName, `Make ${keyName} current`).click();
+            await makeCurrentDialog.getByRole('button', { name: 'Make current', exact: true }).click();
         },
 
-        openRotateDialog,
-
-        chooseNewKey,
-
-        async cannotRotateWithoutAKey() {
-            const what = 'rotating to no key';
-
-            await expectVisible(rotateDialog, what);
-            await expectDisabled(rotateSaveButton, what);
+        async deleteKey({ keyName }) {
+            await keys.showRow(keyName, `deleting the key ${keyName}`);
+            await keys.action(keyName, `Delete ${keyName}`).click();
+            await deleteKeyDialog.getByRole('button', { name: 'Delete', exact: true }).click();
         },
 
-        async canRotate({ keyName }) {
-            await expectEnabled(rotateSaveButton, `rotating to ${keyName}`);
+        /** The key's Delete is disabled, and its tooltip, on hover, says why. */
+        async locksDeletionOf({ keyName }) {
+            const what = `keeping the key ${keyName}, which still verifies tokens`;
+            const remove = keys.action(keyName, `Delete ${keyName}`);
+
+            await keys.showRow(keyName, what);
+            await expectDisabled(remove, what);
+            // A disabled button takes no pointer events, so the tooltip's wrapper is hovered
+            await remove.locator('xpath=..').hover();
+            await expectVisible(page.getByRole('tooltip')
+                .filter({ hasText: 'Tokens signed before the last rotation still verify with it' }), what);
         },
 
         async addRole(role) {
@@ -460,9 +505,12 @@ export function createApplicationDetailsPageDriver(page) {
         await showTab(name);
         return step(...args);
     };
-    for (const step of ['showsApplication', 'openKey', 'marksTheKeyExpired', 'doesNotMarkTheKeyExpired', 'rotateKey',
-        'openRotateDialog', 'changeName']) {
+    for (const step of ['showsApplication', 'changeName']) {
         steps[step] = onTab('Config', steps[step]);
+    }
+    for (const step of ['generateKey', 'openGenerateDialog', 'listsKey', 'doesNotListKey', 'openKey', 'marksTheKeyExpired',
+        'doesNotMarkTheKeyExpired', 'makeKeyCurrent', 'deleteKey', 'locksDeletionOf']) {
+        steps[step] = onTab('Keys', steps[step]);
     }
     for (const step of ['addRole', 'openAddRoleDialog', 'listsRole', 'changeRoleDescription', 'deleteRole',
         'protectsTheAdminRole', 'addRoleHolding', 'givePermissionToRole', 'takePermissionOffRole', 'roleHolds',

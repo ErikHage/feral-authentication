@@ -1,12 +1,40 @@
+import { toDatetimeLocal } from './dates';
+
+/** What a new key signs with, until another is chosen. */
+export const defaultAlgorithm = 'EdDSA';
+
 /**
- * The keys an application may be put on: those no other application signs
- * with or was rotated off, since the service refuses a key another
- * application holds. `applicationId` is the one being put on a key, or
- * undefined for a new one: its own keys stay offered.
+ * The name a new key of the application is offered: the application's name
+ * and a number, counting on from how many keys it has to one no key of it
+ * is named with. `keys` are the application's own.
  */
-export function keysFreeFor(keys, applications, applicationId) {
-    const held = new Set(applications
-        .filter(application => application.applicationId !== applicationId)
-        .flatMap(application => [application.keyPairId, application.previousKeyPairId]));
-    return keys.filter(key => !held.has(key.keyId));
+export function nextKeyName(applicationName, keys) {
+    const taken = new Set(keys.map(key => key.keyName));
+    let number = keys.length + 1;
+    while (taken.has(`${applicationName} ${number}`)) {
+        number += 1;
+    }
+    return `${applicationName} ${number}`;
+}
+
+/** The expiration a new key is offered: two years after `now`, as a datetime-local field takes it. */
+export function defaultKeyExpiration(now) {
+    const later = new Date(now);
+    later.setFullYear(later.getFullYear() + 2);
+    return toDatetimeLocal(later);
+}
+
+/**
+ * The key's part in its application: Current signs its tokens, Previous
+ * still verifies those signed before the last rotation, and null does
+ * neither.
+ */
+export function keyStatus(key, application) {
+    if (application?.keyPairId === key.keyId) {
+        return 'Current';
+    }
+    if (application?.previousKeyPairId === key.keyId) {
+        return 'Previous';
+    }
+    return null;
 }

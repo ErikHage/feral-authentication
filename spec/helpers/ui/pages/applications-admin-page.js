@@ -1,6 +1,6 @@
-import { parseDslArgs } from '@feral-auth/ts-simple-dsl';
+import { parseDslArgs, required } from '@feral-auth/ts-simple-dsl';
 
-import { application, key, redirect } from '../params';
+import { algorithm, application, key, redirect } from '../params';
 import { shellComponents, routedPageSteps } from './routed-page';
 
 /**
@@ -13,15 +13,39 @@ export function createApplicationsAdminPage(world, driver) {
         ...routedPageSteps(driver),
 
         /**
-         * Adds a new `application`, signed with the `key`, through the Add
-         * dialog. With `redirect: callback`, it gets a redirect URI, so its
-         * users can sign in with PKCE.
+         * Adds a new `application` through the Add dialog, with its first
+         * `key`, which signs with the `algorithm`. With `redirect: callback`,
+         * it gets a redirect URI, so its users can sign in with PKCE.
          */
         async addApplication(...args) {
-            const params = parseDslArgs(args, { application: application(), key: key(), redirect: redirect() });
+            const params = parseDslArgs(args, {
+                application: application(), key: key(), algorithm: algorithm(), redirect: redirect(),
+            });
 
             await driver.addApplication(
-                world.newApplication(params.application, { redirect: params.redirect }), world.keyNamed(params.key));
+                world.newApplication(params.application, { redirect: params.redirect }),
+                world.newKey(params.key, params.algorithm));
+        },
+
+        /**
+         * Types a new application `name` into the open Add dialog, without
+         * creating it. Nothing is added, so nothing is cleaned up.
+         */
+        async typeApplicationName(...args) {
+            const params = parseDslArgs(args, { name: required() });
+
+            await driver.typeApplicationName(world.newApplicationName(params.name));
+        },
+
+        /**
+         * The open Add dialog offers a first key named after the application
+         * called `name`, numbered 1, signing with EdDSA, and expiring two
+         * years from today.
+         */
+        async checkOffersFirstKey(...args) {
+            const params = parseDslArgs(args, { name: required() });
+
+            await driver.offersFirstKey(world.applicationNameCalled(params.name));
         },
 
         /** Opens the Add dialog, and leaves it empty. No parameters. */

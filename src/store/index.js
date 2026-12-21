@@ -671,16 +671,32 @@ export const useKeysStore = defineStore('key', {
                 }
             }
         },
-        async generateKey(keyName, expiration, algorithm) {
+        // A key pair of the application's own. Resolves to whether it was generated
+        async generateKey(applicationId, key) {
             try {
                 this.loading = true;
-                await keysApi.generateKey(storageUtils.tryToLoadTokenFromStorage(), keyName, expiration, algorithm);
-                notify('success', `Key ${keyName} generated`);
+                await keysApi.generateKey(storageUtils.tryToLoadTokenFromStorage(), applicationId, key);
+                notify('success', `Key ${key.keyName} generated`);
+                return true;
             } catch (err) {
                 console.log(err);
-                notify('error', failureMessage(err, `Couldn't generate the key ${keyName}`));
+                notify('error', failureMessage(err, `Couldn't generate the key ${key.keyName}`, generationRefusals));
+                return false;
+            } finally {
+                this.loading = false;
             }
-            this.loading = false;
+        },
+        // Resolves to whether it was deleted
+        async deleteKey(key) {
+            try {
+                await keysApi.deleteKey(storageUtils.tryToLoadTokenFromStorage(), key.keyId);
+                notify('success', `Key ${key.keyName} deleted`);
+                return true;
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't delete the key ${key.keyName}`, keyDeletionRefusals));
+                return false;
+            }
         },
         async selectKey(keyId) {
             console.log('selecting key with id', keyId);
@@ -737,7 +753,7 @@ export const useApplicationsStore = defineStore('application', {
             } catch (err) {
                 console.log(err);
                 notify('error', failureMessage(err,
-                    `Couldn't create the application ${application.applicationName}`, creationRefusals));
+                    `Couldn't create the application ${application.applicationName}`, applicationRefusals));
             }
             this.loading = false;
         },
@@ -754,14 +770,15 @@ export const useApplicationsStore = defineStore('application', {
                 return false;
             }
         },
-        async rotateAuthenticationKey(applicationId, newKeyId) {
+        // Signs with the key from now on: one of the application's own
+        async rotateAuthenticationKey(applicationId, key) {
             try {
                 await applicationsApi.rotateAuthenticationKey(
-                    storageUtils.tryToLoadTokenFromStorage(), applicationId, newKeyId);
-                notify('success', `Key Rotated!`);
+                    storageUtils.tryToLoadTokenFromStorage(), applicationId, key.keyId);
+                notify('success', `${key.keyName} is the current key`);
             } catch (err) {
                 console.log(err);
-                notify('error', failureMessage(err, "Couldn't rotate the key", rotationRefusals));
+                notify('error', failureMessage(err, `Couldn't make ${key.keyName} the current key`, rotationRefusals));
             }
         },
         async fetchApplicationsForCurrentUser() {
@@ -839,15 +856,16 @@ const applicationRefusals = {
     409: 'another application has that name',
 };
 
-// The key pickers leave out keys another application holds, so a key is
-// refused only when the list has gone stale
-const creationRefusals = {
-    ...applicationRefusals,
-    409: 'another application has that name or key',
-};
+// The Keys tab offers only the application's own keys, so these come only from a list gone stale
 const rotationRefusals = {
-    404: "the key wasn't found",
-    409: 'another application uses that key',
+    404: "the key isn't one of this application's",
+};
+const generationRefusals = {
+    404: "the application wasn't found",
+    409: 'the application has a key with that name already',
+};
+const keyDeletionRefusals = {
+    409: 'its application signs with it, or still verifies with it',
 };
 
 function resetDataStores() {

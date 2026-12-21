@@ -9,11 +9,15 @@ vi.mock('@/api/keys-api', () => ({
         fetchKeys: vi.fn(),
         fetchKey: vi.fn(),
         generateKey: vi.fn(),
+        deleteKey: vi.fn(),
     },
 }));
 
 const key1 = { keyId: 'key-1', keyName: 'first', algorithm: 'RS256', expiration: '2027-01-01T00:00:00.000Z' };
 const key2 = { keyId: 'key-2', keyName: 'second', algorithm: 'EdDSA', expiration: '2027-06-01T00:00:00.000Z' };
+// As the Generate Key dialog gives them
+const first = { keyName: 'first', expiration: '2027-01-01T00:00', algorithm: 'RS256' };
+const second = { keyName: 'second', expiration: '2027-01-01T00:00', algorithm: 'EdDSA' };
 
 describe('useKeysStore', () => {
     let store;
@@ -137,12 +141,13 @@ describe('useKeysStore', () => {
     });
 
     describe('generateKey', () => {
-        it('generates the key with the stored token, and names it in the message', async () => {
+        it("generates the application's key with the stored token, names it in the message, and says so", async () => {
             keysApi.generateKey.mockResolvedValue(key2);
 
-            await store.generateKey('second', '2027-01-01T00:00', 'EdDSA');
+            const generated = await store.generateKey('app-1', second);
 
-            expect(keysApi.generateKey).toHaveBeenCalledWith('a-token', 'second', '2027-01-01T00:00', 'EdDSA');
+            expect(generated).toBe(true);
+            expect(keysApi.generateKey).toHaveBeenCalledWith('a-token', 'app-1', second);
             expect(store.loading).toBe(false);
             expect(lastMessage()).toEqual({ color: 'success', text: 'Key second generated' });
         });
@@ -151,7 +156,7 @@ describe('useKeysStore', () => {
             store.$patch({ availableKeys: [key2] });
             keysApi.generateKey.mockResolvedValue(key1);
 
-            await store.generateKey('first', '2027-01-01T00:00', 'RS256');
+            await store.generateKey('app-1', first);
 
             expect(store.keys).toBeUndefined();
             expect(store.availableKeys).toEqual([key2]);
@@ -161,7 +166,7 @@ describe('useKeysStore', () => {
             let finish;
             keysApi.generateKey.mockReturnValue(new Promise(resolve => { finish = resolve; }));
 
-            const generating = store.generateKey('first', '2027-01-01T00:00', 'RS256');
+            const generating = store.generateKey('app-1', first);
 
             expect(store.loading).toBe(true);
             finish(key1);
@@ -169,13 +174,53 @@ describe('useKeysStore', () => {
             expect(store.loading).toBe(false);
         });
 
-        it('shows the error when it fails', async () => {
+        it('shows the error when it fails, and says it failed', async () => {
             keysApi.generateKey.mockRejectedValue(httpError(400));
 
-            await store.generateKey('first', '2027-01-01T00:00', 'RS256');
+            const generated = await store.generateKey('app-1', first);
 
+            expect(generated).toBe(false);
             expect(store.loading).toBe(false);
             expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't generate the key first: the service refused it (400)" });
+        });
+
+        it('says the application has a key of that name, when the service finds one (409)', async () => {
+            keysApi.generateKey.mockRejectedValue(httpError(409));
+
+            await store.generateKey('app-1', first);
+
+            expect(lastMessage().text).toBe("Couldn't generate the key first: the application has a key with that name already");
+        });
+
+        it('says the application is gone, when it has been deleted (404)', async () => {
+            keysApi.generateKey.mockRejectedValue(httpError(404));
+
+            await store.generateKey('app-1', first);
+
+            expect(lastMessage().text).toBe("Couldn't generate the key first: the application wasn't found");
+        });
+    });
+
+    describe('deleteKey', () => {
+        it('deletes the key by its id with the stored token, and says so', async () => {
+            keysApi.deleteKey.mockResolvedValue();
+
+            const deleted = await store.deleteKey(key1);
+
+            expect(deleted).toBe(true);
+            expect(keysApi.deleteKey).toHaveBeenCalledWith('a-token', 'key-1');
+            expect(lastMessage()).toEqual({ color: 'success', text: 'Key first deleted' });
+        });
+
+        it('says the key is still in use, when the service refuses it (409)', async () => {
+            keysApi.deleteKey.mockRejectedValue(httpError(409));
+
+            const deleted = await store.deleteKey(key1);
+
+            expect(deleted).toBe(false);
+            expect(lastMessage()).toEqual({
+                color: 'error', text: "Couldn't delete the key first: its application signs with it, or still verifies with it",
+            });
         });
     });
 

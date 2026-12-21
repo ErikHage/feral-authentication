@@ -1,11 +1,7 @@
 import axios from "axios";
 
 import { feralAuthenticationServiceUrl } from "@/utils/constants";
-
-// A datetime-local value (e.g. 2026-12-01T10:00) is local time; the service stores UTC
-function convertToUTC(localDatetime) {
-    return new Date(localDatetime).toISOString();
-}
+import { toUtc } from "@/utils/dates";
 
 async function fetchKeys(token) {
     const response = await axios.get(`${feralAuthenticationServiceUrl.v0}/keys`, {
@@ -28,10 +24,12 @@ async function fetchKey(token, keyId) {
     return response.data;
 }
 
-async function generateKey(token, keyName, expiration, algorithm) {
+// A key pair of the application's own; `expiration` as a datetime-local field gives it
+async function generateKey(token, applicationId, { keyName, expiration, algorithm }) {
     const response = await axios.post(`${feralAuthenticationServiceUrl.v0}/keys/generate`, {
+        applicationId,
         keyName,
-        expiration: convertToUTC(expiration),
+        expiration: toUtc(expiration),
         algorithm,
     }, {
         headers: {
@@ -41,8 +39,18 @@ async function generateKey(token, keyName, expiration, algorithm) {
     return response.data;
 }
 
+// Refused with 409 while its application signs with it or was rotated off it
+async function deleteKey(token, keyId) {
+    await axios.delete(`${feralAuthenticationServiceUrl.v0}/keys/${encodeURIComponent(keyId)}`, {
+        headers: {
+            'x-feral-auth-token': token,
+        },
+    });
+}
+
 export default {
     fetchKeys,
     fetchKey,
     generateKey,
+    deleteKey,
 };

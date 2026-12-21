@@ -1,6 +1,6 @@
 <template>
   <fr-page>
-    <LoadErrors :messages="[applicationsLoadError, keysLoadError]"/>
+    <LoadErrors :messages="[applicationsLoadError]"/>
     <fr-card padding="none">
       <fr-data-table
           title="Manage Applications"
@@ -37,15 +37,24 @@
               label="Redirect URI"
               hint="Optional. Where sign-in with PKCE returns, matched exactly"
           ></fr-text-field>
-          <fr-autocomplete
-              v-model="form.keyPairId"
-              :options="freeKeys"
-              option-label="keyName"
-              option-value="keyId"
-              option-description="algorithm"
-              label="Key"
+          <!-- Its first key pair, made with it: more are generated on its Keys tab -->
+          <fr-text-field
+              v-model="keyName"
+              label="Key Name"
               required
-          ></fr-autocomplete>
+              hint="Its first key, which signs its tokens"
+          ></fr-text-field>
+          <fr-segmented-control
+              v-model="form.algorithm"
+              :options="algorithms"
+              label="Algorithm"
+          ></fr-segmented-control>
+          <fr-text-field
+              v-model="form.expiration"
+              label="Key Expiration"
+              required
+              type="datetime-local"
+          ></fr-text-field>
         </fr-stack>
       </fr-form>
     </fr-dialog>
@@ -56,19 +65,30 @@
 <script>
 import { mapActions, mapState } from "pinia";
 
-import { useApplicationsStore, useKeysStore } from "@/store";
-import { keysFreeFor } from "@/utils/keys";
+import { useApplicationsStore } from "@/store";
+import { defaultAlgorithm, defaultKeyExpiration, nextKeyName } from "@/utils/keys";
 import {
-  FrAutocomplete, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage,
+  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrSegmentedControl,
   FrStack, FrTextField,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
+
+// Empty but for the first key's algorithm and expiration, which are offered
+function newForm() {
+  return {
+    applicationName: '',
+    applicationUrl: '',
+    redirectUri: '',
+    algorithm: defaultAlgorithm,
+    expiration: defaultKeyExpiration(new Date()),
+  };
+}
 
 export default {
   name: "ApplicationsAdmin",
 
   components: {
-    LoadErrors, FrAutocomplete, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage,
+    LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrSegmentedControl,
     FrStack, FrTextField,
   },
 
@@ -77,12 +97,10 @@ export default {
       dialog: false,
       // Vuetify's: null until every field has been checked, then true or false
       formValid: null,
-      form: {
-        applicationName: '',
-        applicationUrl: '',
-        redirectUri: '',
-        keyPairId: '',
-      },
+      form: newForm(),
+      // The key's name follows the application's until it is typed in
+      typedKeyName: null,
+      algorithms: ['EdDSA', 'RS256'],
       columns: [
         { label: 'Application Name', key: 'applicationName' },
         { label: 'Application Url', key: 'applicationUrl' },
@@ -98,12 +116,13 @@ export default {
       'applications', 'loading', 'applicationsLoadError',
     ]),
 
-    ...mapState(useKeysStore, [
-      'availableKeys', 'keysLoadError',
-    ]),
-
-    freeKeys() {
-      return keysFreeFor(this.availableKeys, this.applications, undefined);
+    keyName: {
+      get() {
+        return this.typedKeyName ?? (this.form.applicationName ? nextKeyName(this.form.applicationName, []) : '');
+      },
+      set(keyName) {
+        this.typedKeyName = keyName;
+      },
     },
   },
 
@@ -113,22 +132,13 @@ export default {
       'createApplication',
     ]),
 
-    ...mapActions(useKeysStore, [
-      'fetchKeys',
-    ]),
-
     async refreshData() {
       await this.fetchApplications();
-      await this.fetchKeys();
     },
 
     resetForm() {
-      this.form = {
-        applicationName: '',
-        applicationUrl: '',
-        redirectUri: '',
-        keyPairId: '',
-      };
+      this.form = newForm();
+      this.typedKeyName = null;
     },
 
     async openDialog() {
@@ -146,7 +156,7 @@ export default {
     async saveApplication() {
       const valid = await this.$refs.applicationForm.validate();
       if (valid) {
-        await this.createApplication(this.form);
+        await this.createApplication({ ...this.form, keyName: this.keyName });
         await this.refreshData();
         this.dialog = false;
       } else {

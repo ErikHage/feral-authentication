@@ -20,18 +20,19 @@ describe('applicationsApi', () => {
         expect(applications).toEqual([{ applicationId: 'app-1' }]);
     });
 
-    it('creates an application from its name, landing page, key and redirect URI, and nothing else', async () => {
+    // vitest.config.js runs every spec in America/New_York, so 10:00 in December is 15:00Z
+    it('creates an application from its name, landing page, redirect URI and first key, and nothing else', async () => {
         const application = {
-            applicationName: 'app', applicationUrl: 'https://app.test', keyPairId: 'key-1',
-            redirectUri: 'https://app.test/callback', extra: 'x',
+            applicationName: 'app', applicationUrl: 'https://app.test', redirectUri: 'https://app.test/callback',
+            keyName: 'app 1', algorithm: 'EdDSA', expiration: '2028-12-01T10:00', extra: 'x',
         };
         axios.post.mockResolvedValue({ data: { applicationId: 'app-1' } });
 
         const created = await applicationsApi.createApplication('a-token', application);
 
         expect(axios.post).toHaveBeenCalledWith(`${baseUrl}/applications`, {
-            applicationName: 'app', applicationUrl: 'https://app.test', keyPairId: 'key-1',
-            redirectUri: 'https://app.test/callback',
+            applicationName: 'app', applicationUrl: 'https://app.test', redirectUri: 'https://app.test/callback',
+            keyName: 'app 1', algorithm: 'EdDSA', expiration: '2028-12-01T15:00:00.000Z',
         }, auth);
         expect(created).toEqual({ applicationId: 'app-1' });
     });
@@ -45,7 +46,8 @@ describe('applicationsApi', () => {
         axios.post.mockResolvedValue({ data: {} });
 
         await applicationsApi.createApplication('a-token', {
-            applicationName: 'app', applicationUrl: 'https://app.test', keyPairId: 'key-1', redirectUri,
+            applicationName: 'app', applicationUrl: 'https://app.test', redirectUri,
+            keyName: 'app 1', algorithm: 'EdDSA', expiration: '2028-12-01T10:00',
         });
 
         expect(axios.post.mock.calls[0][1]).toHaveProperty('redirectUri', null);
@@ -56,8 +58,8 @@ describe('applicationsApi', () => {
         axios.post.mockResolvedValue({ data: {} });
 
         await applicationsApi.createApplication('a-token', {
-            applicationName: 'app', applicationUrl: 'https://app.test', keyPairId: 'key-1',
-            redirectUri: ' https://app.test/callback ',
+            applicationName: 'app', applicationUrl: 'https://app.test', redirectUri: ' https://app.test/callback ',
+            keyName: 'app 1', algorithm: 'EdDSA', expiration: '2028-12-01T10:00',
         });
 
         expect(axios.post.mock.calls[0][1].redirectUri).toBe('https://app.test/callback');

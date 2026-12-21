@@ -1,10 +1,7 @@
-import { parseDslArgs, required } from '@feral-auth/ts-simple-dsl';
+import { parseDslArgs } from '@feral-auth/ts-simple-dsl';
 
-import { application, key } from '../params';
+import { application, key, status } from '../params';
 import { shellComponents } from './routed-page';
-
-// How an application uses a key: it signs with its current one, and still verifies with the one it was rotated off
-const use = () => required().allowedValues('Current', 'Previous');
 
 /**
  * One key pair's details page, in words. It's reached from the keys page,
@@ -39,21 +36,14 @@ export function createKeyDetailsPage(world, driver) {
             await driver.doesNotMarkTheKeyExpired(world.keyNamed(params.key));
         },
 
-        /** The `application` is listed as using the key, as its `use`: Current or Previous. */
-        async checkApplicationIsListed(...args) {
-            const params = parseDslArgs(args, { application: application(), use: use() });
+        /** The key belongs to the `application`, and its part there is `status`. */
+        async checkBelongsTo(...args) {
+            const params = parseDslArgs(args, { application: application(), status: status() });
 
-            await driver.listsApplication(world.applicationNameOf(params.application), params.use);
+            await driver.belongsTo(world.applicationNameOf(params.application), params.status);
         },
 
-        /** The page says no application uses the key. No parameters. */
-        async checkNoApplicationIsListed(...args) {
-            parseDslArgs(args, {});
-
-            await driver.listsNoApplication();
-        },
-
-        /** Opens the `application`'s details page, by its name in the table. */
+        /** Opens the `application`'s details page, through the link to it. */
         async openApplication(...args) {
             const params = parseDslArgs(args, { application: application() });
 

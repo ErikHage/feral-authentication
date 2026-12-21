@@ -1,6 +1,8 @@
 import { optional, parseDslArgs, required } from '@feral-auth/ts-simple-dsl';
 
-import { application, key, permission, permissions, role, roles, suspended, user } from '../params';
+import {
+    algorithm, application, key, permission, permissions, role, roles, status, suspended, user,
+} from '../params';
 import { shellComponents } from './routed-page';
 
 /**
@@ -12,74 +14,106 @@ export function createApplicationDetailsPage(world, driver) {
     return {
         ...shellComponents(world),
 
-        /**
-         * The page shows the `application`, signed with the `key`, and
-         * after a rotation, the optional `previousKey`: each by its name,
-         * linked to its page.
-         */
+        /** The page shows the `application`, on its Config tab: its name and landing page. */
         async checkShowsApplication(...args) {
-            const params = parseDslArgs(args, { application: application(), key: key(), previousKey: optional() });
+            const params = parseDslArgs(args, { application: application() });
 
-            await driver.showsApplication(
-                world.applicationNamed(params.application),
-                world.keyNamed(params.key),
-                params.previousKey === undefined ? undefined : world.keyNamed(params.previousKey));
+            await driver.showsApplication(world.applicationNamed(params.application));
         },
 
-        /** Opens the `key`'s details page, by its name, the current key or the previous one. */
+        /**
+         * Generates a new `key` for the application shown, signing with the
+         * `algorithm`, through its Keys tab's Generate dialog. It goes with
+         * the application.
+         */
+        async generateKey(...args) {
+            const params = parseDslArgs(args, { key: key(), algorithm: algorithm() });
+
+            await driver.generateKey(world.newKey(params.key, params.algorithm));
+        },
+
+        /**
+         * As `generateKey`, for a key that expired years ago: the service
+         * takes an expiration in the past.
+         */
+        async generateExpiredKey(...args) {
+            const params = parseDslArgs(args, { key: key(), algorithm: algorithm() });
+
+            await driver.generateKey(world.newExpiredKey(params.key, params.algorithm));
+        },
+
+        /** Opens the Keys tab's Generate dialog, and leaves it as it opens. No parameters. */
+        async startGeneratingKey(...args) {
+            parseDslArgs(args, {});
+
+            await driver.openGenerateDialog();
+        },
+
+        /**
+         * The open Generate dialog offers a key named after the
+         * `application`, with the `number` after it, signing with EdDSA, and
+         * expiring two years from today.
+         */
+        async checkOffersKey(...args) {
+            const params = parseDslArgs(args, { application: application(), number: required() });
+
+            await driver.offersKey(world.applicationNamed(params.application), params.number);
+        },
+
+        /** The Keys tab lists the `key`, with its algorithm and its `status`. */
+        async checkKeyIsListed(...args) {
+            const params = parseDslArgs(args, { key: key(), status: status() });
+
+            await driver.listsKey(world.keyNamed(params.key), params.status);
+        },
+
+        /** The Keys tab doesn't list the `key`. */
+        async checkKeyIsNotListed(...args) {
+            const params = parseDslArgs(args, { key: key() });
+
+            await driver.doesNotListKey(world.keyNamed(params.key));
+        },
+
+        /** Opens the `key`'s details page, by its name on the Keys tab. */
         async openKey(...args) {
             const params = parseDslArgs(args, { key: key() });
 
             await driver.openKey(world.keyNamed(params.key));
         },
 
-        /** The `key`, current or previous, is marked Expired beside its name. */
+        /** The `key` is marked Expired on the Keys tab, beside its expiration. */
         async checkKeyIsMarkedExpired(...args) {
             const params = parseDslArgs(args, { key: key() });
 
             await driver.marksTheKeyExpired(world.keyNamed(params.key));
         },
 
-        /** The `key`, current or previous, has no Expired mark beside its name. */
+        /** The `key` has no Expired mark on the Keys tab. */
         async checkKeyIsNotMarkedExpired(...args) {
             const params = parseDslArgs(args, { key: key() });
 
             await driver.doesNotMarkTheKeyExpired(world.keyNamed(params.key));
         },
 
-        /** Rotates the application to the `key`, through the Rotate Key dialog. */
-        async rotateKey(...args) {
+        /** Signs the application's tokens with the `key` from now on, through Make current, confirmed. */
+        async makeKeyCurrent(...args) {
             const params = parseDslArgs(args, { key: key() });
 
-            await driver.rotateKey(world.keyNamed(params.key));
+            await driver.makeKeyCurrent(world.keyNamed(params.key));
         },
 
-        /** Opens the Rotate Key dialog, choosing nothing. No parameters. */
-        async startRotatingKey(...args) {
-            parseDslArgs(args, {});
-
-            await driver.openRotateDialog();
-        },
-
-        /** Chooses the `key` in the open Rotate Key dialog, without saving. */
-        async chooseNewKey(...args) {
+        /** Deletes the `key` through its Delete, confirmed. */
+        async deleteKey(...args) {
             const params = parseDslArgs(args, { key: key() });
 
-            await driver.chooseNewKey(world.keyNamed(params.key));
+            await driver.deleteKey(world.keyNamed(params.key));
         },
 
-        /** The Rotate Key dialog's Save stays disabled until a key is chosen. No parameters. */
-        async checkCannotRotateYet(...args) {
-            parseDslArgs(args, {});
-
-            await driver.cannotRotateWithoutAKey();
-        },
-
-        /** Once the `key` is chosen, the Rotate Key dialog's Save is enabled. */
-        async checkCanRotateTo(...args) {
+        /** The `key`'s Delete is disabled, and says the key still verifies tokens: it is the previous key. */
+        async checkCannotDeleteKey(...args) {
             const params = parseDslArgs(args, { key: key() });
 
-            await driver.canRotate(world.keyNamed(params.key));
+            await driver.locksDeletionOf(world.keyNamed(params.key));
         },
 
         /**

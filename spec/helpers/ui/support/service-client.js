@@ -70,13 +70,8 @@ export const deletePermission = (token, permissionId) => call('DELETE', `/permis
 
 export const listApplications = token => call('GET', '/applications', { token });
 
-/** Refused with 409 while the application has roles or permissions. */
+/** Refused with 409 while the application has roles or permissions. Its key pairs go with it. */
 export const deleteApplication = (token, applicationId) => call('DELETE', `/applications/${applicationId}`, { token });
-
-export const listKeys = token => call('GET', '/keys', { token });
-
-/** Refused with 409 while an application signs with the key, or was rotated off it. */
-export const deleteKey = (token, keyId) => call('DELETE', `/keys/${keyId}`, { token });
 
 // Only there when the service's .env sets ENABLE_TEST_CLEANUP=true
 export const deleteTestAuditEvents = (token, prefix) => call(

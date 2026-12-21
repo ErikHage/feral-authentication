@@ -1,8 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
-import { buttonLabelled, fieldLabelled, inputLabelled } from '../../../helpers/fields';
-import { dialogTitled, findDialog } from '../../../helpers/dialogs';
+import { buttonLabelled } from '../../../helpers/fields';
 import { rowWith, tableHeaders, tableRows } from '../../../helpers/tables';
 import { linkRouter } from '../../../helpers/routers';
 import KeysAdmin from '@/views/admin/KeysAdmin.vue';
@@ -85,127 +84,10 @@ describe('KeysAdmin', () => {
         expect(wrapper.findComponent({ name: 'FrAlert' }).text()).toContain("Couldn't load the keys: the service refused it (400)");
     });
 
-    describe('generating a key', () => {
-        it('opens an empty form, asking for a date and time', async () => {
-            const { wrapper } = await mountPage();
+    // A key belongs to one application, so it is generated on that application's Keys tab
+    it('offers no way to generate a key', async () => {
+        const { wrapper } = await mountPage();
 
-            await click(buttonLabelled(wrapper, 'Generate'));
-
-            const dialog = dialogTitled('Generate Key');
-            expect(inputLabelled(dialog, 'Key Name').element.value).toBe('');
-            expect(inputLabelled(dialog, 'Expiration Date').element.value).toBe('');
-            expect(inputLabelled(dialog, 'Expiration Date').attributes('type')).toBe('datetime-local');
-        });
-
-        it('offers RS256 and EdDSA, with RS256 picked', async () => {
-            const { wrapper } = await mountPage();
-
-            await click(buttonLabelled(wrapper, 'Generate'));
-
-            const dialog = dialogTitled('Generate Key');
-            expect(['RS256', 'EdDSA'].map(algorithm => buttonLabelled(dialog, algorithm).attributes('aria-pressed')))
-                .toEqual(['true', 'false']);
-        });
-
-        it('generates the key with the algorithm picked', async () => {
-            const { wrapper, store } = await mountPage();
-            await click(buttonLabelled(wrapper, 'Generate'));
-            const dialog = dialogTitled('Generate Key');
-            await inputLabelled(dialog, 'Key Name').setValue('third');
-            await inputLabelled(dialog, 'Expiration Date').setValue('2027-12-01T10:00');
-            await click(buttonLabelled(dialog, 'EdDSA'));
-
-            await click(buttonLabelled(dialog, 'Generate'));
-
-            expect(store.generateKey).toHaveBeenCalledWith('third', '2027-12-01T10:00', 'EdDSA');
-        });
-
-        it('opens again with RS256 picked', async () => {
-            const { wrapper } = await mountPage();
-            await click(buttonLabelled(wrapper, 'Generate'));
-            await click(buttonLabelled(dialogTitled('Generate Key'), 'EdDSA'));
-            await click(buttonLabelled(dialogTitled('Generate Key'), 'Cancel'));
-
-            await click(buttonLabelled(wrapper, 'Generate'));
-
-            expect(buttonLabelled(dialogTitled('Generate Key'), 'RS256').attributes('aria-pressed')).toBe('true');
-        });
-
-        it('generates the key, closes and reloads', async () => {
-            const { wrapper, store } = await mountPage();
-            await click(buttonLabelled(wrapper, 'Generate'));
-            const dialog = dialogTitled('Generate Key');
-            await inputLabelled(dialog, 'Key Name').setValue('third');
-            await inputLabelled(dialog, 'Expiration Date').setValue('2027-12-01T10:00');
-            await flushPromises();
-
-            await click(buttonLabelled(dialog, 'Generate'));
-
-            expect(store.generateKey).toHaveBeenCalledWith('third', '2027-12-01T10:00', 'RS256');
-            expect(store.fetchKeys).toHaveBeenCalledTimes(2);
-            expect(findDialog('Generate Key')).toBeUndefined();
-        });
-
-        it('keeps Generate disabled until both fields are filled', async () => {
-            const { wrapper } = await mountPage();
-            await click(buttonLabelled(wrapper, 'Generate'));
-            const dialog = dialogTitled('Generate Key');
-            const generate = () => buttonLabelled(dialog, 'Generate');
-            expect(generate().attributes('disabled')).toBeDefined();
-
-            await inputLabelled(dialog, 'Key Name').setValue('third');
-            await flushPromises();
-            expect(generate().attributes('disabled')).toBeDefined();
-
-            await inputLabelled(dialog, 'Expiration Date').setValue('2027-12-01T10:00');
-            await flushPromises();
-            expect(generate().attributes('disabled')).toBeUndefined();
-        });
-
-        it('generates nothing from an empty form', async () => {
-            const { wrapper, store } = await mountPage();
-            await click(buttonLabelled(wrapper, 'Generate'));
-
-            await click(buttonLabelled(dialogTitled('Generate Key'), 'Generate'));
-
-            expect(store.generateKey).not.toHaveBeenCalled();
-        });
-
-        it.each([
-            ['Key Name', 'third', 'This field is required'],
-            ['Expiration Date', '2027-12-01T10:00', 'This field is required'],
-        ])('says the %s is required once it is cleared', async (label, value, message) => {
-            const { wrapper } = await mountPage();
-            await click(buttonLabelled(wrapper, 'Generate'));
-            const dialog = dialogTitled('Generate Key');
-
-            await inputLabelled(dialog, label).setValue(value);
-            await inputLabelled(dialog, label).setValue('');
-            await flushPromises();
-
-            expect(fieldLabelled(dialog, label).text()).toContain(message);
-        });
-
-        it('opens again without the last form\'s errors', async () => {
-            const { wrapper } = await mountPage();
-            await click(buttonLabelled(wrapper, 'Generate'));
-            await inputLabelled(dialogTitled('Generate Key'), 'Key Name').setValue('third');
-            await inputLabelled(dialogTitled('Generate Key'), 'Key Name').setValue('');
-            await click(buttonLabelled(dialogTitled('Generate Key'), 'Cancel'));
-
-            await click(buttonLabelled(wrapper, 'Generate'));
-
-            expect(dialogTitled('Generate Key').text()).not.toContain('is required');
-        });
-
-        it('generates nothing when cancelled', async () => {
-            const { wrapper, store } = await mountPage();
-            await click(buttonLabelled(wrapper, 'Generate'));
-
-            await click(buttonLabelled(dialogTitled('Generate Key'), 'Cancel'));
-
-            expect(store.generateKey).not.toHaveBeenCalled();
-            expect(findDialog('Generate Key')).toBeUndefined();
-        });
+        expect(() => buttonLabelled(wrapper, 'Generate')).toThrow();
     });
 });

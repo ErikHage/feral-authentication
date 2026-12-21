@@ -26,21 +26,9 @@
                   label="Redirect URI"
                   hint="Where sign-in with PKCE returns, matched exactly. Empty turns it off"
               ></fr-text-field>
-              <!-- Each key by its name, linked to its page; by its id if the keys don't list it -->
-              <DetailValue v-for="row in keyRows" :key="row.label" :label="row.label">
-                <fr-inline gap="small" wrap>
-                  <fr-btn v-if="row.key" variant="text" :to="`/admin/keys/${row.keyId}`">{{ row.key.keyName }}</fr-btn>
-                  <fr-text v-else>{{ row.keyId }}</fr-text>
-                  <fr-chip v-if="row.key && hasExpired(row.key.expiration, loadedAt)" color="danger" label="Expired"/>
-                </fr-inline>
-              </DetailValue>
             </fr-stack>
           </fr-form>
           <template #actions>
-            <fr-btn
-                @click="openDialog">
-              Rotate Key
-            </fr-btn>
             <fr-btn
                 @click="refreshData">
               Reset
@@ -51,6 +39,52 @@
               Save
             </fr-btn>
           </template>
+        </fr-card>
+
+        <fr-card v-if="shown === 'keys'" padding="none">
+          <!-- The tab names it, so no heading; named for assistive tech -->
+          <fr-data-table
+              label="Keys"
+              :columns="keyColumns"
+              :items="applicationKeys"
+              item-value="keyId"
+              :loading="keysLoading"
+              empty-text="No keys yet"
+          >
+            <template #actions>
+              <fr-btn @click="openGenerateDialog">Generate</fr-btn>
+            </template>
+            <template #cell.keyName="{ item }">
+              <fr-btn variant="text" :to="`/admin/keys/${item.keyId}`">{{ item.keyName }}</fr-btn>
+            </template>
+            <!-- Shown in local time; sorted by the service's value, which sorts as time does -->
+            <template #cell.expiration="{ item }">
+              <fr-inline gap="small">
+                <span>{{ formatDateTime(item.expiration) }}</span>
+                <fr-chip v-if="hasExpired(item.expiration, loadedAt)" color="danger" size="small" label="Expired"/>
+              </fr-inline>
+            </template>
+            <!-- The current key signs, so it can be neither made current nor deleted -->
+            <template #cell.actions="{ item }">
+              <template v-if="item.status !== 'Current'">
+                <fr-tooltip text="Make current">
+                  <fr-icon-btn
+                      icon="mdi-key-arrow-right"
+                      :label="`Make ${item.keyName} current`"
+                      @click="askToMakeCurrent(item)"
+                  />
+                </fr-tooltip>
+                <fr-tooltip :text="item.status === 'Previous' ? 'Tokens signed before the last rotation still verify with it' : 'Delete'">
+                  <fr-icon-btn
+                      icon="mdi-delete"
+                      :label="`Delete ${item.keyName}`"
+                      :disabled="item.status === 'Previous'"
+                      @click="askToDeleteKey(item)"
+                  />
+                </fr-tooltip>
+              </template>
+            </template>
+          </fr-data-table>
         </fr-card>
 
         <fr-stack v-if="shown === 'authorization'">
@@ -296,22 +330,47 @@
     />
 
     <fr-dialog
-        v-model="dialog"
-        title="Choose New Key"
-        confirm-text="Save"
-        :confirm-disabled="!form.newKeyId"
-        @cancel="closeDialog"
-        @confirm="performKeyRotation"
+        v-model="generateDialog"
+        title="Generate Key"
+        confirm-text="Generate"
+        :confirm-disabled="!keyFormValid"
+        @cancel="generateDialog = false"
+        @confirm="generate"
     >
-      <fr-autocomplete
-          v-model="form.newKeyId"
-          :options="rotateKeysSelect"
-          option-label="keyName"
-          option-value="keyId"
-          option-description="algorithm"
-          label="Key"
-      ></fr-autocomplete>
+      <fr-form ref="keyForm" v-model="keyFormValid">
+        <fr-stack>
+          <fr-text-field v-model="keyForm.keyName" label="Key Name" required></fr-text-field>
+          <fr-segmented-control v-model="keyForm.algorithm" :options="algorithms" label="Algorithm"></fr-segmented-control>
+          <fr-text-field
+              v-model="keyForm.expiration"
+              label="Expiration Date"
+              required
+              type="datetime-local"
+          ></fr-text-field>
+        </fr-stack>
+      </fr-form>
     </fr-dialog>
+
+    <fr-confirmation-dialog
+        v-model="makeCurrentDialog"
+        title="Make Current"
+        :message="keyToMakeCurrent && makeCurrentMessage(keyToMakeCurrent)"
+        cancel-text="Cancel"
+        confirm-text="Make current"
+        @confirm="makeChosenKeyCurrent"
+        @cancel="keyToMakeCurrent = null"
+    />
+
+    <fr-confirmation-dialog
+        v-model="deleteKeyDialog"
+        title="Delete Key"
+        :message="keyToDelete && `Delete the key ${keyToDelete.keyName}? This cannot be undone.`"
+        cancel-text="Cancel"
+        confirm-text="Delete"
+        confirm-color="danger"
+        @confirm="deleteChosenKey"
+        @cancel="keyToDelete = null"
+    />
 
   </fr-page>
 </template>
@@ -325,37 +384,47 @@ import {
 } from "@/store";
 import {
   FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm, FrIconBtn,
-  FrInline, FrPage, FrSelect, FrStack, FrTabs, FrText, FrTextField, FrTextarea, FrTooltip,
+  FrInline, FrPage, FrSegmentedControl, FrSelect, FrStack, FrTabs, FrText, FrTextField, FrTextarea, FrTooltip,
+  formatDateTime,
 } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { hasExpired } from "@/utils/dates";
-import { keysFreeFor } from "@/utils/keys";
+import { defaultAlgorithm, defaultKeyExpiration, keyStatus, nextKeyName } from "@/utils/keys";
 
 export default {
   name: "ApplicationDetails",
 
   components: {
     DetailValue, LoadErrors, FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm,
-    FrIconBtn, FrInline, FrPage, FrSelect, FrStack, FrTabs, FrText, FrTextField, FrTextarea, FrTooltip,
+    FrIconBtn, FrInline, FrPage, FrSegmentedControl, FrSelect, FrStack, FrTabs, FrText, FrTextField, FrTextarea,
+    FrTooltip,
   },
 
   data() {
     return {
-      dialog: false,
       // Expired means before the page last loaded
       loadedAt: new Date(),
       // The stored application, and the copy the form edits until Save
       savedDetails: null,
       applicationDetails: null,
-      currentKeyDetails: null,
-      previousKeyDetails: null,
-      rotateKeysSelect: [],
       // Vuetify's: null until every field has been checked, then true or false
       formValid: null,
-      form: {
-        newKeyId: '',
-      },
+      generateDialog: false,
+      keyFormValid: null,
+      keyForm: { keyName: '', algorithm: defaultAlgorithm, expiration: '' },
+      algorithms: ['EdDSA', 'RS256'],
+      keyToMakeCurrent: null,
+      makeCurrentDialog: false,
+      keyToDelete: null,
+      deleteKeyDialog: false,
+      keyColumns: [
+        { label: 'Name', key: 'keyName' },
+        { label: 'Algorithm', key: 'algorithm' },
+        { label: 'Expiration', key: 'expiration' },
+        { label: 'Status', key: 'status' },
+        { label: 'Actions', key: 'actions', sortable: false },
+      ],
       // How many of a row's permissions, or roles, show before "+N more"
       shownChips: 3,
       roleDialog: false,
@@ -403,9 +472,10 @@ export default {
   },
 
   computed: {
-    // The application's own settings, then who may do what in it, then who has it
+    // The application's own settings and keys, then who may do what in it, then who has it
     tabs: () => [
       { label: 'Config', value: 'config' },
+      { label: 'Keys', value: 'keys' },
       { label: 'Authorization', value: 'authorization' },
       { label: 'Users', value: 'users' },
     ],
@@ -435,13 +505,11 @@ export default {
       return this.applications.find(application => application.isAuthenticationService) ?? null;
     },
 
-    // The current key, and the one it was rotated off, if any
-    keyRows() {
-      const rows = [
-        { label: 'Key', keyId: this.applicationDetails.keyPairId, key: this.currentKeyDetails },
-        { label: 'Previous Key', keyId: this.applicationDetails.previousKeyPairId, key: this.previousKeyDetails },
-      ];
-      return rows.filter(row => row.keyId);
+    // Its own keys, each with its part in signing; an empty status sorts and shows as nothing
+    applicationKeys() {
+      return this.availableKeys
+          .filter(key => key.applicationId === this.savedDetails.applicationId)
+          .map(key => ({ ...key, status: keyStatus(key, this.savedDetails) ?? '' }));
     },
 
     // A redirect URI cleared is the same as none stored
@@ -463,9 +531,9 @@ export default {
 
     ...mapState(useAuthenticationStore, ['actor']),
 
-    ...mapState(useKeysStore, [
-      'availableKeys', 'keysLoadError',
-    ]),
+    ...mapState(useKeysStore, {
+      availableKeys: 'availableKeys', keysLoading: 'loading', keysLoadError: 'keysLoadError',
+    }),
 
     ...mapState(useRolesStore, {
       roles: 'roles', rolesLoading: 'loading', rolesLoadError: 'rolesLoadError',
@@ -478,6 +546,7 @@ export default {
 
   methods: {
     hasExpired,
+    formatDateTime,
 
     ...mapActions(useApplicationsStore, [
       'fetchApplications',
@@ -487,7 +556,7 @@ export default {
     ]),
 
     ...mapActions(useKeysStore, [
-      'fetchKeys',
+      'fetchKeys', 'generateKey', 'deleteKey',
     ]),
 
     ...mapActions(useRolesStore, [
@@ -626,20 +695,63 @@ export default {
       }
     },
 
-    resetForm() {
-      this.form = {
-        newKeyId: '',
+    async openGenerateDialog() {
+      this.keyForm = {
+        keyName: nextKeyName(this.savedDetails.applicationName, this.applicationKeys),
+        algorithm: defaultAlgorithm,
+        expiration: defaultKeyExpiration(new Date()),
       };
+      this.generateDialog = true;
+      // The dialog keeps its form between openings, so clear the last one's errors
+      await this.$nextTick();
+      this.$refs.keyForm.resetValidation();
     },
 
-    openDialog() {
-      this.dialog = true;
-      this.resetForm();
+    // A failed generate keeps the dialog open, to correct
+    async generate() {
+      if (!(await this.$refs.keyForm.validate())) {
+        return;
+      }
+      if (await this.generateKey(this.savedDetails.applicationId, this.keyForm)) {
+        this.generateDialog = false;
+        this.loadedAt = new Date();
+        await this.fetchKeys();
+      }
     },
 
-    closeDialog() {
-      this.dialog = false;
-      this.resetForm();
+    // What changes: the current key is kept to verify, and the previous one, if any, is dropped
+    makeCurrentMessage(key) {
+      const { applicationName } = this.savedDetails;
+      const current = this.applicationKeys.find(each => each.status === 'Current');
+      const previous = this.applicationKeys.find(each => each.status === 'Previous' && each.keyId !== key.keyId);
+      const kept = current ? ` ${current.keyName} still verifies the tokens it signed.` : '';
+      const dropped = previous ? ` Tokens signed with ${previous.keyName} no longer verify.` : '';
+      return `Sign ${applicationName}'s tokens with ${key.keyName} from now on?${kept}${dropped}`;
+    },
+
+    askToMakeCurrent(key) {
+      this.keyToMakeCurrent = key;
+      this.makeCurrentDialog = true;
+    },
+
+    async makeChosenKeyCurrent() {
+      const key = this.keyToMakeCurrent;
+      this.keyToMakeCurrent = null;
+      await this.rotateAuthenticationKey(this.savedDetails.applicationId, key);
+      await this.refreshData();
+    },
+
+    askToDeleteKey(key) {
+      this.keyToDelete = key;
+      this.deleteKeyDialog = true;
+    },
+
+    async deleteChosenKey() {
+      const key = this.keyToDelete;
+      this.keyToDelete = null;
+      if (await this.deleteKey(key)) {
+        await this.fetchKeys();
+      }
     },
 
     async refreshData() {
@@ -657,17 +769,6 @@ export default {
       await this.fetchPermissionsOfApplication(this.savedDetails.applicationId);
       await this.fetchUsersOfApplication(this.savedDetails.applicationId);
       await this.fetchUsers();
-
-      this.currentKeyDetails = this.availableKeys.find(key => key.keyId === this.applicationDetails.keyPairId);
-      this.previousKeyDetails = this.availableKeys.find(key => key.keyId === this.applicationDetails.previousKeyPairId);
-      this.rotateKeysSelect = keysFreeFor(this.availableKeys, this.applications, this.applicationDetails.applicationId)
-        .filter(key => key.keyId !== this.applicationDetails.keyPairId);
-
-      console.log('refreshData', {
-        currentKey: this.currentKeyDetails,
-        prevKey: this.previousKeyDetails,
-        app: this.applicationDetails,
-      });
     },
 
     // A failed save keeps the change, to correct or Reset
@@ -675,13 +776,6 @@ export default {
       if (await this.updateApplication(this.applicationDetails)) {
         await this.refreshData();
       }
-    },
-
-    async performKeyRotation() {
-      console.log('performKeyRotation');
-      await this.rotateAuthenticationKey(this.applicationDetails.applicationId, this.form.newKeyId);
-      this.closeDialog();
-      await this.refreshData();
     },
   },
 

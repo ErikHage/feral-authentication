@@ -24,15 +24,12 @@ test.describe('Breadcrumbs', () => {
     });
 
     test.describe('on an application', () => {
-        test.beforeEach(async ({ applicationPickerPage, keysAdminPage, applicationsAdminPage, applicationDetailsPage }) => {
-            await applicationPickerPage.nav.goToKeys();
-            await keysAdminPage.generateKey('key: first', 'algorithm: RS256');
-            await keysAdminPage.checkKeyIsListed('key: first');
-            await keysAdminPage.nav.goToApplications();
-            await applicationsAdminPage.addApplication('application: game', 'key: first');
+        test.beforeEach(async ({ applicationPickerPage, applicationsAdminPage, applicationDetailsPage }) => {
+            await applicationPickerPage.nav.goToApplications();
+            await applicationsAdminPage.addApplication('application: game', 'key: first', 'algorithm: RS256');
             await applicationsAdminPage.checkApplicationIsListed('application: game');
             await applicationsAdminPage.openDetails('application: game');
-            await applicationDetailsPage.checkShowsApplication('application: game', 'key: first');
+            await applicationDetailsPage.checkShowsApplication('application: game');
         });
 
         test('lead from Applications to the application', async ({ applicationDetailsPage }) => {
@@ -47,10 +44,11 @@ test.describe('Breadcrumbs', () => {
     });
 
     test.describe('on a key', () => {
-        test.beforeEach(async ({ applicationPickerPage, keysAdminPage, keyDetailsPage }) => {
-            await applicationPickerPage.nav.goToKeys();
-            await keysAdminPage.generateKey('key: first', 'algorithm: RS256');
-            await keysAdminPage.checkKeyIsListed('key: first');
+        test.beforeEach(async ({ applicationPickerPage, applicationsAdminPage, keysAdminPage, keyDetailsPage }) => {
+            await applicationPickerPage.nav.goToApplications();
+            await applicationsAdminPage.addApplication('application: game', 'key: first', 'algorithm: RS256');
+            await applicationsAdminPage.checkApplicationIsListed('application: game');
+            await applicationsAdminPage.nav.goToKeys();
             await keysAdminPage.openDetails('key: first');
             await keyDetailsPage.checkShowsKey('key: first');
         });

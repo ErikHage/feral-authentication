@@ -2,22 +2,23 @@ import { flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
 import { chipsOf, detailsOf, groupOf } from '../../../helpers/details';
-import { tableHeaders, tableRows, rowWith } from '../../../helpers/tables';
 import { routerAt } from '../../../helpers/routers';
 import KeyDetails from '@/views/admin/KeyDetails.vue';
 import { useApplicationsStore, useKeysStore } from '@/store';
 
 const publicKey = '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA\n-----END PUBLIC KEY-----\n';
 const signing = {
-    keyId: 'key-1', keyName: 'signing', algorithm: 'EdDSA', expiration: '2999-01-01T05:00:00.000Z', publicKey,
+    keyId: 'key-1', applicationId: 'app-2', keyName: 'signing', algorithm: 'EdDSA',
+    expiration: '2999-01-01T05:00:00.000Z', publicKey,
 };
 const expired = { ...signing, expiration: '2020-01-01T00:00:00.000Z' };
 
-const feral = { applicationId: 'app-1', applicationName: 'Feral', keyPairId: 'key-1', previousKeyPairId: null };
-const harvest = { applicationId: 'app-2', applicationName: 'Harvest', keyPairId: 'key-2', previousKeyPairId: 'key-1' };
-const other = { applicationId: 'app-3', applicationName: 'Other', keyPairId: 'key-2', previousKeyPairId: 'key-3' };
+const feral = { applicationId: 'app-1', applicationName: 'Feral', keyPairId: 'key-4', previousKeyPairId: null };
+const harvest = { applicationId: 'app-2', applicationName: 'Harvest', keyPairId: 'key-1', previousKeyPairId: 'key-2' };
+const rotated = { ...harvest, keyPairId: 'key-3', previousKeyPairId: 'key-1' };
+const rotatedTwice = { ...harvest, keyPairId: 'key-5', previousKeyPairId: 'key-3' };
 
-async function mountPage({ keyId = 'key-1', key = {}, applications = [feral, harvest, other] } = {}) {
+async function mountPage({ keyId = 'key-1', key = {}, applications = [feral, harvest] } = {}) {
     const pinia = createTestingPinia({
         initialState: {
             key: { keyDetails: signing, ...key },
@@ -59,6 +60,8 @@ describe('KeyDetails', () => {
         expect(detailsOf(wrapper)).toEqual([
             ['Key Id', 'key-1'],
             ['Key Name', 'signing'],
+            ['Application', 'Harvest'],
+            ['Status', 'Current'],
             ['Algorithm', 'EdDSA'],
             ['Expiration', 'Jan 1, 2999, 12:00 AM'],
         ]);
@@ -87,18 +90,28 @@ describe('KeyDetails', () => {
         expect(wrapper.findComponent({ name: 'FrChip' }).exists()).toBe(false);
     });
 
-    it('lists the applications that sign with the key, or were rotated off it, each linked', async () => {
+    it('links to the application the key belongs to', async () => {
         const { wrapper } = await mountPage();
 
-        expect(tableHeaders(wrapper)).toEqual(['Application', 'Use']);
-        expect(tableRows(wrapper)).toEqual([['Feral', 'Current'], ['Harvest', 'Previous']]);
-        expect(rowWith(wrapper, 'Harvest').find('a').attributes('href')).toBe('/admin/applications/app-2');
+        expect(groupOf(wrapper, 'Application').find('a').attributes('href')).toBe('/admin/applications/app-2');
     });
 
-    it('says when no application uses the key', async () => {
-        const { wrapper } = await mountPage({ applications: [other] });
+    it.each([
+        ['Previous, once the application is rotated off it', rotated, 'Previous'],
+        ['Not in use, once it is rotated off twice', rotatedTwice, 'Not in use'],
+    ])("says what the key does now: %s", async (_, application, status) => {
+        const { wrapper } = await mountPage({ applications: [feral, application] });
 
-        expect(tableRows(wrapper)).toEqual([['No application uses this key']]);
+        expect(detailsOf(wrapper).find(([label]) => label === 'Status')).toEqual(['Status', status]);
+    });
+
+    // Only the applications say which key is which
+    it("shows the application by its id, with no link, and the status as unknown, when the applications don't list it", async () => {
+        const { wrapper } = await mountPage({ applications: [feral] });
+
+        const details = Object.fromEntries(detailsOf(wrapper));
+        expect([details.Application, details.Status]).toEqual(['app-2', 'Unknown']);
+        expect(groupOf(wrapper, 'Application').find('a').exists()).toBe(false);
     });
 
     it('says there is no key with an unknown id, and shows no details', async () => {
@@ -106,7 +119,6 @@ describe('KeyDetails', () => {
 
         expect(wrapper.text()).toContain('No key with this id');
         expect(detailsOf(wrapper)).toEqual([]);
-        expect(wrapper.find('table').exists()).toBe(false);
     });
 
     it("shows why the key couldn't be loaded", async () => {

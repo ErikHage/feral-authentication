@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { admin } from './setup/config';
 import { createDrivers } from './drivers/drivers';
 import {
-    deleteApplication, deleteKey, deletePermission, deleteRole, deleteUser, listApplications, listKeys,
-    listPermissionsOfApplication, listRoles, listUsers, login, logout,
+    deleteApplication, deletePermission, deleteRole, deleteUser, listApplications, listPermissionsOfApplication,
+    listRoles, listUsers, login, logout,
 } from './support/service-client';
 
 const suffix = () => randomUUID().slice(0, 8);
@@ -20,6 +20,9 @@ const capitalized = word => word.charAt(0).toUpperCase() + word.slice(1);
  * service refuses to delete an application that still has roles or
  * permissions, so they go before their application: they were added after
  * it, and cleanup deletes newest first.
+ *
+ * Key pairs are not here: each is one of a test application's, and goes
+ * with it.
  */
 const kinds = {
     user: {
@@ -61,20 +64,7 @@ const kinds = {
         remove: (token, listed) => deleteApplication(token, listed.applicationId),
         describe: application => `the application ${application.applicationName}`,
     },
-    key: {
-        list: listKeys,
-        matches: (key, listed) => listed.keyName === key.keyName,
-        remove: (token, listed) => deleteKey(token, listed.keyId),
-        describe: key => `the key ${key.keyName}`,
-    },
 };
-
-// Key pairs go last: the service refuses to delete one an application still
-// uses, and a key generated to rotate onto is newer than the application
-const keysLast = added => [
-    ...added.filter(({ kind }) => kind !== 'key'),
-    ...added.filter(({ kind }) => kind === 'key'),
-];
 
 /**
  * Deletes what a test added, in the order given, over the API, as the
@@ -158,7 +148,16 @@ export function createWorld(page, names = {
     const roleNamed = alias => named(rolesByAlias, alias, 'role', 'applicationDetailsPage.addRole');
     const permissionNamed = alias => named(
         permissionsByAlias, alias, 'permission', 'applicationDetailsPage.addPermission');
-    const keyNamed = alias => named(keysByAlias, alias, 'key', 'keysAdminPage.generateKey');
+    const keyNamed = alias => named(keysByAlias, alias, 'key', 'applicationDetailsPage.generateKey');
+
+    // A key pair is deleted with its application, so it is named but not added for cleanup
+    function nameKey(alias, details) {
+        if (keysByAlias.has(alias)) {
+            throw new Error(`there is already a key called "${alias}" in this test`);
+        }
+        keysByAlias.set(alias, details);
+        return { ...details };
+    }
     const applicationNamed = alias => named(
         applicationsByAlias, alias, 'application', 'applicationsAdminPage.addApplication');
 
@@ -259,12 +258,13 @@ export function createWorld(page, names = {
         },
 
         /**
-         * As `newUser`, for a key pair that signs with `algorithm`. Its
-         * expiration is fixed, in the browser's local time, as typed into
-         * the page.
+         * Makes up a key pair called `alias` that signs with `algorithm`,
+         * unique to this run. Its expiration is fixed, in the browser's
+         * local time, as typed into the page. It belongs to an application
+         * the test adds, so it goes when that application does.
          */
         newKey(alias, algorithm) {
-            return remember('key', keysByAlias, alias, {
+            return nameKey(alias, {
                 keyName: `ui-${alias}-${suffix()}`,
                 expiration: '2030-06-01T10:00',
                 algorithm,
@@ -273,7 +273,7 @@ export function createWorld(page, names = {
 
         /** As `newKey`, for a key pair whose expiration is years past. */
         newExpiredKey(alias, algorithm) {
-            return remember('key', keysByAlias, alias, {
+            return nameKey(alias, {
                 keyName: `ui-${alias}-${suffix()}`,
                 expiration: '2020-06-01T10:00',
                 algorithm,
@@ -364,9 +364,9 @@ export function createWorld(page, names = {
             return { username, password };
         },
 
-        /** Deletes what this test named, newest first but key pairs last, and forgets it. */
+        /** Deletes what this test named, newest first, and forgets it. */
         async cleanup() {
-            const toDelete = keysLast(added.splice(0, added.length));
+            const toDelete = added.splice(0, added.length);
             usersByAlias.clear();
             rolesByAlias.clear();
             permissionsByAlias.clear();

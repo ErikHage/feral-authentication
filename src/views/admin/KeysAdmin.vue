@@ -9,8 +9,8 @@
           :items="availableKeys"
           item-value="keyId"
       >
+        <!-- Keys are generated on their application's Keys tab -->
         <template #actions>
-          <fr-btn @click="openGenerateDialog">Generate</fr-btn>
           <fr-btn @click="refresh">Refresh</fr-btn>
         </template>
         <!-- Shown in local time; sorted by the service's value, which sorts as time does -->
@@ -25,39 +25,6 @@
         </template>
       </fr-data-table>
     </fr-card>
-
-    <fr-dialog
-        v-model="generateDialog"
-        title="Generate Key"
-        persistent
-        confirm-text="Generate"
-        :confirm-disabled="!formValid"
-        @cancel="closeGenerateDialog"
-        @confirm="generate"
-    >
-      <fr-form ref="generateForm" v-model="formValid">
-        <fr-stack>
-          <fr-text-field
-              v-model="keyName"
-              label="Key Name"
-              required
-          ></fr-text-field>
-
-          <fr-text-field
-              v-model="expiration"
-              label="Expiration Date"
-              required
-              type="datetime-local"
-          ></fr-text-field>
-
-          <fr-segmented-control
-              v-model="algorithm"
-              :options="algorithms"
-              label="Algorithm"
-          ></fr-segmented-control>
-        </fr-stack>
-      </fr-form>
-    </fr-dialog>
   </fr-page>
 </template>
 
@@ -65,8 +32,7 @@
 import { useKeysStore } from "@/store";
 import { mapActions, mapState } from "pinia";
 import {
-  FrBtn, FrCard, FrChip, FrDataTable, FrDialog, FrForm, FrIconBtn, FrInline, FrPage, FrSegmentedControl,
-  FrStack, FrTextField, formatDateTime,
+  FrBtn, FrCard, FrChip, FrDataTable, FrIconBtn, FrInline, FrPage, formatDateTime,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { hasExpired } from "@/utils/dates";
@@ -74,23 +40,13 @@ import { hasExpired } from "@/utils/dates";
 export default {
   name: "KeysAdmin",
   components: {
-    LoadErrors, FrBtn, FrCard, FrChip, FrDataTable, FrDialog, FrForm, FrIconBtn, FrInline, FrPage,
-    FrSegmentedControl, FrStack, FrTextField,
+    LoadErrors, FrBtn, FrCard, FrChip, FrDataTable, FrIconBtn, FrInline, FrPage,
   },
 
   data() {
     return {
-      generateDialog: false,
       // Expired means before the list last loaded
       loadedAt: new Date(),
-      keyToDelete: null,
-      keyName: '',
-      expiration: '',
-      // What the key pair signs with. RS256 is the service's own default
-      algorithm: 'RS256',
-      algorithms: ['RS256', 'EdDSA'],
-      // Vuetify's: null until every field has been checked, then true or false
-      formValid: null,
       columns: [
         { label: 'Key Id', key: 'keyId' },
         { label: 'Key Name', key: 'keyName' },
@@ -113,36 +69,7 @@ export default {
 
     ...mapActions(useKeysStore, [
       'fetchKeys',
-      'generateKey',
     ]),
-
-    resetForm() {
-      this.keyName = '';
-      this.expiration = '';
-      this.algorithm = 'RS256';
-    },
-
-    async openGenerateDialog() {
-      this.resetForm();
-      this.generateDialog = true;
-      // The dialog keeps its form between openings, so clear the last one's errors
-      await this.$nextTick();
-      this.$refs.generateForm.resetValidation();
-    },
-
-    closeGenerateDialog() {
-      this.generateDialog = false;
-    },
-
-    async generate() {
-      const valid = await this.$refs.generateForm.validate();
-      if (!valid) {
-        return;
-      }
-      await this.generateKey(this.keyName, this.expiration, this.algorithm);
-      this.closeGenerateDialog();
-      await this.refresh();
-    },
 
     async refresh() {
       this.loadedAt = new Date();

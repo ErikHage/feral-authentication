@@ -12,6 +12,14 @@
           <!-- Nothing here can be changed, so each value is text under its label, not a field -->
           <DetailValue label="Key Id"><fr-text>{{ keyDetails.keyId }}</fr-text></DetailValue>
           <DetailValue label="Key Name"><fr-text>{{ keyDetails.keyName }}</fr-text></DetailValue>
+          <!-- By its name, linked to its page; by its id if the applications don't list it -->
+          <DetailValue label="Application">
+            <fr-btn v-if="application" variant="text" :to="`/admin/applications/${application.applicationId}`">
+              {{ application.applicationName }}
+            </fr-btn>
+            <fr-text v-else>{{ keyDetails.applicationId }}</fr-text>
+          </DetailValue>
+          <DetailValue label="Status"><fr-text>{{ status }}</fr-text></DetailValue>
           <DetailValue label="Algorithm"><fr-text>{{ keyDetails.algorithm }}</fr-text></DetailValue>
           <DetailValue label="Expiration">
             <fr-inline gap="small" wrap>
@@ -22,20 +30,6 @@
           <fr-code-block label="Public Key">{{ keyDetails.publicKey }}</fr-code-block>
         </fr-stack>
       </fr-card>
-
-      <fr-card padding="none">
-        <fr-data-table
-            title="Applications"
-            :columns="usageColumns"
-            :items="usages"
-            item-value="applicationId"
-            empty-text="No application uses this key"
-        >
-          <template #cell.applicationName="{ item }">
-            <fr-btn variant="text" :to="`/admin/applications/${item.applicationId}`">{{ item.applicationName }}</fr-btn>
-          </template>
-        </fr-data-table>
-      </fr-card>
     </template>
   </fr-page>
 </template>
@@ -45,33 +39,29 @@ import { mapActions, mapState } from "pinia";
 
 import { useApplicationsStore, useKeysStore } from "@/store";
 import {
-  FrBtn, FrCard, FrChip, FrCodeBlock, FrDataTable, FrInline, FrPage, FrStack, FrText, formatDateTime,
+  FrBtn, FrCard, FrChip, FrCodeBlock, FrInline, FrPage, FrStack, FrText, formatDateTime,
 } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { hasExpired } from "@/utils/dates";
+import { keyStatus } from "@/utils/keys";
 
 /**
- * One key pair, read by its id: its details, its public key, and the
- * applications that sign with it or were rotated off it. Nothing here
- * changes the key.
+ * One key pair, read by its id: its details, the application it belongs
+ * to and its part there, and its public key. Nothing here changes the key:
+ * that is done on its application's Keys tab.
  */
 export default {
   name: "KeyDetails",
 
   components: {
-    DetailValue, LoadErrors, FrBtn, FrCard, FrChip, FrCodeBlock, FrDataTable, FrInline, FrPage,
-    FrStack, FrText,
+    DetailValue, LoadErrors, FrBtn, FrCard, FrChip, FrCodeBlock, FrInline, FrPage, FrStack, FrText,
   },
 
   data() {
     return {
       // Expired means before the page loaded: it doesn't change while it's open
       loadedAt: new Date(),
-      usageColumns: [
-        { label: 'Application', key: 'applicationName' },
-        { label: 'Use', key: 'use' },
-      ],
     };
   },
 
@@ -92,17 +82,16 @@ export default {
       return hasExpired(this.keyDetails.expiration, this.loadedAt);
     },
 
-    // An application signs with its current key, and still verifies with the one it was rotated off
-    usages() {
-      return this.applications.flatMap(application => {
-        if (application.keyPairId === this.keyId) {
-          return [{ ...application, use: 'Current' }];
-        }
-        if (application.previousKeyPairId === this.keyId) {
-          return [{ ...application, use: 'Previous' }];
-        }
-        return [];
-      });
+    application() {
+      return this.applications.find(each => each.applicationId === this.keyDetails.applicationId) ?? null;
+    },
+
+    // Unknown while the applications aren't loaded, since only they say which key is which
+    status() {
+      if (!this.application) {
+        return 'Unknown';
+      }
+      return keyStatus(this.keyDetails, this.application) ?? 'Not in use';
     },
   },
 

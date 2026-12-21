@@ -103,7 +103,10 @@ describe('useApplicationsStore', () => {
     });
 
     describe('createApplication', () => {
-        const newApplication = { applicationName: 'New', applicationUrl: 'https://new.test', keyPairId: 'key-1' };
+        const newApplication = {
+            applicationName: 'New', applicationUrl: 'https://new.test',
+            keyName: 'New 1', algorithm: 'EdDSA', expiration: '2028-12-01T10:00',
+        };
 
         it('creates the application with the stored token, and names it in the message', async () => {
             applicationsApi.createApplication.mockResolvedValue({ applicationId: 'app-3' });
@@ -136,14 +139,15 @@ describe('useApplicationsStore', () => {
             expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't create the application New: the service failed (500)" });
         });
 
-        it('says another application has the name or key, when the service finds one (409)', async () => {
+        // Its key is its own, so only the name can be taken
+        it('says another application has the name, when the service finds one (409)', async () => {
             applicationsApi.createApplication.mockRejectedValue(httpError(409));
 
             await store.createApplication(newApplication);
 
             expect(lastMessage()).toEqual({
                 color: 'error',
-                text: "Couldn't create the application New: another application has that name or key",
+                text: "Couldn't create the application New: another application has that name",
             });
         });
 
@@ -203,37 +207,36 @@ describe('useApplicationsStore', () => {
     });
 
     describe('rotateAuthenticationKey', () => {
-        it('rotates the key with the stored token', async () => {
+        const second = { keyId: 'key-2', keyName: 'second' };
+
+        it('rotates to the key by its id with the stored token, and names it in the message', async () => {
             applicationsApi.rotateAuthenticationKey.mockResolvedValue();
 
-            await store.rotateAuthenticationKey('app-1', 'key-2');
+            await store.rotateAuthenticationKey('app-1', second);
 
             expect(applicationsApi.rotateAuthenticationKey).toHaveBeenCalledWith('a-token', 'app-1', 'key-2');
-            expect(lastMessage()).toEqual({ color: 'success', text: 'Key Rotated!' });
+            expect(lastMessage()).toEqual({ color: 'success', text: 'second is the current key' });
         });
 
         it('shows the error when it fails', async () => {
             applicationsApi.rotateAuthenticationKey.mockRejectedValue(httpError(400));
 
-            await store.rotateAuthenticationKey('app-1', 'key-2');
+            await store.rotateAuthenticationKey('app-1', second);
 
-            expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't rotate the key: the service refused it (400)" });
+            expect(lastMessage()).toEqual({
+                color: 'error', text: "Couldn't make second the current key: the service refused it (400)",
+            });
         });
 
-        it('says another application uses the key, when the service finds one (409)', async () => {
-            applicationsApi.rotateAuthenticationKey.mockRejectedValue(httpError(409));
-
-            await store.rotateAuthenticationKey('app-1', 'key-2');
-
-            expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't rotate the key: another application uses that key" });
-        });
-
-        it("says the key wasn't found, when it has been deleted (404)", async () => {
+        // Deleted, or another application's, since the list was loaded
+        it("says the key isn't the application's, when the service doesn't find it there (404)", async () => {
             applicationsApi.rotateAuthenticationKey.mockRejectedValue(httpError(404));
 
-            await store.rotateAuthenticationKey('app-1', 'key-2');
+            await store.rotateAuthenticationKey('app-1', second);
 
-            expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't rotate the key: the key wasn't found" });
+            expect(lastMessage()).toEqual({
+                color: 'error', text: "Couldn't make second the current key: the key isn't one of this application's",
+            });
         });
     });
 });

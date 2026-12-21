@@ -9,17 +9,14 @@ import { test } from '../../helpers/ui/ui-test';
 
 test.describe('Opening an application', () => {
     test.beforeEach(async ({
-        loginPage, applicationPickerPage, keysAdminPage, applicationsAdminPage, usersAdminPage,
+        loginPage, applicationPickerPage, applicationsAdminPage, usersAdminPage,
         authorizationAdminPage,
     }) => {
         await loginPage.open();
         await loginPage.logIn('user: admin');
         await applicationPickerPage.checkIsShown();
-        await applicationPickerPage.nav.goToKeys();
-        await keysAdminPage.generateKey('key: signing', 'algorithm: RS256');
-        await keysAdminPage.checkKeyIsListed('key: signing');
-        await keysAdminPage.nav.goToApplications();
-        await applicationsAdminPage.addApplication('application: game', 'key: signing', 'redirect: callback');
+        await applicationPickerPage.nav.goToApplications();
+        await applicationsAdminPage.addApplication('application: game', 'key: signing', 'algorithm: RS256', 'redirect: callback');
         await applicationsAdminPage.checkApplicationIsListed('application: game');
         await applicationsAdminPage.nav.goToUsers();
         await usersAdminPage.addUser('user: bob');

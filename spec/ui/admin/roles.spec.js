@@ -9,15 +9,12 @@ test.describe("An application's roles", () => {
     });
 
     test.describe('on an application of the test\'s own', () => {
-        test.beforeEach(async ({ applicationPickerPage, keysAdminPage, applicationsAdminPage, applicationDetailsPage }) => {
-            await applicationPickerPage.nav.goToKeys();
-            await keysAdminPage.generateKey('key: signing', 'algorithm: RS256');
-            await keysAdminPage.checkKeyIsListed('key: signing');
-            await keysAdminPage.nav.goToApplications();
-            await applicationsAdminPage.addApplication('application: game', 'key: signing');
+        test.beforeEach(async ({ applicationPickerPage, applicationsAdminPage, applicationDetailsPage }) => {
+            await applicationPickerPage.nav.goToApplications();
+            await applicationsAdminPage.addApplication('application: game', 'key: signing', 'algorithm: RS256');
             await applicationsAdminPage.checkApplicationIsListed('application: game');
             await applicationsAdminPage.openDetails('application: game');
-            await applicationDetailsPage.checkShowsApplication('application: game', 'key: signing');
+            await applicationDetailsPage.checkShowsApplication('application: game');
         });
 
         test('adds a role', async ({ applicationDetailsPage }) => {

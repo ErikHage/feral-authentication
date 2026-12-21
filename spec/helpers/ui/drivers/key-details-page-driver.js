@@ -1,5 +1,4 @@
 import { expectCount, expectText, expectThat, expectUrl, expectVisible } from './assertions';
-import { createDataTable } from './data-table';
 import { localTimeAsShown } from './times';
 import { openPath, urlOf } from './urls';
 
@@ -11,10 +10,10 @@ const unknownKeyPath = 'admin/keys/ui-no-such-key';
 
 /**
  * One key pair's details page, as Playwright sees it: its details, each
- * text in a group its label names, its public key, and a table of the applications that use it, whose
- * rows are found by application name. Its path holds the key's id, so it's
- * reached from the keys page or an application's page, not opened; an
- * unknown id is opened, to see the page say so.
+ * text in a group its label names, its application's as a link, and its
+ * public key. Its path holds the key's id, so it's reached from the keys
+ * page or an application's page, not opened; an unknown id is opened, to see
+ * the page say so.
  */
 export function createKeyDetailsPageDriver(page) {
     const main = page.getByRole('main');
@@ -24,7 +23,7 @@ export function createKeyDetailsPageDriver(page) {
     const publicKey = main.getByLabel('Public Key', { exact: true });
     // In the expiration, so it's read as part of it
     const expiredChip = detail('Expiration').getByText('Expired', { exact: true });
-    const applications = createDataTable(page);
+    const statusAsShown = { Current: 'Current', Previous: 'Previous', unused: 'Not in use' };
 
     return {
         async showsKey({ keyName, algorithm, expiration }) {
@@ -54,23 +53,16 @@ export function createKeyDetailsPageDriver(page) {
             await expectCount(expiredChip, 0, what);
         },
 
-        /** `use` is Current or Previous. */
-        async listsApplication(applicationName, use) {
-            const what = `listing ${applicationName} as using the key, as its ${use} key`;
+        /** `status` is Current, Previous or unused. */
+        async belongsTo(applicationName, status) {
+            const what = `showing the key as ${applicationName}'s, ${status}`;
 
-            await applications.showRow(applicationName, what);
-            await expectText(applications.detailsIn(applicationName), [applicationName, use], what);
-        },
-
-        async listsNoApplication() {
-            const what = 'listing no application using the key';
-
-            await expectVisible(main.getByText('No application uses this key', { exact: true }), what);
+            await expectVisible(detail('Application').getByRole('link', { name: applicationName, exact: true }), what);
+            await expectText(detail('Status'), statusAsShown[status], what);
         },
 
         async openApplication(applicationName) {
-            await applications.showRow(applicationName, `opening ${applicationName} from the key`);
-            await applications.row(applicationName).getByRole('link', { name: applicationName, exact: true }).click();
+            await detail('Application').getByRole('link', { name: applicationName, exact: true }).click();
         },
 
         async openUnknownKey() {

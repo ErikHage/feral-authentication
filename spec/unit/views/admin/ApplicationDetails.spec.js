@@ -3,7 +3,7 @@ import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
 import { buttonLabelled, fieldLabelled, fieldLabels, inputLabelled, typeInto } from '../../../helpers/fields';
 import { dialogTitled, findDialog } from '../../../helpers/dialogs';
-import { chipsOf, detailOf, detailsOf, groupOf } from '../../../helpers/details';
+import { detailOf, detailsOf, groupOf } from '../../../helpers/details';
 import { rowWith, tableHeaders, tableRows, tableTitled } from '../../../helpers/tables';
 import { routerAt } from '../../../helpers/routers';
 import ApplicationDetails from '@/views/admin/ApplicationDetails.vue';
@@ -11,10 +11,12 @@ import {
     useApplicationsStore, useApplicationUsersStore, useAuthenticationStore, useKeysStore, usePermissionsStore, useRolesStore,
 } from '@/store';
 
+// Feral's three, then Harvest's one
 const keys = [
-    { keyId: 'key-1', keyName: 'first', algorithm: 'RS256', expiration: '2020-01-01T00:00:00.000Z' },
-    { keyId: 'key-2', keyName: 'second', algorithm: 'EdDSA', expiration: '2999-01-01T00:00:00.000Z' },
-    { keyId: 'key-3', keyName: 'third', algorithm: 'RS256', expiration: '2999-01-01T00:00:00.000Z' },
+    { keyId: 'key-1', applicationId: 'app-1', keyName: 'first', algorithm: 'RS256', expiration: '2020-01-01T00:00:00.000Z' },
+    { keyId: 'key-2', applicationId: 'app-1', keyName: 'second', algorithm: 'EdDSA', expiration: '2999-01-01T00:00:00.000Z' },
+    { keyId: 'key-3', applicationId: 'app-1', keyName: 'third', algorithm: 'RS256', expiration: '2999-01-01T00:00:00.000Z' },
+    { keyId: 'key-4', applicationId: 'app-2', keyName: 'harvest', algorithm: 'EdDSA', expiration: '2999-01-01T00:00:00.000Z' },
 ];
 const rotated = {
     applicationId: 'app-1', applicationName: 'Feral', applicationUrl: 'https://feral.test',
@@ -22,7 +24,7 @@ const rotated = {
 };
 const neverRotated = {
     applicationId: 'app-2', applicationName: 'Harvest', applicationUrl: 'https://harvest.test',
-    redirectUri: 'https://harvest.test/callback', keyPairId: 'key-1', previousKeyPairId: null,
+    redirectUri: 'https://harvest.test/callback', keyPairId: 'key-4', previousKeyPairId: null,
     isAuthenticationService: false,
 };
 const readUsers = { permissionId: 'perm-1', applicationId: 'app-1', name: 'read:users', description: 'Lists users' };
@@ -149,50 +151,13 @@ describe('ApplicationDetails', () => {
         expect(inputLabelled(wrapper, 'Redirect URI').element.value).toBe('');
     });
 
-    describe('its keys', () => {
-        // The key labelled `label` is its name, linked to its page, and any chip
-        const linkOf = (wrapper, label) => groupOf(wrapper, label).find('a');
+    // They are on the Keys tab
+    it('shows no keys on Config', async () => {
+        const { wrapper } = await mountDetails();
 
-        it('names the current and previous keys, each linked to its page', async () => {
-            const { wrapper } = await mountDetails();
-
-            const keyLinks = ['Key', 'Previous Key'].map(label => [
-                label, detailOf(wrapper, label), linkOf(wrapper, label).text(), linkOf(wrapper, label).attributes('href'),
-            ]);
-            expect(keyLinks).toEqual([
-                ['Key', 'second', 'second', '/admin/keys/key-2'],
-                ['Previous Key', 'first', 'first', '/admin/keys/key-1'],
-            ]);
-        });
-
-        // The key page has those now
-        it("shows no key's id or algorithm, nor a field for a key", async () => {
-            const { wrapper } = await mountDetails();
-
-            expect(fieldLabels(wrapper)).toEqual(['Application Name', 'Application Landing Page', 'Redirect URI']);
-            expect(wrapper.text()).not.toContain('EdDSA');
-        });
-
-        it('shows no previous key for an application never rotated', async () => {
-            const { wrapper } = await mountDetails('app-2');
-
-            expect(detailsOf(wrapper).map(([label]) => label)).toEqual(['Application Id', 'Key']);
-        });
-
-        it('marks an expired key as expired, and no other', async () => {
-            const { wrapper } = await mountDetails();
-
-            expect(chipsOf(wrapper, 'Previous Key')).toEqual(['Expired']);
-            expect(groupOf(wrapper, 'Previous Key').findComponent({ name: 'FrChip' }).props('color')).toBe('danger');
-            expect(chipsOf(wrapper, 'Key')).toEqual([]);
-        });
-
-        it("shows by its id, with no link, a key the keys don't list", async () => {
-            const { wrapper } = await mountDetails('app-1', { listedKeys: [keys[1]] });
-
-            expect(detailOf(wrapper, 'Previous Key')).toBe('key-1');
-            expect(linkOf(wrapper, 'Previous Key').exists()).toBe(false);
-        });
+        expect(detailsOf(wrapper).map(([label]) => label)).toEqual(['Application Id']);
+        expect(wrapper.text()).not.toContain('second');
+        expect(() => buttonLabelled(wrapper, 'Rotate Key')).toThrow();
     });
 
     it("shows why the applications couldn't be loaded", async () => {
@@ -326,10 +291,10 @@ describe('ApplicationDetails', () => {
         const tabNames = wrapper => wrapper.findAll('[role="tab"]').map(each => each.text());
         const selectedTab = wrapper => wrapper.find('[role="tab"][aria-selected="true"]').text();
 
-        it('opens on Config, with the application and its keys, and no roles or permissions', async () => {
+        it('opens on Config, with the application, and no tables', async () => {
             const { wrapper } = await mountDetails();
 
-            expect(tabNames(wrapper)).toEqual(['Config', 'Authorization', 'Users']);
+            expect(tabNames(wrapper)).toEqual(['Config', 'Keys', 'Authorization', 'Users']);
             expect(selectedTab(wrapper)).toBe('Config');
             expect(inputLabelled(wrapper, 'Application Name').element.value).toBe('Feral');
             expect(wrapper.findAllComponents({ name: 'FrDataTable' })).toHaveLength(0);
@@ -693,78 +658,209 @@ describe('ApplicationDetails', () => {
         });
     });
 
-    describe('rotating the key', () => {
-        it('offers every key but the current one, the one it was rotated off included', async () => {
-            const { wrapper } = await mountDetails('app-1', {
-                state: { applications: [{ ...rotated }, { ...neverRotated, keyPairId: 'key-4' }] },
+    describe('keys', () => {
+        // It has no heading, the tab naming it, so by the name it gives assistive tech
+        const keysTable = wrapper => wrapper.findAllComponents({ name: 'FrDataTable' })
+            .find(each => each.props('label') === 'Keys');
+        const actionOf = (wrapper, keyName, label) => rowWith(keysTable(wrapper), keyName).find(`[aria-label="${label}"]`);
+        const tooltipOf = (wrapper, keyName, label) => rowWith(keysTable(wrapper), keyName)
+            .findAllComponents({ name: 'FrTooltip' })
+            .find(tooltip => tooltip.find(`[aria-label="${label}"]`).exists())
+            .props('text');
+
+        beforeEach(() => {
+            // Only the clock, which a new key's expiration is counted from
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(new Date('2026-12-21T15:30:45.000Z'));
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        // vitest.config.js runs every spec in America/New_York
+        it("lists the application's own keys, with what each does, and no other application's", async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'keys' });
+
+            expect(tableHeaders(keysTable(wrapper))).toEqual(['Name', 'Algorithm', 'Expiration', 'Status', 'Actions']);
+            expect(tableRows(keysTable(wrapper))).toEqual([
+                ['first', 'RS256', 'Dec 31, 2019, 7:00 PMExpired', 'Previous', ''],
+                ['second', 'EdDSA', 'Dec 31, 2998, 7:00 PM', 'Current', ''],
+                ['third', 'RS256', 'Dec 31, 2998, 7:00 PM', '', ''],
+            ]);
+        });
+
+        it('links each key by its name to its page', async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'keys' });
+
+            expect(rowWith(keysTable(wrapper), 'third').find('a').attributes('href')).toBe('/admin/keys/key-3');
+        });
+
+        it('marks an expired key as expired, and no other', async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'keys' });
+
+            expect(rowWith(keysTable(wrapper), 'first').findAll('.fr-chip').map(chip => chip.text())).toEqual(['Expired']);
+            expect(rowWith(keysTable(wrapper), 'first').findComponent({ name: 'FrChip' }).props('color')).toBe('danger');
+            expect(rowWith(keysTable(wrapper), 'second').findAll('.fr-chip')).toHaveLength(0);
+        });
+
+        it('says so when the application has no keys listed', async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'keys', listedKeys: [keys[3]] });
+
+            expect(tableRows(keysTable(wrapper))).toEqual([['No keys yet']]);
+        });
+
+        it('offers nothing to do with the current key, which signs', async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'keys' });
+
+            expect(rowWith(keysTable(wrapper), 'second').findAll('button')).toHaveLength(0);
+        });
+
+        it('keeps the previous key from being deleted, and says why', async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'keys' });
+
+            expect(actionOf(wrapper, 'first', 'Delete first').attributes('disabled')).toBeDefined();
+            expect(tooltipOf(wrapper, 'first', 'Delete first')).toBe('Tokens signed before the last rotation still verify with it');
+            expect(actionOf(wrapper, 'first', 'Make first current').attributes('disabled')).toBeUndefined();
+        });
+
+        it('lets a key that is in no use be made current or deleted', async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'keys' });
+
+            expect(actionOf(wrapper, 'third', 'Make third current').attributes('disabled')).toBeUndefined();
+            expect(actionOf(wrapper, 'third', 'Delete third').attributes('disabled')).toBeUndefined();
+            expect(tooltipOf(wrapper, 'third', 'Delete third')).toBe('Delete');
+        });
+
+        describe('generating one', () => {
+            async function openGenerate(wrapper) {
+                await click(buttonLabelled(keysTable(wrapper), 'Generate'));
+                return dialogTitled('Generate Key');
+            }
+
+            it("offers an EdDSA key named after the application, numbered on from its keys, that expires two years on", async () => {
+                const { wrapper } = await mountDetails('app-1', { tab: 'keys' });
+
+                const dialog = await openGenerate(wrapper);
+
+                expect(inputLabelled(dialog, 'Key Name').element.value).toBe('Feral 4');
+                expect(['EdDSA', 'RS256'].map(algorithm => buttonLabelled(dialog, algorithm).attributes('aria-pressed')))
+                    .toEqual(['true', 'false']);
+                expect(inputLabelled(dialog, 'Expiration Date').element.value).toBe('2028-12-21T10:30');
             });
 
-            await click(buttonLabelled(wrapper, 'Rotate Key'));
+            it("generates the application's key as chosen, closes and reloads the keys", async () => {
+                const { wrapper, keysStore } = await mountDetails('app-1', { tab: 'keys' });
+                keysStore.generateKey.mockResolvedValue(true);
+                const dialog = await openGenerate(wrapper);
+                await inputLabelled(dialog, 'Key Name').setValue('signing');
+                await click(buttonLabelled(dialog, 'RS256'));
+                await inputLabelled(dialog, 'Expiration Date').setValue('2030-06-01T10:00');
+                await flushPromises();
 
-            expect(dialogTitled('Choose New Key').exists()).toBe(true);
-            expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('options').map(key => key.keyId))
-                .toEqual(['key-1', 'key-3']);
+                await click(buttonLabelled(dialog, 'Generate'));
+
+                expect(keysStore.generateKey).toHaveBeenCalledWith('app-1',
+                    { keyName: 'signing', algorithm: 'RS256', expiration: '2030-06-01T10:00' });
+                expect(keysStore.fetchKeys).toHaveBeenCalledTimes(2);
+                expect(findDialog('Generate Key')).toBeUndefined();
+            });
+
+            it('keeps the dialog open, with what was chosen, when generating fails', async () => {
+                const { wrapper, keysStore } = await mountDetails('app-1', { tab: 'keys' });
+                keysStore.generateKey.mockResolvedValue(false);
+                const dialog = await openGenerate(wrapper);
+                await inputLabelled(dialog, 'Key Name').setValue('signing');
+                await flushPromises();
+
+                await click(buttonLabelled(dialog, 'Generate'));
+
+                expect(inputLabelled(dialogTitled('Generate Key'), 'Key Name').element.value).toBe('signing');
+                expect(keysStore.fetchKeys).toHaveBeenCalledTimes(1);
+            });
+
+            it('keeps Generate disabled while the name is empty', async () => {
+                const { wrapper, keysStore } = await mountDetails('app-1', { tab: 'keys' });
+                const dialog = await openGenerate(wrapper);
+
+                await inputLabelled(dialog, 'Key Name').setValue('');
+                await flushPromises();
+                expect(buttonLabelled(dialog, 'Generate').attributes('disabled')).toBeDefined();
+                await click(buttonLabelled(dialog, 'Generate'));
+
+                expect(keysStore.generateKey).not.toHaveBeenCalled();
+            });
+
+            it('generates nothing when cancelled', async () => {
+                const { wrapper, keysStore } = await mountDetails('app-1', { tab: 'keys' });
+                const dialog = await openGenerate(wrapper);
+
+                await click(buttonLabelled(dialog, 'Cancel'));
+
+                expect(keysStore.generateKey).not.toHaveBeenCalled();
+                expect(findDialog('Generate Key')).toBeUndefined();
+            });
         });
 
-        // The service refuses a key another application signs with or was rotated off
-        it('leaves out the keys another application holds', async () => {
-            const { wrapper } = await mountDetails();
+        describe('making one current', () => {
+            it('says which key keeps verifying and which stops, and once confirmed, rotates to the key and reloads', async () => {
+                const { wrapper, applicationsStore } = await mountDetails('app-1', { tab: 'keys' });
+                await click(actionOf(wrapper, 'third', 'Make third current'));
+                const dialog = dialogTitled('Make Current');
+                expect(dialog.text()).toContain("Sign Feral's tokens with third from now on? "
+                    + 'second still verifies the tokens it signed. Tokens signed with first no longer verify.');
 
-            await click(buttonLabelled(wrapper, 'Rotate Key'));
+                await click(buttonLabelled(dialog, 'Make current'));
 
-            expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('options').map(key => key.keyId))
-                .toEqual(['key-3']);
+                expect(applicationsStore.rotateAuthenticationKey).toHaveBeenCalledWith('app-1', expect.objectContaining({ keyId: 'key-3' }));
+                expect(applicationsStore.selectApplication).toHaveBeenCalledTimes(2);
+            });
+
+            // Rotating back: the previous key changes places with the current one, and none stops
+            it('says no key stops verifying when the previous key is made current', async () => {
+                const { wrapper } = await mountDetails('app-1', { tab: 'keys' });
+
+                await click(actionOf(wrapper, 'first', 'Make first current'));
+
+                expect(dialogTitled('Make Current').text()).toContain(
+                    "Sign Feral's tokens with first from now on? second still verifies the tokens it signed.");
+                expect(dialogTitled('Make Current').text()).not.toContain('no longer verify');
+            });
+
+            it('makes nothing current when cancelled', async () => {
+                const { wrapper, applicationsStore } = await mountDetails('app-1', { tab: 'keys' });
+                await click(actionOf(wrapper, 'third', 'Make third current'));
+
+                await click(buttonLabelled(dialogTitled('Make Current'), 'Cancel'));
+
+                expect(applicationsStore.rotateAuthenticationKey).not.toHaveBeenCalled();
+                expect(findDialog('Make Current')).toBeUndefined();
+            });
         });
 
-        it("describes each key it offers by its algorithm", async () => {
-            const { wrapper } = await mountDetails();
+        describe('deleting one', () => {
+            it('deletes the key once confirmed, then reloads the keys', async () => {
+                const { wrapper, keysStore } = await mountDetails('app-1', { tab: 'keys' });
+                keysStore.deleteKey.mockResolvedValue(true);
+                await click(actionOf(wrapper, 'third', 'Delete third'));
+                const dialog = dialogTitled('Delete Key');
+                expect(dialog.text()).toContain('Delete the key third? This cannot be undone.');
 
-            await click(buttonLabelled(wrapper, 'Rotate Key'));
+                await click(buttonLabelled(dialog, 'Delete'));
 
-            expect(wrapper.findComponent({ name: 'FrAutocomplete' }).props('optionDescription')).toBe('algorithm');
-        });
+                expect(keysStore.deleteKey).toHaveBeenCalledWith(expect.objectContaining({ keyId: 'key-3' }));
+                expect(keysStore.fetchKeys).toHaveBeenCalledTimes(2);
+            });
 
-        it('rotates to the chosen key, closes and reloads', async () => {
-            const { wrapper, applicationsStore } = await mountDetails();
-            await click(buttonLabelled(wrapper, 'Rotate Key'));
-            await wrapper.findComponent({ name: 'FrAutocomplete' }).setValue('key-3');
+            it('deletes nothing when cancelled', async () => {
+                const { wrapper, keysStore } = await mountDetails('app-1', { tab: 'keys' });
+                await click(actionOf(wrapper, 'third', 'Delete third'));
 
-            await click(buttonLabelled(dialogTitled('Choose New Key'), 'Save'));
+                await click(buttonLabelled(dialogTitled('Delete Key'), 'Cancel'));
 
-            expect(applicationsStore.rotateAuthenticationKey).toHaveBeenCalledWith('app-1', 'key-3');
-            expect(applicationsStore.selectApplication).toHaveBeenCalledTimes(2);
-            expect(findDialog('Choose New Key')).toBeUndefined();
-        });
-
-        it('keeps Save disabled until a key is chosen', async () => {
-            const { wrapper } = await mountDetails();
-            await click(buttonLabelled(wrapper, 'Rotate Key'));
-            const save = () => buttonLabelled(dialogTitled('Choose New Key'), 'Save');
-            expect(save().attributes('disabled')).toBeDefined();
-
-            await wrapper.findComponent({ name: 'FrAutocomplete' }).setValue('key-3');
-            await flushPromises();
-
-            expect(save().attributes('disabled')).toBeUndefined();
-        });
-
-        it('rotates nothing when no key is chosen', async () => {
-            const { wrapper, applicationsStore } = await mountDetails();
-            await click(buttonLabelled(wrapper, 'Rotate Key'));
-
-            await click(buttonLabelled(dialogTitled('Choose New Key'), 'Save'));
-
-            expect(applicationsStore.rotateAuthenticationKey).not.toHaveBeenCalled();
-        });
-
-        it('rotates nothing when cancelled', async () => {
-            const { wrapper, applicationsStore } = await mountDetails();
-            await click(buttonLabelled(wrapper, 'Rotate Key'));
-
-            await click(buttonLabelled(dialogTitled('Choose New Key'), 'Cancel'));
-
-            expect(applicationsStore.rotateAuthenticationKey).not.toHaveBeenCalled();
-            expect(findDialog('Choose New Key')).toBeUndefined();
+                expect(keysStore.deleteKey).not.toHaveBeenCalled();
+                expect(findDialog('Delete Key')).toBeUndefined();
+            });
         });
     });
 

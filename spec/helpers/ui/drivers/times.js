@@ -14,3 +14,16 @@ export async function localTimeAsShown(page, local) {
         return { asShown, offsetMinutes: date.getTimezoneOffset() };
     }, local);
 }
+
+/**
+ * The browser's date `years` from now, in its own time zone, as a
+ * datetime-local field starts it (e.g. 2028-12-21).
+ */
+export async function localDateYearsOn(page, years) {
+    return page.evaluate(count => {
+        const date = new Date();
+        date.setFullYear(date.getFullYear() + count);
+        const pad = number => String(number).padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }, years);
+}

@@ -46,12 +46,9 @@ test.describe('Authorization admin page', () => {
     });
 
     test.describe('with an application of the test\'s own', () => {
-        test.beforeEach(async ({ usersAdminPage, keysAdminPage, applicationsAdminPage }) => {
-            await usersAdminPage.nav.goToKeys();
-            await keysAdminPage.generateKey('key: signing', 'algorithm: RS256');
-            await keysAdminPage.checkKeyIsListed('key: signing');
-            await keysAdminPage.nav.goToApplications();
-            await applicationsAdminPage.addApplication('application: game', 'key: signing');
+        test.beforeEach(async ({ usersAdminPage, applicationsAdminPage }) => {
+            await usersAdminPage.nav.goToApplications();
+            await applicationsAdminPage.addApplication('application: game', 'key: signing', 'algorithm: RS256');
             await applicationsAdminPage.checkApplicationIsListed('application: game');
         });
 

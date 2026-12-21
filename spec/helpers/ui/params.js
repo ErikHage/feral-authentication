@@ -40,8 +40,15 @@ export const permissions = () => required();
  */
 export const application = () => required();
 
-/** A key pair the test generated, by its alias. */
+/** A key pair the test made with its application or generated on its Keys tab, by its alias. */
 export const key = () => required();
+
+/**
+ * A key's part in its application: `Current` signs its tokens, `Previous`
+ * still verifies those signed before the last rotation, and `unused` does
+ * neither. Required: which it is is what a key check is about.
+ */
+export const status = () => required().allowedValues('Current', 'Previous', 'unused');
 
 /** An audit action in words, as the Action filter lists it, such as User suspended. */
 export const action = () => required();

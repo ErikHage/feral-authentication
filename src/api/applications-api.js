@@ -1,6 +1,7 @@
 import axios from "axios";
 
 import { feralAuthenticationServiceUrl } from "@/utils/constants";
+import { toUtc } from "@/utils/dates";
 
 async function fetchApplications(token) {
     const response = await axios.get(`${feralAuthenticationServiceUrl.v0}/applications`, {
@@ -19,9 +20,13 @@ function redirectUriToSend(redirectUri) {
     return trimmed === '' ? null : trimmed;
 }
 
-async function createApplication(token, { applicationName, applicationUrl, keyPairId, redirectUri }) {
+// With its first key pair, which the service makes with it; `expiration` as a datetime-local field gives it
+async function createApplication(token, {
+    applicationName, applicationUrl, redirectUri, keyName, algorithm, expiration,
+}) {
     const response = await axios.post(`${feralAuthenticationServiceUrl.v0}/applications`, {
-        applicationName, applicationUrl, keyPairId, redirectUri: redirectUriToSend(redirectUri) ?? null,
+        applicationName, applicationUrl, redirectUri: redirectUriToSend(redirectUri) ?? null,
+        keyName, algorithm, expiration: toUtc(expiration),
     }, {
         headers: {
             'x-feral-auth-token': token,
