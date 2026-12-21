@@ -3,6 +3,14 @@
     <LoadErrors :messages="[
       applicationsLoadError, keysLoadError, rolesLoadError, permissionsLoadError, applicationUsersLoadError, usersLoadError,
     ]"/>
+    <!-- Above the tabs, so it shows on each. Part of the page as it loads, so not read out -->
+    <fr-alert
+        v-if="currentKeyWarning"
+        :color="currentKeyWarning.color"
+        :title="currentKeyWarning.title"
+        :text="currentKeyWarning.text"
+        :live="false"
+    />
     <!-- The tab is kept in the url, so a reload or a link opens the same one -->
     <fr-tabs v-model="tab" :options="tabs" label="Application">
       <template #default="{ tab: shown }">
@@ -62,15 +70,18 @@
               <fr-inline gap="small">
                 <span>{{ formatDateTime(item.expiration) }}</span>
                 <fr-chip v-if="hasExpired(item.expiration, loadedAt)" color="danger" size="small" label="Expired"/>
+                <fr-chip v-else-if="item.status === 'Current' && expiryWarningOf(item, loadedAt)"
+                         color="warning" size="small" label="Expires soon"/>
               </fr-inline>
             </template>
-            <!-- The current key signs, so it can be neither made current nor deleted -->
+            <!-- The current key signs, so it can be neither made current nor deleted. An expired key can't sign -->
             <template #cell.actions="{ item }">
               <template v-if="item.status !== 'Current'">
-                <fr-tooltip text="Make current">
+                <fr-tooltip :text="hasExpired(item.expiration, loadedAt) ? 'Expired: it can\'t sign' : 'Make current'">
                   <fr-icon-btn
                       icon="mdi-key-arrow-right"
                       :label="`Make ${item.keyName} current`"
+                      :disabled="hasExpired(item.expiration, loadedAt)"
                       @click="askToMakeCurrent(item)"
                   />
                 </fr-tooltip>
@@ -345,6 +356,7 @@
               v-model="keyForm.expiration"
               label="Expiration Date"
               required
+              :rules="[futureExpirationRule]"
               type="datetime-local"
           ></fr-text-field>
         </fr-stack>
@@ -383,20 +395,22 @@ import {
   useUsersStore,
 } from "@/store";
 import {
-  FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm, FrIconBtn,
+  FrAlert, FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm, FrIconBtn,
   FrInline, FrPage, FrSegmentedControl, FrSelect, FrStack, FrTabs, FrText, FrTextField, FrTextarea, FrTooltip,
-  formatDateTime,
+  formatDateTime, formatDuration,
 } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { hasExpired } from "@/utils/dates";
-import { defaultAlgorithm, defaultKeyExpiration, keyStatus, nextKeyName } from "@/utils/keys";
+import {
+  defaultAlgorithm, defaultKeyExpiration, expiryWarningOf, futureExpirationRule, keyStatus, nextKeyName,
+} from "@/utils/keys";
 
 export default {
   name: "ApplicationDetails",
 
   components: {
-    DetailValue, LoadErrors, FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm,
+    DetailValue, LoadErrors, FrAlert, FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm,
     FrIconBtn, FrInline, FrPage, FrSegmentedControl, FrSelect, FrStack, FrTabs, FrText, FrTextField, FrTextarea,
     FrTooltip,
   },
@@ -512,6 +526,32 @@ export default {
           .map(key => ({ ...key, status: keyStatus(key, this.savedDetails) ?? '' }));
     },
 
+    // The key the application signs with: whether it has expired, or soon will. Logins to the application fail
+    // once it has, so this says what to do
+    currentKeyWarning() {
+      const key = this.applicationKeys.find(each => each.status === 'Current');
+      const warning = key && expiryWarningOf(key, this.loadedAt);
+      if (!warning) {
+        return null;
+      }
+      const { applicationName } = this.savedDetails;
+      const expiration = formatDateTime(key.expiration);
+      if (warning === 'expired') {
+        return {
+          color: 'danger',
+          title: 'The current key has expired',
+          text: `${key.keyName} expired on ${expiration}. Logins to ${applicationName} fail until a key that hasn't `
+              + 'expired is made current.',
+        };
+      }
+      const left = formatDuration(new Date(key.expiration).getTime() - this.loadedAt.getTime());
+      return {
+        color: 'warning',
+        title: 'The current key expires soon',
+        text: `${key.keyName} expires on ${expiration}, in ${left}. Generate a key and make it current before then.`,
+      };
+    },
+
     // A redirect URI cleared is the same as none stored
     isChanged() {
       return ['applicationName', 'applicationUrl', 'redirectUri']
@@ -546,6 +586,8 @@ export default {
 
   methods: {
     hasExpired,
+    expiryWarningOf,
+    futureExpirationRule,
     formatDateTime,
 
     ...mapActions(useApplicationsStore, [

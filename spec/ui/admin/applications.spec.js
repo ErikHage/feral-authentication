@@ -169,6 +169,39 @@ test.describe("An application's keys", () => {
             await applicationDetailsPage.checkKeyIsNotMarkedExpired('key: first');
         });
 
+        test("keeps an expired key from being made current, as it can't sign", async ({ applicationDetailsPage }) => {
+            await applicationDetailsPage.generateExpiredKey('key: old', 'algorithm: RS256');
+
+            await applicationDetailsPage.checkCannotMakeKeyCurrent('key: old');
+        });
+
+        test('refuses to generate a key whose expiration has passed', async ({ applicationDetailsPage }) => {
+            await applicationDetailsPage.startGeneratingKey();
+
+            await applicationDetailsPage.typeKeyExpiration('expiration: 2020-06-01T10:00');
+
+            await applicationDetailsPage.checkKeyExpirationIsRejected();
+        });
+
+        test('warns when the current key expires within 30 days', async ({ applicationDetailsPage }) => {
+            await applicationDetailsPage.generateKeyLasting('key: soon', 'algorithm: EdDSA', 'lasts: 10 days');
+
+            await applicationDetailsPage.makeKeyCurrent('key: soon');
+
+            await applicationDetailsPage.checkKeyIsListed('key: soon', 'status: Current');
+            await applicationDetailsPage.checkWarnsCurrentKeyExpiresSoon('key: soon');
+        });
+
+        test('says logins fail once the current key has expired', async ({ applicationDetailsPage }) => {
+            await applicationDetailsPage.generateKeyLasting('key: brief', 'algorithm: EdDSA', 'lasts: 5 seconds');
+            await applicationDetailsPage.makeKeyCurrent('key: brief');
+            await applicationDetailsPage.checkKeyIsListed('key: brief', 'status: Current');
+
+            await applicationDetailsPage.waitForKeyToExpire('key: brief');
+
+            await applicationDetailsPage.checkWarnsCurrentKeyExpired('key: brief');
+        });
+
         test("leads from a key to the key's details", async ({ applicationDetailsPage, keyDetailsPage }) => {
             await applicationDetailsPage.openKey('key: first');
 

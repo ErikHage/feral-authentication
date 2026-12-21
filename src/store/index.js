@@ -35,6 +35,8 @@ export const useAuthenticationStore = defineStore('authentication', {
                     401: 'the username or password is wrong',
                     // An unknown username
                     404: 'the username or password is wrong',
+                    // Nothing can be signed. The service's README says how to recover
+                    409: "this application's signing key has expired",
                 }));
             }
         },
@@ -753,7 +755,7 @@ export const useApplicationsStore = defineStore('application', {
             } catch (err) {
                 console.log(err);
                 notify('error', failureMessage(err,
-                    `Couldn't create the application ${application.applicationName}`, applicationRefusals));
+                    `Couldn't create the application ${application.applicationName}`, applicationCreationRefusals));
             }
             this.loading = false;
         },
@@ -850,17 +852,24 @@ export const useAuditStore = defineStore('audit', {
     },
 });
 
-// Why the service refuses an application. A redirect URI is its only 400
+// Why the service refuses an application
 const applicationRefusals = {
     400: 'the redirect URI must be a full https URL, or http on localhost, with no #fragment',
     409: 'another application has that name',
+};
+// Creating one makes its first key too, whose expiration the field checks: so only from a page left open
+const applicationCreationRefusals = {
+    ...applicationRefusals,
+    400: `${applicationRefusals[400]}, and the key's expiration must not have passed`,
 };
 
 // The Keys tab offers only the application's own keys, so these come only from a list gone stale
 const rotationRefusals = {
     404: "the key isn't one of this application's",
+    409: 'the key has expired',
 };
 const generationRefusals = {
+    400: 'the expiration has passed',
     404: "the application wasn't found",
     409: 'the application has a key with that name already',
 };

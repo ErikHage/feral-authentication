@@ -53,6 +53,7 @@
               v-model="form.expiration"
               label="Key Expiration"
               required
+              :rules="[futureExpirationRule]"
               type="datetime-local"
           ></fr-text-field>
         </fr-stack>
@@ -66,7 +67,7 @@
 import { mapActions, mapState } from "pinia";
 
 import { useApplicationsStore } from "@/store";
-import { defaultAlgorithm, defaultKeyExpiration, nextKeyName } from "@/utils/keys";
+import { defaultAlgorithm, defaultKeyExpiration, futureExpirationRule, nextKeyName } from "@/utils/keys";
 import {
   FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrSegmentedControl,
   FrStack, FrTextField,
@@ -127,6 +128,8 @@ export default {
   },
 
   methods: {
+    futureExpirationRule,
+
     ...mapActions(useApplicationsStore, [
       'fetchApplications',
       'createApplication',

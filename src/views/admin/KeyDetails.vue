@@ -25,6 +25,7 @@
             <fr-inline gap="small" wrap>
               <fr-text>{{ formatDateTime(keyDetails.expiration) }}</fr-text>
               <fr-chip v-if="expired" color="danger" size="small" label="Expired"/>
+              <fr-chip v-else-if="expiresSoon" color="warning" size="small" label="Expires soon"/>
             </fr-inline>
           </DetailValue>
           <fr-code-block label="Public Key">{{ keyDetails.publicKey }}</fr-code-block>
@@ -44,7 +45,7 @@ import {
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { hasExpired } from "@/utils/dates";
-import { keyStatus } from "@/utils/keys";
+import { expiryWarningOf, keyStatus } from "@/utils/keys";
 
 /**
  * One key pair, read by its id: its details, the application it belongs
@@ -80,6 +81,11 @@ export default {
 
     expired() {
       return hasExpired(this.keyDetails.expiration, this.loadedAt);
+    },
+
+    // Only of the key its application signs with: another key's expiry stops nothing
+    expiresSoon() {
+      return this.status === 'Current' && expiryWarningOf(this.keyDetails, this.loadedAt) === 'expiring';
     },
 
     application() {

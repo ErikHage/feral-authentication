@@ -5,7 +5,7 @@ import {
 import { createDataTable } from './data-table';
 import { messageSaying } from './messages';
 import { chooseOption, selectField } from './select';
-import { localDateYearsOn } from './times';
+import { localDateYearsOn, localTimeSecondsOn, waitUntilPast } from './times';
 import { urlOf } from './urls';
 
 /**
@@ -41,6 +41,9 @@ export function createApplicationDetailsPageDriver(page) {
     const keys = createDataTable(page);
     const keyCell = (keyName, index) => keys.row(keyName).getByRole('cell').nth(index);
     const expiredChipOf = keyName => keyCell(keyName, 2).getByText('Expired', { exact: true });
+    const expiresSoonChipOf = keyName => keyCell(keyName, 2).getByText('Expires soon', { exact: true });
+    // Above the tabs. An alert has no role of its own while it isn't read out, so by class
+    const keyAlert = main.locator('.fr-alert');
     const statusAsShown = { Current: 'Current', Previous: 'Previous', unused: '' };
     const generateButton = main.getByRole('button', { name: 'Generate', exact: true });
 
@@ -143,6 +146,30 @@ export function createApplicationDetailsPageDriver(page) {
             await generateButton.click();
         },
 
+        /** `{ seconds }` from now, as the Generate dialog's expiration takes it, in the browser's time zone. */
+        async timeFromNow({ seconds }) {
+            return localTimeSecondsOn(page, seconds);
+        },
+
+        /** In the open Generate dialog: typed, not generated. */
+        async fillKeyExpiration(expiration) {
+            await expirationField.fill(expiration);
+        },
+
+        async refusesTheKeyExpiration() {
+            const what = 'generating a key whose expiration has passed';
+
+            await expectVisible(generateDialog.getByText('Must be later than now'), what);
+            await expectDisabled(generateDialog.getByRole('button', { name: 'Generate', exact: true }), what);
+        },
+
+        /** The page goes by when it loaded, so it reloads once the expiration has passed. */
+        async waitsOutKey({ keyName, expiration }) {
+            await waitUntilPast(page, expiration);
+            await page.reload();
+            await keys.showRow(keyName, `waiting for the key ${keyName} to expire`);
+        },
+
         /** Only the date of the expiration is checked: the minute can turn while the dialog is open. */
         async offersKey({ applicationName }, number) {
             const what = `offering key ${number} of ${applicationName}`;
@@ -198,6 +225,36 @@ export function createApplicationDetailsPageDriver(page) {
             await keys.showRow(keyName, `deleting the key ${keyName}`);
             await keys.action(keyName, `Delete ${keyName}`).click();
             await deleteKeyDialog.getByRole('button', { name: 'Delete', exact: true }).click();
+        },
+
+        /** The key's Make current is disabled, and its tooltip, on hover, says why. */
+        async locksRotationTo({ keyName }) {
+            const what = `keeping the expired key ${keyName} from being made current`;
+            const makeCurrent = keys.action(keyName, `Make ${keyName} current`);
+
+            await keys.showRow(keyName, what);
+            await expectDisabled(makeCurrent, what);
+            // A disabled button takes no pointer events, so the tooltip's wrapper is hovered
+            await makeCurrent.locator('xpath=..').hover();
+            await expectVisible(page.getByRole('tooltip').filter({ hasText: "Expired: it can't sign" }), what);
+        },
+
+        async warnsTheCurrentKeyExpiresSoon({ keyName }) {
+            const what = `warning that the current key ${keyName} expires soon`;
+
+            await expectVisible(keyAlert.filter({ hasText: 'The current key expires soon' })
+                .filter({ hasText: `${keyName} expires on` })
+                .filter({ hasText: 'Generate a key and make it current before then.' }), what);
+            await keys.showRow(keyName, what);
+            await expectVisible(expiresSoonChipOf(keyName), what);
+        },
+
+        async warnsTheCurrentKeyExpired({ keyName }) {
+            const what = `saying the current key ${keyName} has expired`;
+
+            await expectVisible(keyAlert.filter({ hasText: 'The current key has expired' })
+                .filter({ hasText: `${keyName} expired on` })
+                .filter({ hasText: "fail until a key that hasn't expired is made current." }), what);
         },
 
         /** The key's Delete is disabled, and its tooltip, on hover, says why. */

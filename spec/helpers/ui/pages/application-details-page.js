@@ -1,7 +1,7 @@
 import { optional, parseDslArgs, required } from '@feral-auth/ts-simple-dsl';
 
 import {
-    algorithm, application, key, permission, permissions, role, roles, status, suspended, user,
+    algorithm, application, key, lasts, parseLasts, permission, permissions, role, roles, status, suspended, user,
 } from '../params';
 import { shellComponents } from './routed-page';
 
@@ -33,13 +33,54 @@ export function createApplicationDetailsPage(world, driver) {
         },
 
         /**
-         * As `generateKey`, for a key that expired years ago: the service
-         * takes an expiration in the past.
+         * As `generateKey`, for a key that `lasts` so long from now. A
+         * test that waits it out, with `waitForKeyToExpire`, makes it
+         * current or checks it first.
+         */
+        async generateKeyLasting(...args) {
+            const params = parseDslArgs(args, { key: key(), algorithm: algorithm(), lasts: lasts() });
+            const expiration = await driver.timeFromNow(parseLasts(params.lasts));
+
+            await driver.generateKey(world.newKeyExpiring(params.key, params.algorithm, expiration));
+        },
+
+        /**
+         * Waits until the `key` has expired, then reloads the page, which
+         * goes by the time it loaded.
+         */
+        async waitForKeyToExpire(...args) {
+            const params = parseDslArgs(args, { key: key() });
+
+            await driver.waitsOutKey(world.keyNamed(params.key));
+        },
+
+        /**
+         * As `generateKey`, for a key that has expired. The service refuses
+         * an expiration that has passed, so it lasts 3 seconds, and this
+         * waits that out.
          */
         async generateExpiredKey(...args) {
             const params = parseDslArgs(args, { key: key(), algorithm: algorithm() });
+            const expiredKey = world.newKeyExpiring(params.key, params.algorithm,
+                await driver.timeFromNow({ seconds: 3 }));
 
-            await driver.generateKey(world.newExpiredKey(params.key, params.algorithm));
+            await driver.generateKey(expiredKey);
+            await driver.listsKey(expiredKey, 'unused');
+            await driver.waitsOutKey(expiredKey);
+        },
+
+        /** Types the `expiration`, as a datetime-local field takes it, into the open Generate dialog, without generating. */
+        async typeKeyExpiration(...args) {
+            const params = parseDslArgs(args, { expiration: required() });
+
+            await driver.fillKeyExpiration(params.expiration);
+        },
+
+        /** After `typeKeyExpiration`: the dialog says the expiration must be later than now, and won't generate. No parameters. */
+        async checkKeyExpirationIsRejected(...args) {
+            parseDslArgs(args, {});
+
+            await driver.refusesTheKeyExpiration();
         },
 
         /** Opens the Keys tab's Generate dialog, and leaves it as it opens. No parameters. */
@@ -107,6 +148,30 @@ export function createApplicationDetailsPage(world, driver) {
             const params = parseDslArgs(args, { key: key() });
 
             await driver.deleteKey(world.keyNamed(params.key));
+        },
+
+        /** The `key`'s Make current is disabled, and says it has expired, so it can't sign. */
+        async checkCannotMakeKeyCurrent(...args) {
+            const params = parseDslArgs(args, { key: key() });
+
+            await driver.locksRotationTo(world.keyNamed(params.key));
+        },
+
+        /**
+         * Above the tabs, the page warns that the current `key` expires
+         * within 30 days, and its expiration is marked Expires soon.
+         */
+        async checkWarnsCurrentKeyExpiresSoon(...args) {
+            const params = parseDslArgs(args, { key: key() });
+
+            await driver.warnsTheCurrentKeyExpiresSoon(world.keyNamed(params.key));
+        },
+
+        /** Above the tabs, the page says the current `key` has expired, and that logins fail until another is made current. */
+        async checkWarnsCurrentKeyExpired(...args) {
+            const params = parseDslArgs(args, { key: key() });
+
+            await driver.warnsTheCurrentKeyExpired(world.keyNamed(params.key));
         },
 
         /** The `key`'s Delete is disabled, and says the key still verifies tokens: it is the previous key. */

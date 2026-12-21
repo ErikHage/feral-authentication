@@ -53,8 +53,27 @@ export const status = () => required().allowedValues('Current', 'Previous', 'unu
 /** Key pairs the test named, by alias, separated by commas. Required: which are listed is what the check is about. */
 export const keys = () => required();
 
-/** Whether a key pair is past its expiration, as the Keys page's filter says it. */
-export const expiry = () => required().allowedValues('Expired', 'Not expired');
+/**
+ * Whether a key pair is past its expiration, as the Keys page's filter says
+ * it. Expires soon is a current key within 30 days of it.
+ */
+export const expiry = () => required().allowedValues('Expired', 'Expires soon', 'Not expired');
+
+/**
+ * How long a key pair lasts from when it is generated: `<n> seconds`, at
+ * most 10, for one a test waits out, or `<n> days`. Required: how long is
+ * what the test is about.
+ */
+export const lasts = () => required();
+
+/** `lasts` as seconds, or `days`; throws on anything else. */
+export function parseLasts(value) {
+    const match = /^(\d+) (seconds|days)$/.exec(value);
+    if (!match || (match[2] === 'seconds' && Number(match[1]) > 10)) {
+        throw new Error(`lasts: "${value}" -- give "<n> seconds", at most 10, or "<n> days"`);
+    }
+    return match[2] === 'seconds' ? { seconds: Number(match[1]) } : { seconds: Number(match[1]) * 24 * 60 * 60 };
+}
 
 /** An audit action in words, as the Action filter lists it, such as User suspended. */
 export const action = () => required();

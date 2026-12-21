@@ -1,4 +1,4 @@
-import { toDatetimeLocal } from './dates';
+import { hasExpired, toDatetimeLocal } from './dates';
 
 /** What a new key signs with, until another is chosen. */
 export const defaultAlgorithm = 'EdDSA';
@@ -37,4 +37,24 @@ export function keyStatus(key, application) {
         return 'Previous';
     }
     return null;
+}
+
+// As the service's own warning: notice enough to generate a key and make it current
+export const EXPIRY_WARNING_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * What to warn of for a key at `now`: 'expired', 'expiring' within
+ * EXPIRY_WARNING_DAYS, or null if it has longer.
+ */
+export function expiryWarningOf(key, now) {
+    if (hasExpired(key.expiration, now)) {
+        return 'expired';
+    }
+    return new Date(key.expiration).getTime() - now.getTime() <= EXPIRY_WARNING_DAYS * DAY_MS ? 'expiring' : null;
+}
+
+/** A field rule: the service refuses a key whose expiration has already passed. Checked against the time it runs. */
+export function futureExpirationRule(value) {
+    return !value || new Date(value).getTime() > Date.now() || 'Must be later than now';
 }

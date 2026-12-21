@@ -113,6 +113,14 @@ describe('useAuthenticationStore', () => {
 
             expect(lastMessage().text).toBe("Couldn't log in: the username or password is wrong");
         });
+
+        it("says the application's signing key has expired, when the service can sign nothing (409)", async () => {
+            authenticationApi.login.mockRejectedValue(new Error('Error logging in', { cause: httpError(409) }));
+
+            await store.authenticate('alice', 'secret');
+
+            expect(lastMessage().text).toBe("Couldn't log in: this application's signing key has expired");
+        });
     });
 
     describe('authenticate, past the rate limit', () => {

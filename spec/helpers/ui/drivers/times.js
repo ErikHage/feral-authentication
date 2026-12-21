@@ -27,3 +27,21 @@ export async function localDateYearsOn(page, years) {
         return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
     }, years);
 }
+
+/**
+ * The browser's time `seconds` from now, in its own time zone, as a
+ * datetime-local field takes it to the second (e.g. 2026-12-21T10:30:05).
+ */
+export async function localTimeSecondsOn(page, seconds) {
+    return page.evaluate(count => {
+        const date = new Date(Date.now() + count * 1000);
+        const pad = number => String(number).padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+            + `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }, seconds);
+}
+
+/** Waits until the browser's clock has passed `local`, a time as a datetime-local field takes it. */
+export async function waitUntilPast(page, local) {
+    await page.waitForFunction(value => Date.now() > new Date(value).getTime(), local, { polling: 250, timeout: 15_000 });
+}

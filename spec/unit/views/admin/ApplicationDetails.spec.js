@@ -13,7 +13,7 @@ import {
 
 // Feral's three, then Harvest's one
 const keys = [
-    { keyId: 'key-1', applicationId: 'app-1', keyName: 'first', algorithm: 'RS256', expiration: '2020-01-01T00:00:00.000Z' },
+    { keyId: 'key-1', applicationId: 'app-1', keyName: 'first', algorithm: 'RS256', expiration: '2999-01-01T00:00:00.000Z' },
     { keyId: 'key-2', applicationId: 'app-1', keyName: 'second', algorithm: 'EdDSA', expiration: '2999-01-01T00:00:00.000Z' },
     { keyId: 'key-3', applicationId: 'app-1', keyName: 'third', algorithm: 'RS256', expiration: '2999-01-01T00:00:00.000Z' },
     { keyId: 'key-4', applicationId: 'app-2', keyName: 'harvest', algorithm: 'EdDSA', expiration: '2999-01-01T00:00:00.000Z' },
@@ -684,7 +684,7 @@ describe('ApplicationDetails', () => {
 
             expect(tableHeaders(keysTable(wrapper))).toEqual(['Name', 'Algorithm', 'Expiration', 'Status', 'Actions']);
             expect(tableRows(keysTable(wrapper))).toEqual([
-                ['first', 'RS256', 'Dec 31, 2019, 7:00 PMExpired', 'Previous', ''],
+                ['first', 'RS256', 'Dec 31, 2998, 7:00 PM', 'Previous', ''],
                 ['second', 'EdDSA', 'Dec 31, 2998, 7:00 PM', 'Current', ''],
                 ['third', 'RS256', 'Dec 31, 2998, 7:00 PM', '', ''],
             ]);
@@ -696,12 +696,74 @@ describe('ApplicationDetails', () => {
             expect(rowWith(keysTable(wrapper), 'third').find('a').attributes('href')).toBe('/admin/keys/key-3');
         });
 
+        // Feral's keys, and one more it has no use for, which expired
+        const stale = { keyId: 'key-5', applicationId: 'app-1', keyName: 'stale', algorithm: 'RS256', expiration: '2020-01-01T00:00:00.000Z' };
+        // Feral's keys, with the current one, second, expiring at this time
+        const currentExpiring = expiration => keys.map(key => (key.keyId === 'key-2' ? { ...key, expiration } : key));
+        const alertOf = wrapper => wrapper.findComponent({ name: 'FrAlert' });
+
         it('marks an expired key as expired, and no other', async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'keys', listedKeys: [...keys, stale] });
+
+            expect(rowWith(keysTable(wrapper), 'stale').findAll('.fr-chip').map(chip => chip.text())).toEqual(['Expired']);
+            expect(rowWith(keysTable(wrapper), 'stale').findComponent({ name: 'FrChip' }).props('color')).toBe('danger');
+            expect(rowWith(keysTable(wrapper), 'second').findAll('.fr-chip')).toHaveLength(0);
+        });
+
+        // The service refuses it: it can't sign
+        it('keeps an expired key from being made current, and says why, but lets it be deleted', async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'keys', listedKeys: [...keys, stale] });
+
+            expect(actionOf(wrapper, 'stale', 'Make stale current').attributes('disabled')).toBeDefined();
+            expect(tooltipOf(wrapper, 'stale', 'Make stale current')).toBe("Expired: it can't sign");
+            expect(actionOf(wrapper, 'stale', 'Delete stale').attributes('disabled')).toBeUndefined();
+        });
+
+        it('warns of nothing while the current key has more than 30 days left', async () => {
             const { wrapper } = await mountDetails('app-1', { tab: 'keys' });
 
-            expect(rowWith(keysTable(wrapper), 'first').findAll('.fr-chip').map(chip => chip.text())).toEqual(['Expired']);
-            expect(rowWith(keysTable(wrapper), 'first').findComponent({ name: 'FrChip' }).props('color')).toBe('danger');
-            expect(rowWith(keysTable(wrapper), 'second').findAll('.fr-chip')).toHaveLength(0);
+            expect(alertOf(wrapper).exists()).toBe(false);
+        });
+
+        // Above the tabs, so on the Config tab too
+        it('warns, on every tab, that the current key expires within 30 days, and marks it', async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'config', listedKeys: currentExpiring('2027-01-10T19:00:00.000Z') });
+
+            expect(alertOf(wrapper).props()).toMatchObject({
+                color: 'warning',
+                title: 'The current key expires soon',
+                text: 'second expires on Jan 10, 2027, 2:00 PM, in 20d 3h. Generate a key and make it current before then.',
+            });
+        });
+
+        it('marks the current key that expires within 30 days, and no other key', async () => {
+            const soon = '2027-01-10T19:00:00.000Z';
+            const listedKeys = currentExpiring(soon).map(key => (key.keyId === 'key-3' ? { ...key, expiration: soon } : key));
+            const { wrapper } = await mountDetails('app-1', { tab: 'keys', listedKeys });
+
+            expect(rowWith(keysTable(wrapper), 'second').findAll('.fr-chip').map(chip => chip.text())).toEqual(['Expires soon']);
+            expect(rowWith(keysTable(wrapper), 'second').findComponent({ name: 'FrChip' }).props('color')).toBe('warning');
+            expect(rowWith(keysTable(wrapper), 'third').findAll('.fr-chip')).toHaveLength(0);
+        });
+
+        it('says that logins fail once the current key has expired', async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'keys', listedKeys: currentExpiring('2026-12-01T19:00:00.000Z') });
+
+            expect(alertOf(wrapper).props()).toMatchObject({
+                color: 'danger',
+                title: 'The current key has expired',
+                text: "second expired on Dec 1, 2026, 2:00 PM. Logins to Feral fail until a key that hasn't expired is made current.",
+            });
+        });
+
+        it('refuses an expiration that has passed when generating a key', async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'keys' });
+            await click(buttonLabelled(keysTable(wrapper), 'Generate'));
+            const expirationField = wrapper.findAllComponents({ name: 'FrTextField' })
+                .find(field => field.props('label') === 'Expiration Date');
+
+            expect(expirationField.props('rules').map(rule => rule('2026-12-21T10:30'))).toEqual(['Must be later than now']);
+            expect(expirationField.props('rules').map(rule => rule('2026-12-21T10:31'))).toEqual([true]);
         });
 
         it('says so when the application has no keys listed', async () => {

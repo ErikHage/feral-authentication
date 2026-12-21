@@ -157,7 +157,8 @@ describe('useApplicationsStore', () => {
             await store.createApplication(newApplication);
 
             expect(lastMessage().text).toBe("Couldn't create the application New: "
-                + 'the redirect URI must be a full https URL, or http on localhost, with no #fragment');
+                + 'the redirect URI must be a full https URL, or http on localhost, with no #fragment, '
+                + "and the key's expiration must not have passed");
         });
     });
 
@@ -237,6 +238,15 @@ describe('useApplicationsStore', () => {
             expect(lastMessage()).toEqual({
                 color: 'error', text: "Couldn't make second the current key: the key isn't one of this application's",
             });
+        });
+
+        // It can't sign. The page offers no such key, but it may have expired since the page loaded
+        it('says the key has expired, when the service finds it has (409)', async () => {
+            applicationsApi.rotateAuthenticationKey.mockRejectedValue(httpError(409));
+
+            await store.rotateAuthenticationKey('app-1', second);
+
+            expect(lastMessage().text).toBe("Couldn't make second the current key: the key has expired");
         });
     });
 });

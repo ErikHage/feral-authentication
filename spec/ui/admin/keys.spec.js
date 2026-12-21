@@ -117,4 +117,20 @@ test.describe('Keys admin page', () => {
             await keysAdminPage.checkListsOnly('keys: signing, second');
         });
     });
+
+    // Only a current key: soon, which game signs with, and later, which nothing does, both expire within 30 days
+    test('by expiry, shows only the current keys that expire soon', async ({ applicationsAdminPage, applicationDetailsPage, keysAdminPage }) => {
+        await applicationsAdminPage.addApplication('application: game', 'key: signing', 'algorithm: RS256');
+        await applicationsAdminPage.openDetails('application: game');
+        await applicationDetailsPage.generateKeyLasting('key: soon', 'algorithm: EdDSA', 'lasts: 10 days');
+        await applicationDetailsPage.generateKeyLasting('key: later', 'algorithm: EdDSA', 'lasts: 20 days');
+        await applicationDetailsPage.makeKeyCurrent('key: soon');
+        await applicationDetailsPage.checkKeyIsListed('key: soon', 'status: Current');
+        await applicationDetailsPage.nav.goToKeys();
+        await keysAdminPage.filterByApplication('application: game');
+
+        await keysAdminPage.filterByExpiry('expiry: Expires soon');
+
+        await keysAdminPage.checkListsOnly('keys: soon');
+    });
 });

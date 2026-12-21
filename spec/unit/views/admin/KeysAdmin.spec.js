@@ -136,6 +136,23 @@ describe('KeysAdmin', () => {
             expect(keyNames(wrapper)).toEqual(['first', 'second']);
         });
 
+        // Only a key an application signs with: second, which Feral signs with, and first, which nothing does,
+        // both expire within 30 days of the clock
+        it('narrows the list to the current keys that expire within 30 days', async () => {
+            vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T12:00:00.000Z') });
+            const soon = '2027-01-10T00:00:00.000Z';
+            const { wrapper } = await mountPage({
+                state: { availableKeys: [{ ...key1, expiration: soon }, { ...key2, expiration: soon }, expired] },
+                applications: [harvest, { ...feral, keyPairId: 'key-2' }],
+            });
+
+            await chip(wrapper, 'Expires soon').trigger('click');
+            await flushPromises();
+
+            expect(keyNames(wrapper)).toEqual(['second']);
+            vi.useRealTimers();
+        });
+
         it('narrows by every filter set at once, and says when no key is left', async () => {
             const { wrapper } = await mountPage({ state: { availableKeys: all } });
 
@@ -174,6 +191,20 @@ describe('KeysAdmin', () => {
             .toEqual(['Dec 31, 2019, 7:00 PM', 'Expired']);
         expect(rowWith(wrapper, 'first').text()).not.toContain('Expired');
         expect(rowWith(wrapper, 'old').findComponent({ name: 'FrChip' }).props('color')).toBe('danger');
+    });
+
+    it('marks a current key that expires within 30 days, and no other', async () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T12:00:00.000Z') });
+        const soon = '2027-01-10T00:00:00.000Z';
+        const { wrapper } = await mountPage({
+            state: { availableKeys: [{ ...key1, expiration: soon }, { ...key2, expiration: soon }] },
+            applications: [harvest, { ...feral, keyPairId: 'key-2' }],
+        });
+
+        expect(rowWith(wrapper, 'second').findAll('.fr-chip').map(each => each.text())).toEqual(['Expires soon']);
+        expect(rowWith(wrapper, 'second').findComponent({ name: 'FrChip' }).props('color')).toBe('warning');
+        expect(rowWith(wrapper, 'first').findAll('.fr-chip')).toHaveLength(0);
+        vi.useRealTimers();
     });
 
     it('reloads when Refresh is pressed', async () => {

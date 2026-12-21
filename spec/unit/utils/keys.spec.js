@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { defaultKeyExpiration, keyStatus, nextKeyName } from '@/utils/keys';
+import {
+    defaultKeyExpiration, expiryWarningOf, futureExpirationRule, keyStatus, nextKeyName,
+} from '@/utils/keys';
 
 const named = keyName => ({ keyName });
 
@@ -44,5 +46,51 @@ describe('keyStatus', () => {
     it('gives no status to a key it neither signs nor verifies with', () => {
         expect(keyStatus({ keyId: 'key-3' }, application)).toBeNull();
         expect(keyStatus({ keyId: 'key-3' }, { keyPairId: 'key-2', previousKeyPairId: null })).toBeNull();
+    });
+});
+
+describe('expiryWarningOf', () => {
+    const now = new Date('2027-03-01T12:00:00.000Z');
+    const DAY = 24 * 60 * 60 * 1000;
+    const expiringIn = millis => ({ expiration: new Date(now.getTime() + millis).toISOString() });
+
+    it.each([
+        ['a year off', 365 * DAY],
+        ['a millisecond more than 30 days off', 30 * DAY + 1],
+    ])('warns of nothing %s', (_case, millis) => {
+        expect(expiryWarningOf(expiringIn(millis), now)).toBeNull();
+    });
+
+    it.each([
+        ['30 days off', 30 * DAY],
+        ['a millisecond off', 1],
+    ])('warns it is expiring %s', (_case, millis) => {
+        expect(expiryWarningOf(expiringIn(millis), now)).toBe('expiring');
+    });
+
+    it('warns it has expired once its expiration has passed', () => {
+        expect(expiryWarningOf(expiringIn(-1), now)).toBe('expired');
+    });
+});
+
+describe('futureExpirationRule', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    // vitest.config.js runs every spec in America/New_York, where the field's local 07:00 is 12:00 UTC
+    it.each([
+        ['a minute later', '2027-03-01T07:01', true],
+        ['the same minute', '2027-03-01T07:00', 'Must be later than now'],
+        ['a day before', '2027-02-28T07:00', 'Must be later than now'],
+    ])('answers %s with %s', (_case, value, expected) => {
+        vi.useFakeTimers({ now: new Date('2027-03-01T12:00:00.000Z') });
+
+        expect(futureExpirationRule(value)).toBe(expected);
+    });
+
+    // The field's own required says so
+    it('leaves an empty field to required', () => {
+        expect(futureExpirationRule('')).toBe(true);
     });
 });

@@ -181,7 +181,7 @@ describe('useKeysStore', () => {
 
             expect(generated).toBe(false);
             expect(store.loading).toBe(false);
-            expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't generate the key first: the service refused it (400)" });
+            expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't generate the key first: the expiration has passed" });
         });
 
         it('says the application has a key of that name, when the service finds one (409)', async () => {

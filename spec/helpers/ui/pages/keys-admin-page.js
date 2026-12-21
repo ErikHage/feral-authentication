@@ -69,7 +69,7 @@ export function createKeysAdminPage(world, driver) {
             await driver.filterByAlgorithm(params.algorithm);
         },
 
-        /** Picks the `expiry`, Expired or Not expired, in the Expiry filter, in place of the other. */
+        /** Picks the `expiry`, Expired, Expires soon or Not expired, in the Expiry filter, in place of the other. */
         async filterByExpiry(...args) {
             const params = parseDslArgs(args, { expiry: expiry() });
 

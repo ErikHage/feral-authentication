@@ -90,6 +90,32 @@ describe('KeyDetails', () => {
         expect(wrapper.findComponent({ name: 'FrChip' }).exists()).toBe(false);
     });
 
+    describe('expiring within 30 days', () => {
+        const soon = { ...signing, expiration: '2027-01-10T00:00:00.000Z' };
+
+        beforeEach(() => {
+            vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T12:00:00.000Z') });
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        it('marks the key its application signs with', async () => {
+            const { wrapper } = await mountPage({ key: { keyDetails: soon } });
+
+            expect(chipsOf(wrapper, 'Expiration')).toEqual(['Expires soon']);
+            expect(groupOf(wrapper, 'Expiration').findComponent({ name: 'FrChip' }).props('color')).toBe('warning');
+        });
+
+        // Its expiry stops nothing
+        it("doesn't mark a key its application doesn't sign with", async () => {
+            const { wrapper } = await mountPage({ key: { keyDetails: soon }, applications: [feral, rotated] });
+
+            expect(wrapper.findComponent({ name: 'FrChip' }).exists()).toBe(false);
+        });
+    });
+
     it('links to the application the key belongs to', async () => {
         const { wrapper } = await mountPage();
 

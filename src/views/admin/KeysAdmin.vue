@@ -44,6 +44,7 @@
           <fr-inline>
             <span>{{ formatDateTime(item.expiration) }}</span>
             <fr-chip v-if="hasExpired(item.expiration, loadedAt)" color="danger" size="small" label="Expired"/>
+            <fr-chip v-else-if="item.expiresSoon" color="warning" size="small" label="Expires soon"/>
           </fr-inline>
         </template>
         <template #cell.actions="{ item }">
@@ -63,6 +64,7 @@ import {
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { hasExpired } from "@/utils/dates";
+import { expiryWarningOf } from "@/utils/keys";
 
 export default {
   name: "KeysAdmin",
@@ -81,7 +83,8 @@ export default {
       algorithmFilter: null,
       expiryFilter: null,
       algorithms: ['EdDSA', 'RS256'],
-      expiries: ['Expired', 'Not expired'],
+      // Expires soon is only of a key an application signs with: another key's expiry stops nothing
+      expiries: ['Expired', 'Expires soon', 'Not expired'],
       columns: [
         { label: 'Key Id', key: 'keyId' },
         { label: 'Key Name', key: 'keyName' },
@@ -110,23 +113,38 @@ export default {
       return !!this.nameFilter || !!this.applicationFilter || !!this.algorithmFilter || !!this.expiryFilter;
     },
 
-    // Each key with its application's name, to show and sort by; then only those every filter set lets through
+    // Each key with its application's name, to show and sort by, and whether it is a current key that expires
+    // soon; then only those every filter set lets through
     shownKeys() {
       const names = new Map(this.applications.map(each => [each.applicationId, each.applicationName]));
+      const current = new Set(this.applications.map(each => each.keyPairId));
       const name = (this.nameFilter ?? '').trim().toLowerCase();
       return this.availableKeys
-          .map(key => ({ ...key, applicationName: names.get(key.applicationId) ?? '' }))
+          .map(key => ({
+            ...key,
+            applicationName: names.get(key.applicationId) ?? '',
+            expiresSoon: current.has(key.keyId) && expiryWarningOf(key, this.loadedAt) === 'expiring',
+          }))
           .filter(key => !name || key.keyName.toLowerCase().includes(name))
           .filter(key => !this.applicationFilter || key.applicationId === this.applicationFilter)
           .filter(key => !this.algorithmFilter || key.algorithm === this.algorithmFilter)
-          .filter(key => !this.expiryFilter
-              || hasExpired(key.expiration, this.loadedAt) === (this.expiryFilter === 'Expired'));
+          .filter(key => this.matchesExpiry(key));
     },
   },
 
   methods: {
     formatDateTime,
     hasExpired,
+
+    matchesExpiry(key) {
+      const expired = hasExpired(key.expiration, this.loadedAt);
+      switch (this.expiryFilter) {
+        case 'Expired': return expired;
+        case 'Expires soon': return key.expiresSoon;
+        case 'Not expired': return !expired;
+        default: return true;
+      }
+    },
 
     ...mapActions(useKeysStore, [
       'fetchKeys',
