@@ -63,4 +63,58 @@ test.describe('Keys admin page', () => {
 
         await keysAdminPage.checkKeyIsNotMarkedExpired('key: signing');
     });
+
+    test("lists each key with its application", async ({ applicationsAdminPage, keysAdminPage }) => {
+        await applicationsAdminPage.addApplication('application: game', 'key: signing', 'algorithm: RS256');
+        await applicationsAdminPage.addApplication('application: chess', 'key: moves', 'algorithm: EdDSA');
+        await applicationsAdminPage.checkApplicationIsListed('application: chess');
+
+        await applicationsAdminPage.nav.goToKeys();
+
+        await keysAdminPage.checkApplicationIsListed('key: signing', 'application: game');
+        await keysAdminPage.checkApplicationIsListed('key: moves', 'application: chess');
+    });
+
+    test.describe('filtered', () => {
+        // Two applications of the test's own, so a filter that lets everything through shows
+        test.beforeEach(async ({ applicationsAdminPage, applicationDetailsPage }) => {
+            await applicationsAdminPage.addApplication('application: game', 'key: signing', 'algorithm: RS256');
+            await applicationsAdminPage.addApplication('application: chess', 'key: moves', 'algorithm: EdDSA');
+            await applicationsAdminPage.openDetails('application: game');
+            await applicationDetailsPage.generateKey('key: second', 'algorithm: EdDSA');
+            await applicationDetailsPage.generateExpiredKey('key: old', 'algorithm: RS256');
+            await applicationDetailsPage.checkKeyIsListed('key: old', 'status: unused');
+            await applicationDetailsPage.nav.goToKeys();
+        });
+
+        test('by name, shows only the key of that name', async ({ keysAdminPage }) => {
+            await keysAdminPage.filterByName('key: second');
+
+            await keysAdminPage.checkListsOnly('keys: second');
+        });
+
+        test("by application, shows only that application's keys", async ({ keysAdminPage }) => {
+            await keysAdminPage.filterByApplication('application: game');
+
+            await keysAdminPage.checkListsOnly('keys: signing, second, old');
+        });
+
+        test('by algorithm, shows only the keys that sign with it', async ({ keysAdminPage }) => {
+            await keysAdminPage.filterByApplication('application: game');
+
+            await keysAdminPage.filterByAlgorithm('algorithm: EdDSA');
+
+            await keysAdminPage.checkListsOnly('keys: second');
+        });
+
+        test('by expiry, shows only the expired keys, or only the others', async ({ keysAdminPage }) => {
+            await keysAdminPage.filterByApplication('application: game');
+
+            await keysAdminPage.filterByExpiry('expiry: Expired');
+            await keysAdminPage.checkListsOnly('keys: old');
+
+            await keysAdminPage.filterByExpiry('expiry: Not expired');
+            await keysAdminPage.checkListsOnly('keys: signing, second');
+        });
+    });
 });

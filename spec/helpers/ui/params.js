@@ -50,6 +50,12 @@ export const key = () => required();
  */
 export const status = () => required().allowedValues('Current', 'Previous', 'unused');
 
+/** Key pairs the test named, by alias, separated by commas. Required: which are listed is what the check is about. */
+export const keys = () => required();
+
+/** Whether a key pair is past its expiration, as the Keys page's filter says it. */
+export const expiry = () => required().allowedValues('Expired', 'Not expired');
+
 /** An audit action in words, as the Action filter lists it, such as User suspended. */
 export const action = () => required();
 

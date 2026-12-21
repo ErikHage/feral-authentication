@@ -1,6 +1,6 @@
 import { parseDslArgs } from '@feral-auth/ts-simple-dsl';
 
-import { key } from '../params';
+import { algorithm, application, expiry, key, keys } from '../params';
 import { shellComponents, routedPageSteps } from './routed-page';
 
 /**
@@ -39,6 +39,52 @@ export function createKeysAdminPage(world, driver) {
             const params = parseDslArgs(args, { key: key() });
 
             await driver.listsKey(world.keyNamed(params.key));
+        },
+
+        /** The `key` is listed with the `application` it belongs to, linked to its page. */
+        async checkApplicationIsListed(...args) {
+            const params = parseDslArgs(args, { key: key(), application: application() });
+
+            await driver.listsTheApplication(world.keyNamed(params.key), world.applicationNameOf(params.application));
+        },
+
+        /** Types the `key`'s name into the Name filter. */
+        async filterByName(...args) {
+            const params = parseDslArgs(args, { key: key() });
+
+            await driver.filterByName(world.keyNamed(params.key).keyName);
+        },
+
+        /** Chooses the `application` in the Application filter. */
+        async filterByApplication(...args) {
+            const params = parseDslArgs(args, { application: application() });
+
+            await driver.filterByApplication(world.applicationNameOf(params.application));
+        },
+
+        /** Picks the `algorithm` in the Algorithm filter, in place of any other. */
+        async filterByAlgorithm(...args) {
+            const params = parseDslArgs(args, { algorithm: algorithm() });
+
+            await driver.filterByAlgorithm(params.algorithm);
+        },
+
+        /** Picks the `expiry`, Expired or Not expired, in the Expiry filter, in place of the other. */
+        async filterByExpiry(...args) {
+            const params = parseDslArgs(args, { expiry: expiry() });
+
+            await driver.filterByExpiry(params.expiry);
+        },
+
+        /**
+         * The list shows the `keys` and no others. Live data has keys a test
+         * didn't make, so it is checked after the filters have narrowed the
+         * list to the test's own.
+         */
+        async checkListsOnly(...args) {
+            const params = parseDslArgs(args, { keys: keys() });
+
+            await driver.listsOnly(params.keys.split(',').map(alias => world.keyNamed(alias.trim())));
         },
 
         /** The `key` is listed with the algorithm it was made with. */
