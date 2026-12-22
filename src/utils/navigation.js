@@ -50,10 +50,12 @@ export function activeViewFor(path) {
  * the ones the stores last loaded, each as `{ list, id, title }`, `list`
  * being the value of the list's link; one names the
  * crumb only once it's this page's, so until the page has loaded it, or for
- * an unknown id, the trail stops at the list. On a `small` screen, the last
- * crumb alone. Empty for a path under no link
+ * an unknown id, the trail stops at the list. `listQueries` holds each list's
+ * last URL query, by the value of its link, so the list's crumb leads back to
+ * it as filtered. On a `small` screen, the last crumb alone. Empty for a path
+ * under no link
  */
-export function crumbsFor(path, named, small) {
+export function crumbsFor(path, named, small, listQueries = {}) {
     const value = activeViewFor(path);
     const section = sections.find(each => each.items.some(item => item.value === value));
     if (!section) {
@@ -63,7 +65,7 @@ export function crumbsFor(path, named, small) {
     const link = section.items.find(item => item.value === value);
     const crumbs = [
         { title: section.label, to: section.items[0].to },
-        path === link.to ? { title: link.title } : { title: link.title, to: link.to },
+        path === link.to ? { title: link.title } : { title: link.title, to: withQuery(link.to, listQueries[link.value]) },
     ];
     const detail = named.find(each => each && each.list === link.value && path === `${link.to}/${each.id}`);
     if (detail) {
@@ -71,4 +73,9 @@ export function crumbsFor(path, named, small) {
     }
 
     return small ? crumbs.slice(-1) : crumbs;
+}
+
+function withQuery(to, query) {
+    const search = new URLSearchParams(Object.entries(query ?? {}).filter(([, value]) => value)).toString();
+    return search ? `${to}?${search}` : to;
 }

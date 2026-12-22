@@ -98,6 +98,25 @@ test.describe('Applications admin page', () => {
         await applicationsAdminPage.checkApplicationIsLeftOut('application: chess');
         await applicationsAdminPage.checkApplicationIsListed('application: game');
     });
+
+    test('keeps the search on the way back by the Applications crumb', async ({
+        applicationsAdminPage, applicationDetailsPage,
+    }) => {
+        await applicationsAdminPage.addApplication('application: game', 'key: first', 'algorithm: RS256');
+        await applicationsAdminPage.checkApplicationIsListed('application: game');
+        await applicationsAdminPage.addApplication('application: chess', 'key: second', 'algorithm: RS256');
+        await applicationsAdminPage.checkApplicationIsListed('application: chess');
+        await applicationsAdminPage.searchFor('application: game');
+        await applicationsAdminPage.checkApplicationIsLeftOut('application: chess');
+
+        await applicationsAdminPage.openDetails('application: game');
+        await applicationDetailsPage.checkShowsApplication('application: game');
+        await applicationDetailsPage.breadcrumbs.goToApplications();
+
+        await applicationsAdminPage.checkSearchIsKept('application: game');
+        await applicationsAdminPage.checkApplicationIsLeftOut('application: chess');
+        await applicationsAdminPage.checkApplicationIsListed('application: game');
+    });
 });
 
 test.describe("An application's keys", () => {

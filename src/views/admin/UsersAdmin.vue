@@ -160,7 +160,7 @@ import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { newPasswordRules } from "@/utils/passwords";
 import {
-  debounce, queryWith, SEARCH_DELAY_MS, searchFromQuery, statusFromQuery, userStatuses,
+  debounce, queryWith, rememberListQuery, SEARCH_DELAY_MS, searchFromQuery, statusFromQuery, userStatuses,
 } from "@/utils/list-filters";
 
 export default {
@@ -341,6 +341,15 @@ export default {
 
   mounted() {
     this.refreshData();
+  },
+
+  // Kept as the filters change, so the crumb back to this list from a page under it keeps them
+  beforeRouteUpdate(to) {
+    rememberListQuery('UsersAdmin', to.query);
+  },
+
+  beforeRouteEnter(to) {
+    rememberListQuery('UsersAdmin', to.query);
   },
 
   // A search still waiting would otherwise change the next page's URL

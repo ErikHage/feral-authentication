@@ -42,6 +42,7 @@ import { FrAppFrame, FrAppShell, FrAppUserMenu, FrBreadcrumbs, FrListItem } from
 import { useApplicationsStore, useAuthenticationStore, useKeysStore } from "@/store";
 import { notify } from "@/store/notifications";
 import { activeViewFor, crumbsFor, sections } from "@/utils/navigation";
+import { listQueries } from "@/utils/list-filters";
 
 export default {
   name: 'App',
@@ -88,7 +89,7 @@ export default {
         application && { list: 'ApplicationsAdmin', id: application.applicationId, title: application.applicationName },
         this.keyDetails && { list: 'KeysAdmin', id: this.keyDetails.keyId, title: this.keyDetails.keyName },
       ];
-      return crumbsFor(this.$route.path, named, this.$vuetify.display.smAndDown);
+      return crumbsFor(this.$route.path, named, this.$vuetify.display.smAndDown, listQueries);
     },
 
     username() {

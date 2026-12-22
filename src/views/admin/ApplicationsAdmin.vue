@@ -78,7 +78,7 @@ import { mapActions, mapState } from "pinia";
 
 import { useApplicationsStore } from "@/store";
 import { defaultAlgorithm, defaultKeyExpiration, futureExpirationRule, nextKeyName } from "@/utils/keys";
-import { debounce, queryWith, SEARCH_DELAY_MS, searchFromQuery } from "@/utils/list-filters";
+import { debounce, queryWith, rememberListQuery, SEARCH_DELAY_MS, searchFromQuery } from "@/utils/list-filters";
 import {
   FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrSegmentedControl,
   FrStack, FrTextField,
@@ -210,6 +210,15 @@ export default {
 
   mounted() {
     this.refreshData();
+  },
+
+  // Kept as the filters change, so the crumb back to this list from a page under it keeps them
+  beforeRouteUpdate(to) {
+    rememberListQuery('ApplicationsAdmin', to.query);
+  },
+
+  beforeRouteEnter(to) {
+    rememberListQuery('ApplicationsAdmin', to.query);
   },
 
   // A search still waiting would otherwise change the next page's URL

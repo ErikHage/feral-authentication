@@ -1,4 +1,13 @@
+import { reactive } from "vue";
+
 // The filters of the Applications and Users pages, kept in the page's URL query
+
+// Each list's last query, by its route's name, for the crumb that leads back to it
+export const listQueries = reactive({});
+
+export function rememberListQuery(view, query) {
+    listQueries[view] = { ...query };
+}
 
 // How long typing pauses before the list is asked for again
 export const SEARCH_DELAY_MS = 300;

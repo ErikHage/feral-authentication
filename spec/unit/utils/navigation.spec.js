@@ -41,33 +41,53 @@ describe('navigation', () => {
             ['/admin/users', [admin, { title: 'Users' }]],
             ['/admin/applications', [admin, { title: 'Applications' }]],
         ])("leads from the section, linked to its first page, to %s's page", (path, crumbs) => {
-            expect(crumbsFor(path, named, false)).toEqual(crumbs);
+            expect(crumbsFor(path, named, false, {})).toEqual(crumbs);
         });
 
         it('leads from Applications, as a link, to the application on its details', () => {
-            expect(crumbsFor('/admin/applications/app-1', named, false))
+            expect(crumbsFor('/admin/applications/app-1', named, false, {}))
+                .toEqual([admin, applications, { title: 'Game' }]);
+        });
+
+        it('leads back to Applications as it was last filtered', () => {
+            expect(crumbsFor('/admin/applications/app-1', named, false, { ApplicationsAdmin: { search: 'ga me' } }))
+                .toEqual([admin, { ...applications, to: '/admin/applications?search=ga+me' }, { title: 'Game' }]);
+        });
+
+        it('leads back to Users, from a user\'s sessions, as it was last filtered', () => {
+            expect(crumbsFor('/admin/users/user-1/sessions', named, false, { UsersAdmin: { search: 'bob', status: 'active' } }))
+                .toEqual([{ ...admin }, { title: 'Users', to: '/admin/users?search=bob&status=active' }]);
+        });
+
+        // The section's crumb is the area, not the list
+        it('leads to the section unfiltered', () => {
+            expect(crumbsFor('/admin/users/user-1/sessions', named, false, { UsersAdmin: { search: 'bob' } })[0]).toEqual(admin);
+        });
+
+        it('leads back to a list with no filters left as the plain list', () => {
+            expect(crumbsFor('/admin/applications/app-1', named, false, { ApplicationsAdmin: {} }))
                 .toEqual([admin, applications, { title: 'Game' }]);
         });
 
         it('leads from Keys, as a link, to the key on its details', () => {
-            expect(crumbsFor('/admin/keys/key-1', named, false)).toEqual([admin, keys, { title: 'signing' }]);
+            expect(crumbsFor('/admin/keys/key-1', named, false, {})).toEqual([admin, keys, { title: 'signing' }]);
         });
 
         it("stops at Applications until the page's application has loaded, or for an unknown id", () => {
-            expect(crumbsFor('/admin/applications/app-1', [undefined, signing], false)).toEqual([admin, applications]);
+            expect(crumbsFor('/admin/applications/app-1', [undefined, signing], false, {})).toEqual([admin, applications]);
         });
 
         it("stops at Keys until the page's key has loaded, or for an unknown id", () => {
-            expect(crumbsFor('/admin/keys/key-1', [game, null], false)).toEqual([admin, keys]);
+            expect(crumbsFor('/admin/keys/key-1', [game, null], false, {})).toEqual([admin, keys]);
         });
 
         it("stops at Applications when the last application selected is another page's", () => {
-            expect(crumbsFor('/admin/applications/app-2', named, false)).toEqual([admin, applications]);
+            expect(crumbsFor('/admin/applications/app-2', named, false, {})).toEqual([admin, applications]);
         });
 
         // A key and an application could share an id; each is found under its own list
         it("doesn't name a key's crumb with an application of the same id", () => {
-            expect(crumbsFor('/admin/keys/app-1', named, false)).toEqual([admin, keys]);
+            expect(crumbsFor('/admin/keys/app-1', named, false, {})).toEqual([admin, keys]);
         });
 
         it.each([
@@ -78,7 +98,7 @@ describe('navigation', () => {
         });
 
         it.each(['/login', '/unknown'])('has none for %s, under no link', path => {
-            expect(crumbsFor(path, named, false)).toEqual([]);
+            expect(crumbsFor(path, named, false, {})).toEqual([]);
         });
     });
 });
