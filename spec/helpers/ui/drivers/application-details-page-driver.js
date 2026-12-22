@@ -316,6 +316,15 @@ export function createApplicationDetailsPageDriver(page) {
             await expectCount(roles.row(name), 1, what);
         },
 
+        // The service's own words: the dialog's pattern check let the name through
+        async saysTheRoleNameIsTooLong(name) {
+            const what = 'adding a role with a 256-character name';
+
+            await expectMessageShown(messageSaying(page,
+                `Couldn't add the role ${name}: name must be at most 255 characters`), what);
+            await expectCount(roles.row(name), 0, what);
+        },
+
         async changeRoleDescription({ name }, description) {
             await editRole(name);
             await roleDialog.getByRole('textbox', { name: 'Description', exact: true }).fill(description);

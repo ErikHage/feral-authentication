@@ -7,6 +7,13 @@ export function httpError(status) {
     });
 }
 
+// A 400 whose body says what was wrong, as the service's error handler sends it
+export function refused(message) {
+    return Object.assign(httpError(400), {
+        response: { status: 400, data: { errors: [{ message }] } },
+    });
+}
+
 // The service's answer once a caller is past a rate limit, saying in
 // Retry-After how many seconds until it may try again
 export function tooManyRequests(retryAfter) {

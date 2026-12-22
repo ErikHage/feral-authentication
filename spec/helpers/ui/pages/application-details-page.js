@@ -5,6 +5,9 @@ import {
 } from '../params';
 import { shellComponents } from './routed-page';
 
+// Never saved, so it needs no cleanup; the prefix still marks it as the suite's if it were
+const OVERLONG_ROLE_NAME = 'ui_overlong_'.padEnd(256, 'x');
+
 /**
  * An application's details page, in words. It's reached from the
  * applications page, through `applicationsAdminPage.openDetails`. The role
@@ -199,6 +202,23 @@ export function createApplicationDetailsPage(world, driver) {
             const params = parseDslArgs(args, { role: role() });
 
             await driver.addRole(world.roleNamed(params.role));
+        },
+
+        /**
+         * Tries to add a role whose name has one character more than the service's 255. The
+         * dialog checks only the name's pattern, so the service is what refuses it. No parameters.
+         */
+        async addRoleWithOverlongName(...args) {
+            parseDslArgs(args, {});
+
+            await driver.addRole({ name: OVERLONG_ROLE_NAME, description: 'A role with a name too long to keep' });
+        },
+
+        /** After `addRoleWithOverlongName`: the message gives the service's reason. No parameters. */
+        async checkOverlongRoleNameIsRejected(...args) {
+            parseDslArgs(args, {});
+
+            await driver.saysTheRoleNameIsTooLong(OVERLONG_ROLE_NAME);
         },
 
         /** Opens the Add Role dialog, and leaves it empty. No parameters. */

@@ -50,6 +50,12 @@ test.describe("An application's roles", () => {
             await applicationDetailsPage.checkDuplicateRoleIsRejected('role: player');
         });
 
+        test("says why the service refused a role, in the service's words", async ({ applicationDetailsPage }) => {
+            await applicationDetailsPage.addRoleWithOverlongName();
+
+            await applicationDetailsPage.checkOverlongRoleNameIsRejected();
+        });
+
         test('keeps Save disabled until the form is filled', async ({ applicationDetailsPage }) => {
             await applicationDetailsPage.startAddingRole();
 
