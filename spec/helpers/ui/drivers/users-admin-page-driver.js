@@ -36,7 +36,7 @@ export function createUsersAdminPageDriver(page) {
         ...createRoutedPageDriver(page, {
             name: 'the users admin page',
             path: 'admin/users',
-            marker: main => main.getByText('Manage Users', { exact: true }),
+            marker: main => main.getByRole('textbox', { name: 'Search users', exact: true }),
         }),
 
         /** Goes to `/admin`, which has no page of its own. */

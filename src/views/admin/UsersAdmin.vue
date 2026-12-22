@@ -3,7 +3,6 @@
     <LoadErrors :messages="[shownUsersLoadError]"/>
     <fr-card padding="none">
       <fr-data-table
-          title="Manage Users"
           :columns="columns"
           :items="shownUsers"
           item-value="userId"
@@ -11,17 +10,18 @@
           :empty-text="search || status ? 'No user matches' : undefined"
       >
         <template #top>
-          <fr-inline wrap>
+          <fr-inline wrap align="end" class="filters">
             <fr-text-field
                 :model-value="searchText"
+                class="search"
                 label="Search users"
-                size="small"
                 clearable
                 @update:model-value="typeSearch"
             />
             <fr-chip-group
                 :model-value="status"
                 aria-label="Status"
+                class="chips"
                 :options="userStatuses"
                 option-label="label"
                 option-value="value"
@@ -351,4 +351,18 @@ export default {
 </script>
 
 <style scoped>
+/* The header bar has no title, so the filters take its width, the search the most of it */
+.filters {
+  flex: 1 1 auto;
+}
+
+.search {
+  flex: 0 1 32rem;
+  min-width: 16rem;
+}
+
+/* Level with the field's middle, not the label's */
+.chips {
+  margin-bottom: 4px;
+}
 </style>
