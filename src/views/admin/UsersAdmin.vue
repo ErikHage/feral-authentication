@@ -1,14 +1,36 @@
 <template>
   <fr-page>
-    <LoadErrors :messages="[usersLoadError]"/>
+    <LoadErrors :messages="[shownUsersLoadError]"/>
     <fr-card padding="none">
       <fr-data-table
           title="Manage Users"
           :columns="columns"
-          :items="users"
+          :items="shownUsers"
           item-value="userId"
-          :loading="loading"
+          :loading="shownUsersLoading"
+          :empty-text="search || status ? 'No user matches' : undefined"
       >
+        <template #top>
+          <fr-inline wrap>
+            <fr-text-field
+                :model-value="searchText"
+                label="Search users"
+                size="small"
+                clearable
+                @update:model-value="typeSearch"
+            />
+            <fr-chip-group
+                :model-value="status"
+                aria-label="Status"
+                :options="userStatuses"
+                option-label="label"
+                option-value="value"
+                clearable
+                emphasize-selected
+                @update:model-value="setStatus"
+            />
+          </fr-inline>
+        </template>
         <template #actions>
           <fr-btn @click="openDialog()">Add</fr-btn>
           <fr-btn @click="refreshData()">Refresh</fr-btn>
@@ -131,23 +153,29 @@
 import { mapActions, mapState } from "pinia";
 import { useUsersStore } from "@/store";
 import {
-  FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrText,
-  FrTextField, FrTooltip, formatDateTime,
+  FrBtn, FrCard, FrChipGroup, FrDataTable, FrDialog, FrForm, FrIconBtn, FrInline, FrPage, FrStack, FrTable,
+  FrText, FrTextField, FrTooltip, formatDateTime,
 } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { newPasswordRules } from "@/utils/passwords";
+import {
+  debounce, queryWith, SEARCH_DELAY_MS, searchFromQuery, statusFromQuery, userStatuses,
+} from "@/utils/list-filters";
 
 export default {
   name: "UsersAdmin",
 
   components: {
-    DetailValue, LoadErrors, FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage,
-    FrStack, FrTable, FrText, FrTextField, FrTooltip,
+    DetailValue, LoadErrors, FrBtn, FrCard, FrChipGroup, FrDataTable, FrDialog, FrForm, FrIconBtn,
+    FrInline, FrPage, FrStack, FrTable, FrText, FrTextField, FrTooltip,
   },
 
   data() {
     return {
+      userStatuses,
+      // What the search field shows: the URL catches up once typing pauses
+      searchText: searchFromQuery(this.$route.query),
       dialog: false,
       deleteDialog: false,
       userToDelete: null,
@@ -180,15 +208,33 @@ export default {
 
   computed: {
     ...mapState(useUsersStore, [
-        'users', 'loading', 'usersLoadError',
+        'shownUsers', 'shownUsersLoading', 'shownUsersLoadError',
     ]),
+
+    search() {
+      return searchFromQuery(this.$route.query);
+    },
+
+    status() {
+      return statusFromQuery(this.$route.query);
+    },
+
+    filters() {
+      return { search: this.search, status: this.status };
+    },
+  },
+
+  watch: {
+    filters() {
+      this.refreshData();
+    },
   },
 
   methods: {
     formatDateTime,
 
     ...mapActions(useUsersStore, [
-      'fetchUsers',
+      'fetchShownUsers',
       'addUser',
       'updateUser',
       'deleteUser',
@@ -197,7 +243,17 @@ export default {
     ]),
 
     refreshData() {
-      this.fetchUsers();
+      return this.fetchShownUsers(this.filters);
+    },
+    // Clearing the field gives null
+    typeSearch(text) {
+      this.searchText = text ?? '';
+      this.applySearch();
+    },
+    // At once: a click is not a keystroke, so there is nothing to wait for.
+    // Replaces the URL rather than adding to its history, so Back leaves the page
+    setStatus(status) {
+      this.$router.replace({ query: queryWith(this.$route.query, { status }) });
     },
     async openDialog(user) {
       if (user) {
@@ -241,12 +297,12 @@ export default {
     async suspendUserById(userId) {
       await this.suspendUser(userId);
       this.closeSuspendDialog();
-      await this.fetchUsers();
+      await this.refreshData();
     },
     // Harmless, so it needs no dialog
     async reinstateUserById(userId) {
       await this.reinstateUser(userId);
-      await this.fetchUsers();
+      await this.refreshData();
     },
     resetForm() {
       this.form = {
@@ -267,18 +323,29 @@ export default {
           await this.addUser(this.form);
         }
         this.closeDialog();
-        await this.fetchUsers();
+        await this.refreshData();
       }
     },
     async deleteUserById(userId) {
       await this.deleteUser(userId);
       this.closeDeleteDialog();
-      await this.fetchUsers();
+      await this.refreshData();
     },
+  },
+
+  created() {
+    this.applySearch = debounce(() => {
+      this.$router.replace({ query: queryWith(this.$route.query, { search: this.searchText }) });
+    }, SEARCH_DELAY_MS);
   },
 
   mounted() {
     this.refreshData();
+  },
+
+  // A search still waiting would otherwise change the next page's URL
+  beforeUnmount() {
+    this.applySearch.cancel();
   },
 }
 </script>

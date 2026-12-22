@@ -64,6 +64,58 @@ export function createUsersAdminPage(world, driver) {
             await driver.listsUser(world.userNamed(params.user));
         },
 
+        /** Types the `user`'s username into the search field. */
+        async searchFor(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.searchFor(world.userNamed(params.user).username);
+        },
+
+        /** Types a search no user matches. No parameters. */
+        async searchForNoOne(...args) {
+            parseDslArgs(args, {});
+
+            await driver.searchForNoOne();
+        },
+
+        /** Picks the `status` chip: `Active` or `Suspended`. */
+        async showOnly(...args) {
+            const params = parseDslArgs(args, { status: required().allowedValues('Active', 'Suspended') });
+
+            await driver.showOnly(params.status);
+        },
+
+        /** Goes back in the browser's history. No parameters. */
+        async goBack(...args) {
+            parseDslArgs(args, {});
+
+            await driver.goBack();
+        },
+
+        /** The table says no user matches. No parameters. */
+        async checkNoUserMatches(...args) {
+            parseDslArgs(args, {});
+
+            await driver.showsNoUserMatches();
+        },
+
+        /** After a filter: the `user`, listed before it, is left out. */
+        async checkUserIsLeftOut(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.leavesOutUser(world.userNamed(params.user).username);
+        },
+
+        /** The search still holds the `user`'s username, and the `status` chip is still picked. */
+        async checkFiltersAreKept(...args) {
+            const params = parseDslArgs(args, {
+                user: user(),
+                status: required().allowedValues('Active', 'Suspended'),
+            });
+
+            await driver.keepsTheFilters(world.userNamed(params.user).username, params.status);
+        },
+
         /** Changes the `user`'s `firstName` through the Edit dialog. */
         async renameUser(...args) {
             const params = parseDslArgs(args, { user: user(), firstName: required() });

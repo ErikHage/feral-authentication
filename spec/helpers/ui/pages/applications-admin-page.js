@@ -69,6 +69,48 @@ export function createApplicationsAdminPage(world, driver) {
             await driver.listsNewApplication(world.applicationNamed(params.application));
         },
 
+        /** Types the `application`'s name into the search field. */
+        async searchFor(...args) {
+            const params = parseDslArgs(args, { application: application() });
+
+            await driver.searchFor(world.applicationNamed(params.application).applicationName);
+        },
+
+        /** Types a search no application matches. No parameters. */
+        async searchForNothing(...args) {
+            parseDslArgs(args, {});
+
+            await driver.searchForNothing();
+        },
+
+        /** Goes back in the browser's history. No parameters. */
+        async goBack(...args) {
+            parseDslArgs(args, {});
+
+            await driver.goBack();
+        },
+
+        /** The table says no application matches. No parameters. */
+        async checkNoApplicationMatches(...args) {
+            parseDslArgs(args, {});
+
+            await driver.showsNoApplicationMatches();
+        },
+
+        /** After a search: the `application`, listed before it, is left out. */
+        async checkApplicationIsLeftOut(...args) {
+            const params = parseDslArgs(args, { application: application() });
+
+            await driver.leavesOutApplication(world.applicationNamed(params.application).applicationName);
+        },
+
+        /** The search still holds the `application`'s name. */
+        async checkSearchIsKept(...args) {
+            const params = parseDslArgs(args, { application: application() });
+
+            await driver.keepsTheSearch(world.applicationNamed(params.application).applicationName);
+        },
+
         /** Opens the `application`'s details page: one the test added, or an existing one by name. */
         async openDetails(...args) {
             const params = parseDslArgs(args, { application: application() });

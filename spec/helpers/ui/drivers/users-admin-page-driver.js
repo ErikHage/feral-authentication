@@ -2,6 +2,7 @@ import {
     expectCount, expectDisabled, expectMessageShown, expectText, expectValue, expectVisible,
 } from './assertions';
 import { createDataTable } from './data-table';
+import { createListFilters } from './list-filters';
 import { messageSaying } from './messages';
 import { createRoutedPageDriver } from './routed-page-driver';
 import { openPath } from './urls';
@@ -15,6 +16,7 @@ export function createUsersAdminPageDriver(page) {
     const main = page.getByRole('main');
     const addButton = main.getByRole('button', { name: 'Add', exact: true });
     const table = createDataTable(page);
+    const filters = createListFilters(page, { path: 'admin/users', searchLabel: 'Search users', noMatch: 'No user matches' });
 
     // Dialogs open outside main
     const userDialog = page.getByRole('dialog').filter({ hasText: /Add User|Edit User/ });
@@ -124,6 +126,39 @@ export function createUsersAdminPageDriver(page) {
 
         async listsUserAsReinstated(user) {
             await listsUserWithSuspension(user, false, 'User reinstated.', `reinstating the user ${user.username}`);
+        },
+
+        async searchFor(username) {
+            await filters.search(username);
+        },
+
+        // Matches nobody: the suite's users are named after their test, not this
+        async searchForNoOne() {
+            await filters.search('no user has this name');
+        },
+
+        async showOnly(status) {
+            await filters.pickStatus(status);
+        },
+
+        async goBack() {
+            await filters.goBack();
+        },
+
+        async showsNoUserMatches() {
+            await filters.showsNoMatch('searching for a user no one is called');
+        },
+
+        /** The row was listed before the filter, so waiting for it to go is safe. */
+        async leavesOutUser(username) {
+            await expectCount(table.row(username), 0, `filtering out the user ${username}`);
+        },
+
+        async keepsTheFilters(username, status) {
+            const what = `coming back to the users filtered by ${username}`;
+
+            await filters.searchIsKept(username, what);
+            await filters.statusIsPicked(status, what);
         },
 
         /** After `deleteUser`: the row was there, so waiting for it to go is safe. */

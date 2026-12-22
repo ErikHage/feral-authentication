@@ -1,5 +1,6 @@
-import { expectDisabled, expectPressed, expectText, expectValue } from './assertions';
+import { expectCount, expectDisabled, expectPressed, expectText, expectValue } from './assertions';
 import { createDataTable } from './data-table';
+import { createListFilters } from './list-filters';
 import { createRoutedPageDriver } from './routed-page-driver';
 import { localDateYearsOn } from './times';
 
@@ -10,6 +11,9 @@ export function createApplicationsAdminPageDriver(page) {
     const main = page.getByRole('main');
     const addButton = main.getByRole('button', { name: 'Add', exact: true });
     const table = createDataTable(page);
+    const filters = createListFilters(page, {
+        path: 'admin/applications', searchLabel: 'Search applications', noMatch: 'No application matches',
+    });
 
     // Dialogs open outside main
     const dialog = page.getByRole('dialog').filter({ hasText: 'Add Application' });
@@ -73,6 +77,32 @@ export function createApplicationsAdminPageDriver(page) {
 
             await table.showRow(applicationName, what);
             await expectText(table.detailsIn(applicationName), [applicationName, applicationUrl, uuid, ''], what);
+        },
+
+        async searchFor(applicationName) {
+            await filters.search(applicationName);
+        },
+
+        // Matches nothing: the suite's applications are named after their test, not this
+        async searchForNothing() {
+            await filters.search('no application has this name');
+        },
+
+        async goBack() {
+            await filters.goBack();
+        },
+
+        async showsNoApplicationMatches() {
+            await filters.showsNoMatch('searching for an application nothing is called');
+        },
+
+        /** The row was listed before the search, so waiting for it to go is safe. */
+        async leavesOutApplication(applicationName) {
+            await expectCount(table.row(applicationName), 0, `filtering out the application ${applicationName}`);
+        },
+
+        async keepsTheSearch(applicationName) {
+            await filters.searchIsKept(applicationName, `coming back to the applications searched for ${applicationName}`);
         },
 
         async openDetails(applicationName) {

@@ -61,6 +61,43 @@ test.describe('Applications admin page', () => {
 
         await applicationsAdminPage.checkOffersFirstKey('name: game');
     });
+
+    test('searches the applications by name', async ({ applicationsAdminPage }) => {
+        await applicationsAdminPage.addApplication('application: game', 'key: first', 'algorithm: RS256');
+        await applicationsAdminPage.checkApplicationIsListed('application: game');
+        await applicationsAdminPage.addApplication('application: chess', 'key: second', 'algorithm: RS256');
+        await applicationsAdminPage.checkApplicationIsListed('application: chess');
+
+        await applicationsAdminPage.searchFor('application: game');
+
+        await applicationsAdminPage.checkApplicationIsLeftOut('application: chess');
+        await applicationsAdminPage.checkApplicationIsListed('application: game');
+    });
+
+    test('says when no application matches the search', async ({ applicationsAdminPage }) => {
+        await applicationsAdminPage.searchForNothing();
+
+        await applicationsAdminPage.checkNoApplicationMatches();
+    });
+
+    test('keeps the search on a trip to an application\'s details and back', async ({
+        applicationsAdminPage, applicationDetailsPage,
+    }) => {
+        await applicationsAdminPage.addApplication('application: game', 'key: first', 'algorithm: RS256');
+        await applicationsAdminPage.checkApplicationIsListed('application: game');
+        await applicationsAdminPage.addApplication('application: chess', 'key: second', 'algorithm: RS256');
+        await applicationsAdminPage.checkApplicationIsListed('application: chess');
+        await applicationsAdminPage.searchFor('application: game');
+        await applicationsAdminPage.checkApplicationIsLeftOut('application: chess');
+
+        await applicationsAdminPage.openDetails('application: game');
+        await applicationDetailsPage.checkShowsApplication('application: game');
+        await applicationsAdminPage.goBack();
+
+        await applicationsAdminPage.checkSearchIsKept('application: game');
+        await applicationsAdminPage.checkApplicationIsLeftOut('application: chess');
+        await applicationsAdminPage.checkApplicationIsListed('application: game');
+    });
 });
 
 test.describe("An application's keys", () => {
@@ -208,4 +245,5 @@ test.describe("An application's keys", () => {
             await keyDetailsPage.checkShowsKey('key: first');
         });
     });
+
 });

@@ -1,14 +1,24 @@
 <template>
   <fr-page>
-    <LoadErrors :messages="[applicationsLoadError]"/>
+    <LoadErrors :messages="[shownApplicationsLoadError]"/>
     <fr-card padding="none">
       <fr-data-table
           title="Manage Applications"
           :columns="columns"
-          :items="applications"
+          :items="shownApplications"
           item-value="applicationId"
-          :loading="loading"
+          :loading="shownApplicationsLoading"
+          :empty-text="search ? 'No application matches' : undefined"
       >
+        <template #top>
+          <fr-text-field
+              :model-value="searchText"
+              label="Search applications"
+              size="small"
+              clearable
+              @update:model-value="typeSearch"
+          />
+        </template>
         <template #actions>
           <fr-btn @click="openDialog()">Add</fr-btn>
           <fr-btn @click="refreshData()">Refresh</fr-btn>
@@ -68,6 +78,7 @@ import { mapActions, mapState } from "pinia";
 
 import { useApplicationsStore } from "@/store";
 import { defaultAlgorithm, defaultKeyExpiration, futureExpirationRule, nextKeyName } from "@/utils/keys";
+import { debounce, queryWith, SEARCH_DELAY_MS, searchFromQuery } from "@/utils/list-filters";
 import {
   FrBtn, FrCard, FrDataTable, FrDialog, FrForm, FrIconBtn, FrPage, FrSegmentedControl,
   FrStack, FrTextField,
@@ -96,6 +107,8 @@ export default {
   data() {
     return {
       dialog: false,
+      // What the search field shows: the URL catches up once typing pauses
+      searchText: searchFromQuery(this.$route.query),
       // Vuetify's: null until every field has been checked, then true or false
       formValid: null,
       form: newForm(),
@@ -114,8 +127,12 @@ export default {
 
   computed: {
     ...mapState(useApplicationsStore, [
-      'applications', 'loading', 'applicationsLoadError',
+      'shownApplications', 'shownApplicationsLoading', 'shownApplicationsLoadError',
     ]),
+
+    search() {
+      return searchFromQuery(this.$route.query);
+    },
 
     keyName: {
       get() {
@@ -127,16 +144,28 @@ export default {
     },
   },
 
+  watch: {
+    search() {
+      this.refreshData();
+    },
+  },
+
   methods: {
     futureExpirationRule,
 
     ...mapActions(useApplicationsStore, [
-      'fetchApplications',
+      'fetchShownApplications',
       'createApplication',
     ]),
 
     async refreshData() {
-      await this.fetchApplications();
+      await this.fetchShownApplications({ search: this.search });
+    },
+
+    // Clearing the field gives null
+    typeSearch(text) {
+      this.searchText = text ?? '';
+      this.applySearch();
     },
 
     resetForm() {
@@ -172,8 +201,20 @@ export default {
     }
   },
 
+  created() {
+    // Replaces the URL rather than adding to its history, so Back leaves the page
+    this.applySearch = debounce(() => {
+      this.$router.replace({ query: queryWith(this.$route.query, { search: this.searchText }) });
+    }, SEARCH_DELAY_MS);
+  },
+
   mounted() {
     this.refreshData();
+  },
+
+  // A search still waiting would otherwise change the next page's URL
+  beforeUnmount() {
+    this.applySearch.cancel();
   },
 }
 </script>

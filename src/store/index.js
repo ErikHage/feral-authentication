@@ -291,6 +291,27 @@ export const useUsersStore = defineStore('user', {
             }
             this.loading = false;
         },
+        // The Users page's list, apart from `users`, which the pickers elsewhere need whole.
+        // While the filters change, only the latest request's list is shown
+        async fetchShownUsers(filters) {
+            const request = ++this.shownUsersRequests;
+            try {
+                this.shownUsersLoading = true;
+                this.shownUsersLoadError = null;
+                const users = await usersApi.fetchUsers(storageUtils.tryToLoadTokenFromStorage(), filters);
+                if (request !== this.shownUsersRequests) {
+                    return;
+                }
+                this.shownUsers = users;
+            } catch (err) {
+                if (request !== this.shownUsersRequests) {
+                    return;
+                }
+                console.log(err);
+                this.shownUsersLoadError = failureMessage(err, "Couldn't load the users");
+            }
+            this.shownUsersLoading = false;
+        },
         async addUser(user) {
             try {
                 await usersApi.addUser(storageUtils.tryToLoadTokenFromStorage(), user);
@@ -409,6 +430,10 @@ export const useUsersStore = defineStore('user', {
     state: () => {
         return {
             users: [],
+            shownUsers: [],
+            shownUsersLoading: false,
+            shownUsersLoadError: null,
+            shownUsersRequests: 0,
             selectedUser: null,
             currentUser: null,
             loading: false,
@@ -737,6 +762,27 @@ export const useApplicationsStore = defineStore('application', {
             }
             this.loading = false;
         },
+        // The Applications page's list, apart from `applications`, which other pages need whole.
+        // While the search changes, only the latest request's list is shown
+        async fetchShownApplications(filters) {
+            const request = ++this.shownApplicationsRequests;
+            try {
+                this.shownApplicationsLoading = true;
+                this.shownApplicationsLoadError = null;
+                const applications = await applicationsApi.fetchApplications(storageUtils.tryToLoadTokenFromStorage(), filters);
+                if (request !== this.shownApplicationsRequests) {
+                    return;
+                }
+                this.shownApplications = applications;
+            } catch (err) {
+                if (request !== this.shownApplicationsRequests) {
+                    return;
+                }
+                console.log(err);
+                this.shownApplicationsLoadError = failureMessage(err, "Couldn't load the applications");
+            }
+            this.shownApplicationsLoading = false;
+        },
         async selectApplication(applicationId) {
             console.log(this.applications);
             const applicationDetails = this.applications.find(
@@ -798,6 +844,10 @@ export const useApplicationsStore = defineStore('application', {
     state: () => {
         return {
             applications: [],
+            shownApplications: [],
+            shownApplicationsLoading: false,
+            shownApplicationsLoadError: null,
+            shownApplicationsRequests: 0,
             userAllowedApplications: [],
             selectedApplication: null,
             loading: false,

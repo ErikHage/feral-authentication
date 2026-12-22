@@ -1,6 +1,7 @@
 import axios from "axios";
 
 import { feralAuthenticationServiceUrl } from "@/utils/constants";
+import { sentFilters } from "@/utils/list-filters";
 
 // The fields the UI shows, as it shows them
 function toUser(user) {
@@ -16,11 +17,13 @@ function toUser(user) {
     };
 }
 
-async function fetchUsers(token) {
+// Every user, or with filters only those they match. Filters left empty aren't sent
+async function fetchUsers(token, filters = {}) {
     const response = await axios.get(`${feralAuthenticationServiceUrl.v0}/users`, {
         headers: {
             'x-feral-auth-token': token,
         },
+        params: sentFilters(filters),
     });
 
     return response.data.map(toUser);

@@ -2,12 +2,15 @@ import axios from "axios";
 
 import { feralAuthenticationServiceUrl } from "@/utils/constants";
 import { toUtc } from "@/utils/dates";
+import { sentFilters } from "@/utils/list-filters";
 
-async function fetchApplications(token) {
+// Every application, or with a search only those it matches. An empty search isn't sent
+async function fetchApplications(token, filters = {}) {
     const response = await axios.get(`${feralAuthenticationServiceUrl.v0}/applications`, {
         headers: {
             'x-feral-auth-token': token,
         },
+        params: sentFilters(filters),
     });
 
     return response.data;
