@@ -1,7 +1,9 @@
 #!/bin/bash
 # Stops the processes started by ./start-feral-authentication.sh
 
-runDir=$(cd "$(dirname "$0")" && pwd)/.run
+appDir=$(cd "$(dirname "$0")" && pwd)
+runDir=$appDir/.run
+serviceDir=${FERAL_AUTH_SERVICE_DIR:-$appDir/../feral-authentication-service}
 servicePort=${FERAL_AUTH_SERVICE_PORT:-8003}
 appPort=5173
 
@@ -35,6 +37,33 @@ stopWindowsTreeOnPort() {
   '
 }
 
+# Git Bash: the service's nodemon, found by its folder. It holds no port of its
+# own, so a stop by port misses it whenever the service isn't listening: while
+# it rebuilds, or after a failed build, when it waits for the next change. Ends
+# the tree from the npm that started it. Exits 1 if there was none
+stopWindowsWatcher() {
+  STOP_DIR=$(cygpath -w "$1") powershell.exe -NoProfile -NonInteractive -Command '
+    # No backslash before a double quote: Windows reads that as an escaped quote
+    $dir = [IO.Path]::GetFullPath($env:STOP_DIR).TrimEnd([char]92).ToLower()
+    $byId = @{}
+    Get-CimInstance Win32_Process | ForEach-Object { $byId[[int]$_.ProcessId] = $_ }
+    $watchers = $byId.Values | Where-Object {
+      $_.CommandLine -and $_.CommandLine.ToLower().Contains("$dir\node_modules") -and $_.CommandLine -match "nodemon"
+    }
+    if (-not $watchers) { exit 1 }
+    foreach ($watcher in $watchers) {
+      $top = $watcher
+      while ($true) {
+        $parent = $byId[[int]$top.ParentProcessId]
+        if (-not $parent -or $parent.CommandLine -notmatch "npm|nodemon") { break }
+        $top = $parent
+      }
+      taskkill /PID $top.ProcessId /T /F 2>&1 | Out-Null
+    }
+    exit 0
+  '
+}
+
 stopProcess() {
   local name=$1
   local port=$2
@@ -61,3 +90,7 @@ stopProcess() {
 
 stopProcess feral-authentication-app "$appPort"
 stopProcess feral-authentication-service "$servicePort"
+
+if [ -f /proc/self/winpid ] && [ -d "$serviceDir" ] && stopWindowsWatcher "$serviceDir"; then
+  echo "Stopped the service's nodemon, which had no service listening"
+fi
