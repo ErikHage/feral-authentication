@@ -6,6 +6,7 @@ import { dialogTitled, findDialog } from '../../../helpers/dialogs';
 import { rowWith, tableHeaders, tableRows } from '../../../helpers/tables';
 import ApplicationsAdmin from '@/views/admin/ApplicationsAdmin.vue';
 import { useApplicationsStore } from '@/store';
+import { SEARCH_DELAY_MS } from '@/utils/list-filters';
 
 const feral = {
     applicationId: 'app-1', applicationName: 'Feral', applicationUrl: 'https://feral.test',
@@ -16,16 +17,16 @@ const harvest = {
     keyPairId: 'key-1', previousKeyPairId: null,
 };
 
-async function mountPage({ state = {} } = {}) {
-    const router = { push: vi.fn() };
+async function mountPage({ state = {}, query = {} } = {}) {
+    const router = { push: vi.fn(), replace: vi.fn() };
     const pinia = createTestingPinia({
         initialState: {
-            application: { applications: [feral, harvest], ...state },
+            application: { shownApplications: [feral, harvest], ...state },
         },
     });
     const wrapper = mountWithPlugins(ApplicationsAdmin, {
         attachTo: document.body,
-        global: { plugins: [pinia], mocks: { $router: router } },
+        global: { plugins: [pinia], mocks: { $router: router, $route: { query } } },
     });
     await flushPromises();
 
@@ -58,7 +59,7 @@ describe('ApplicationsAdmin', () => {
     it('loads the applications', async () => {
         const { applicationsStore } = await mountPage();
 
-        expect(applicationsStore.fetchApplications).toHaveBeenCalledTimes(1);
+        expect(applicationsStore.fetchShownApplications).toHaveBeenCalledTimes(1);
     });
 
     it('lists the applications', async () => {
@@ -80,17 +81,45 @@ describe('ApplicationsAdmin', () => {
         expect(router.push).toHaveBeenCalledWith('/admin/applications/app-2');
     });
 
+    describe('searching', () => {
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        it("loads the applications the URL's search matches, and shows it", async () => {
+            const { wrapper, applicationsStore } = await mountPage({ query: { search: 'harv' } });
+
+            expect(applicationsStore.fetchShownApplications).toHaveBeenCalledWith({ search: 'harv' });
+            expect(inputLabelled(wrapper, 'Search applications').element.value).toBe('harv');
+        });
+
+        // Replaced, not pushed, so Back leaves the page rather than undoing a keystroke
+        it('replaces the URL with the search once typing pauses', async () => {
+            const { wrapper, router } = await mountPage({ query: { other: 'kept' } });
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+            await inputLabelled(wrapper, 'Search applications').setValue('har');
+            await inputLabelled(wrapper, 'Search applications').setValue('harv');
+            vi.advanceTimersByTime(SEARCH_DELAY_MS - 1);
+            expect(router.replace).not.toHaveBeenCalled();
+
+            vi.advanceTimersByTime(1);
+            expect(router.replace).toHaveBeenCalledTimes(1);
+            expect(router.replace).toHaveBeenCalledWith({ query: { other: 'kept', search: 'harv' } });
+        });
+    });
+
     it('reloads when Refresh is pressed', async () => {
         const { wrapper, applicationsStore } = await mountPage();
 
         await click(buttonLabelled(wrapper, 'Refresh'));
 
-        expect(applicationsStore.fetchApplications).toHaveBeenCalledTimes(2);
+        expect(applicationsStore.fetchShownApplications).toHaveBeenCalledTimes(2);
     });
 
     it("shows why the applications couldn't be loaded", async () => {
         const { wrapper } = await mountPage({
-            state: { applicationsLoadError: "Couldn't load the applications: the service failed (500)" },
+            state: { shownApplicationsLoadError: "Couldn't load the applications: the service failed (500)" },
         });
 
         expect(wrapper.findComponent({ name: 'FrAlert' }).text()).toContain("Couldn't load the applications: the service failed (500)");
@@ -136,7 +165,7 @@ describe('ApplicationsAdmin', () => {
                 applicationName: 'Recipes', applicationUrl: 'https://recipes.test', redirectUri: '',
                 keyName: 'Recipes 1', algorithm: 'EdDSA', expiration: '2028-12-21T10:30',
             });
-            expect(applicationsStore.fetchApplications).toHaveBeenCalledTimes(2);
+            expect(applicationsStore.fetchShownApplications).toHaveBeenCalledTimes(2);
             expect(findDialog('Add Application')).toBeUndefined();
         });
 

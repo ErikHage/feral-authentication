@@ -54,12 +54,67 @@ describe('useUsersStore', () => {
     it('starts with no users, none selected or current, and no load error', () => {
         expect(store.$state).toEqual({
             users: [],
+            shownUsers: [],
+            shownUsersLoading: false,
+            shownUsersLoadError: null,
+            shownUsersRequests: 0,
             selectedUser: null,
             currentUser: null,
             loading: false,
             usersLoadError: null,
             selectedUserLoadError: null,
             currentUserLoadError: null,
+        });
+    });
+
+    describe('fetchShownUsers', () => {
+        it('loads the users the filters match, with the stored token', async () => {
+            usersApi.fetchUsers.mockResolvedValue([alice]);
+
+            await store.fetchShownUsers({ search: 'al', status: null });
+
+            expect(usersApi.fetchUsers).toHaveBeenCalledWith('a-token', { search: 'al', status: null });
+            expect(store.shownUsers).toEqual([alice]);
+            expect(store.shownUsersLoading).toBe(false);
+        });
+
+        it('says why the users could not be loaded', async () => {
+            usersApi.fetchUsers.mockRejectedValue(httpError(500));
+
+            await store.fetchShownUsers({});
+
+            expect(store.shownUsersLoadError).toContain("Couldn't load the users");
+            expect(store.shownUsersLoading).toBe(false);
+        });
+
+        // Typing sends a request per pause, and they can come back out of order
+        it('keeps the answer to the last request, whichever comes back first', async () => {
+            let answerFirst;
+            usersApi.fetchUsers
+                .mockReturnValueOnce(new Promise(resolve => { answerFirst = resolve; }))
+                .mockResolvedValueOnce([bob]);
+
+            const first = store.fetchShownUsers({ search: 'a' });
+            await store.fetchShownUsers({ search: 'b' });
+            answerFirst([alice]);
+            await first;
+
+            expect(store.shownUsers).toEqual([bob]);
+        });
+
+        it('ignores a failure of a request that a later one replaced', async () => {
+            let failFirst;
+            usersApi.fetchUsers
+                .mockReturnValueOnce(new Promise((_, reject) => { failFirst = reject; }))
+                .mockResolvedValueOnce([bob]);
+
+            const first = store.fetchShownUsers({ search: 'a' });
+            await store.fetchShownUsers({ search: 'b' });
+            failFirst(httpError(500));
+            await first;
+
+            expect(store.shownUsersLoadError).toBeNull();
+            expect(store.shownUsers).toEqual([bob]);
         });
     });
 

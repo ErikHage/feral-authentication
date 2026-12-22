@@ -16,8 +16,16 @@ describe('applicationsApi', () => {
 
         const applications = await applicationsApi.fetchApplications('a-token');
 
-        expect(axios.get).toHaveBeenCalledWith(`${baseUrl}/applications`, auth);
+        expect(axios.get).toHaveBeenCalledWith(`${baseUrl}/applications`, { ...auth, params: {} });
         expect(applications).toEqual([{ applicationId: 'app-1' }]);
+    });
+
+    it('sends the search as the service takes it, trimmed', async () => {
+        axios.get.mockResolvedValue({ data: [] });
+
+        await applicationsApi.fetchApplications('a-token', { search: ' game ' });
+
+        expect(axios.get).toHaveBeenCalledWith(`${baseUrl}/applications`, { ...auth, params: { search: 'game' } });
     });
 
     // vitest.config.js runs every spec in America/New_York, so 10:00 in December is 15:00Z

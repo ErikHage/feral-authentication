@@ -33,7 +33,7 @@ describe('usersApi', () => {
 
             const users = await usersApi.fetchUsers('a-token');
 
-            expect(axios.get).toHaveBeenCalledWith(`${baseUrl}/users`, auth);
+            expect(axios.get).toHaveBeenCalledWith(`${baseUrl}/users`, { ...auth, params: {} });
             expect(users).toEqual([{
                 userId: 'user-1',
                 firstName: 'Alice',
@@ -59,6 +59,14 @@ describe('usersApi', () => {
             const [user] = await usersApi.fetchUsers('a-token');
 
             expect(user.isSuspended).toBe('Y');
+        });
+
+        it('sends the search and status, leaving out what filters nothing', async () => {
+            axios.get.mockResolvedValue({ data: [] });
+
+            await usersApi.fetchUsers('a-token', { search: '  ', status: 'suspended' });
+
+            expect(axios.get).toHaveBeenCalledWith(`${baseUrl}/users`, { ...auth, params: { status: 'suspended' } });
         });
     });
 

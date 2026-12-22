@@ -7,6 +7,7 @@ import { detailsOf } from '../../../helpers/details';
 import { rowWith, tableHeaders, tableRows } from '../../../helpers/tables';
 import { linkRouter } from '../../../helpers/routers';
 import UsersAdmin from '@/views/admin/UsersAdmin.vue';
+import { SEARCH_DELAY_MS } from '@/utils/list-filters';
 import { useUsersStore } from '@/store';
 
 // As usersApi.fetchUsers maps them
@@ -21,9 +22,10 @@ const bob = {
 
 const formLabels = ['First Name', 'Last Name', 'Email', 'Username', 'Password'];
 
-async function mountPage({ state = {} } = {}) {
-    const pinia = createTestingPinia({ initialState: { user: { users: [alice, bob], ...state } } });
+async function mountPage({ state = {}, path = '/admin/users' } = {}) {
+    const pinia = createTestingPinia({ initialState: { user: { shownUsers: [alice, bob], ...state } } });
     const router = linkRouter();
+    await router.push(path);
     const wrapper = mountWithPlugins(UsersAdmin, { attachTo: document.body, global: { plugins: [pinia, router] } });
     await flushPromises();
 
@@ -54,7 +56,7 @@ describe('UsersAdmin', () => {
     it('loads the users', async () => {
         const { store } = await mountPage();
 
-        expect(store.fetchUsers).toHaveBeenCalledTimes(1);
+        expect(store.fetchShownUsers).toHaveBeenCalledTimes(1);
     });
 
     it('lists the users', async () => {
@@ -69,17 +71,64 @@ describe('UsersAdmin', () => {
         ]);
     });
 
+    describe('filtering', () => {
+        const chipLabelled = (wrapper, label) => wrapper.findAll('.v-chip').find(chip => chip.text() === label);
+
+        // The router settles a navigation a macrotask later than flushPromises waits
+        async function navigated() {
+            await new Promise(resolve => setTimeout(resolve, 10));
+            await flushPromises();
+        }
+
+        it("loads the users the URL's filters match, and shows them", async () => {
+            const { wrapper, store } = await mountPage({ path: '/admin/users?search=bob&status=suspended' });
+
+            expect(store.fetchShownUsers).toHaveBeenCalledWith({ search: 'bob', status: 'suspended' });
+            expect(inputLabelled(wrapper, 'Search users').element.value).toBe('bob');
+        });
+
+        it('loads everyone for a status the page does not offer', async () => {
+            const { store } = await mountPage({ path: '/admin/users?status=deleted' });
+
+            expect(store.fetchShownUsers).toHaveBeenCalledWith({ search: '', status: null });
+        });
+
+        it('puts the search in the URL, and reloads, once typing pauses', async () => {
+            const { wrapper, router, store } = await mountPage();
+
+            // Real timers: the router's navigation stalls under fake ones
+            await inputLabelled(wrapper, 'Search users').setValue('bo');
+            await navigated();
+            expect(router.currentRoute.value.query).toEqual({});
+
+            await new Promise(resolve => setTimeout(resolve, SEARCH_DELAY_MS));
+            await navigated();
+            expect(router.currentRoute.value.query).toEqual({ search: 'bo' });
+            expect(store.fetchShownUsers).toHaveBeenLastCalledWith({ search: 'bo', status: null });
+        });
+
+        it('puts the status picked in the URL at once, keeping the search, and reloads', async () => {
+            const { wrapper, router, store } = await mountPage({ path: '/admin/users?search=bob' });
+
+            await click(chipLabelled(wrapper, 'Suspended'));
+            await navigated();
+
+            expect(router.currentRoute.value.query).toEqual({ search: 'bob', status: 'suspended' });
+            expect(store.fetchShownUsers).toHaveBeenLastCalledWith({ search: 'bob', status: 'suspended' });
+        });
+    });
+
     it('reloads when Refresh is pressed', async () => {
         const { wrapper, store } = await mountPage();
 
         await click(buttonLabelled(wrapper, 'Refresh'));
 
-        expect(store.fetchUsers).toHaveBeenCalledTimes(2);
+        expect(store.fetchShownUsers).toHaveBeenCalledTimes(2);
     });
 
     it("shows why the users couldn't be loaded", async () => {
         const { wrapper } = await mountPage({
-            state: { usersLoadError: "Couldn't load the users: you don't have permission" },
+            state: { shownUsersLoadError: "Couldn't load the users: you don't have permission" },
         });
 
         expect(wrapper.findComponent({ name: 'FrAlert' }).text()).toContain("Couldn't load the users: you don't have permission");
@@ -106,7 +155,7 @@ describe('UsersAdmin', () => {
                 userId: '', firstName: 'Carol', lastName: 'White',
                 email: 'carol@example.test', username: 'carol', password: 'a-secret-for-carol',
             });
-            expect(store.fetchUsers).toHaveBeenCalledTimes(2);
+            expect(store.fetchShownUsers).toHaveBeenCalledTimes(2);
             expect(findDialog('Add User')).toBeUndefined();
         });
 
@@ -239,7 +288,7 @@ describe('UsersAdmin', () => {
                 userId: 'user-2', firstName: 'Robert', lastName: 'Jones',
             }));
             expect(store.addUser).not.toHaveBeenCalled();
-            expect(store.fetchUsers).toHaveBeenCalledTimes(2);
+            expect(store.fetchShownUsers).toHaveBeenCalledTimes(2);
             expect(findDialog('Edit User')).toBeUndefined();
         });
 
@@ -282,7 +331,7 @@ describe('UsersAdmin', () => {
             await click(buttonLabelled(dialogTitled('Delete User'), 'Delete'));
 
             expect(store.deleteUser).toHaveBeenCalledWith('user-2');
-            expect(store.fetchUsers).toHaveBeenCalledTimes(2);
+            expect(store.fetchShownUsers).toHaveBeenCalledTimes(2);
             expect(findDialog('Delete User')).toBeUndefined();
         });
 
@@ -325,7 +374,7 @@ describe('UsersAdmin', () => {
             await click(buttonLabelled(dialogTitled('Suspend User'), 'Suspend'));
 
             expect(store.suspendUser).toHaveBeenCalledWith('user-1');
-            expect(store.fetchUsers).toHaveBeenCalledTimes(2);
+            expect(store.fetchShownUsers).toHaveBeenCalledTimes(2);
             expect(findDialog('Suspend User')).toBeUndefined();
         });
 
@@ -345,7 +394,7 @@ describe('UsersAdmin', () => {
             await click(rowWith(wrapper, 'bob').find('[aria-label="Reinstate bob"]'));
 
             expect(store.reinstateUser).toHaveBeenCalledWith('user-2');
-            expect(store.fetchUsers).toHaveBeenCalledTimes(2);
+            expect(store.fetchShownUsers).toHaveBeenCalledTimes(2);
         });
     });
 

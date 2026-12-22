@@ -38,6 +38,10 @@ describe('useApplicationsStore', () => {
     it('starts with no applications, none selected and no load error', () => {
         expect(store.$state).toEqual({
             applications: [],
+            shownApplications: [],
+            shownApplicationsLoading: false,
+            shownApplicationsLoadError: null,
+            shownApplicationsRequests: 0,
             userAllowedApplications: [],
             selectedApplication: null,
             loading: false,
@@ -80,6 +84,57 @@ describe('useApplicationsStore', () => {
             expect(store[stateKey]).toEqual([]);
             expect(store.loading).toBe(false);
             expect(store[loadErrorKey]).toBe(`${whatFailed}: you don't have permission`);
+        });
+    });
+
+    describe('fetchShownApplications', () => {
+        it('loads the applications the filters match, with the stored token', async () => {
+            applicationsApi.fetchApplications.mockResolvedValue([feral]);
+
+            await store.fetchShownApplications({ search: 'al', status: null });
+
+            expect(applicationsApi.fetchApplications).toHaveBeenCalledWith('a-token', { search: 'al', status: null });
+            expect(store.shownApplications).toEqual([feral]);
+            expect(store.shownApplicationsLoading).toBe(false);
+        });
+
+        it('says why the applications could not be loaded', async () => {
+            applicationsApi.fetchApplications.mockRejectedValue(httpError(500));
+
+            await store.fetchShownApplications({});
+
+            expect(store.shownApplicationsLoadError).toContain("Couldn't load the applications");
+            expect(store.shownApplicationsLoading).toBe(false);
+        });
+
+        // Typing sends a request per pause, and they can come back out of order
+        it('keeps the answer to the last request, whichever comes back first', async () => {
+            let answerFirst;
+            applicationsApi.fetchApplications
+                .mockReturnValueOnce(new Promise(resolve => { answerFirst = resolve; }))
+                .mockResolvedValueOnce([harvest]);
+
+            const first = store.fetchShownApplications({ search: 'a' });
+            await store.fetchShownApplications({ search: 'b' });
+            answerFirst([feral]);
+            await first;
+
+            expect(store.shownApplications).toEqual([harvest]);
+        });
+
+        it('ignores a failure of a request that a later one replaced', async () => {
+            let failFirst;
+            applicationsApi.fetchApplications
+                .mockReturnValueOnce(new Promise((_, reject) => { failFirst = reject; }))
+                .mockResolvedValueOnce([harvest]);
+
+            const first = store.fetchShownApplications({ search: 'a' });
+            await store.fetchShownApplications({ search: 'b' });
+            failFirst(httpError(500));
+            await first;
+
+            expect(store.shownApplicationsLoadError).toBeNull();
+            expect(store.shownApplications).toEqual([harvest]);
         });
     });
 
