@@ -25,6 +25,12 @@ export const actions = [
     { value: 'application.updated', title: 'Application updated' },
     { value: 'application.key_rotated', title: 'Application key rotated' },
     { value: 'application.deleted', title: 'Application deleted' },
+    { value: 'application.client_secret_created', title: 'Application client secret created' },
+    { value: 'application.client_secret_deleted', title: 'Application client secret deleted' },
+    { value: 'application.client_access_granted', title: 'Application client access granted' },
+    { value: 'application.client_access_removed', title: 'Application client access removed' },
+    { value: 'application.client_role_granted', title: 'Application client role granted' },
+    { value: 'application.client_role_removed', title: 'Application client role removed' },
     { value: 'key.generated', title: 'Key generated' },
     { value: 'key.deleted', title: 'Key deleted' },
     { value: 'session.ended', title: 'Session ended' },
@@ -76,10 +82,14 @@ export function detailsLine(event) {
             break;
         case 'user.application_granted':
         case 'user.application_removed':
+        case 'application.client_access_granted':
+        case 'application.client_access_removed':
             parts.push(`Application: ${details.applicationName}`);
             break;
         case 'user.role_granted':
         case 'user.role_removed':
+        case 'application.client_role_granted':
+        case 'application.client_role_removed':
             parts.push(`Role: ${details.roleName}`);
             break;
         case 'role.permission_added':
@@ -92,6 +102,10 @@ export function detailsLine(event) {
             break;
         case 'application.created':
             parts.push(`URL: ${details.applicationUrl}`, `Redirect URI: ${valueOf(details.redirectUri)}`);
+            break;
+        case 'application.client_secret_created':
+        case 'application.client_secret_deleted':
+            parts.push(`Secret: ${details.secretName}`);
             break;
         case 'application.key_rotated':
             parts.push(`Key: ${details.fromKeyId} → ${details.toKeyId}`);

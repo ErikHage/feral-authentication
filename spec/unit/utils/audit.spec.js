@@ -4,9 +4,9 @@ import {
 
 // vitest.config.js runs every spec in America/New_York
 describe('audit', () => {
-    it('names each of the 26 actions the service records, once', () => {
-        expect(actions).toHaveLength(26);
-        expect(new Set(actions.map(action => action.value)).size).toBe(26);
+    it('names each of the 32 actions the service records, once', () => {
+        expect(actions).toHaveLength(32);
+        expect(new Set(actions.map(action => action.value)).size).toBe(32);
     });
 
     it('puts an action and a target type in words', () => {
@@ -42,6 +42,12 @@ describe('audit', () => {
             ['role.created', { applicationId: 'app-1', name: 'reader', description: 'Reads' }, 'Description: Reads'],
             ['application.created', { applicationName: 'Billing', applicationUrl: 'https://b.test', redirectUri: null },
                 'URL: https://b.test · Redirect URI: none'],
+            ['application.client_secret_created', { secretId: 's-1', secretName: 'live' }, 'Secret: live'],
+            ['application.client_secret_deleted', { secretId: 's-1', secretName: 'live' }, 'Secret: live'],
+            ['application.client_access_granted', { applicationId: 'app-1', applicationName: 'Feral' }, 'Application: Feral'],
+            ['application.client_access_removed', { applicationId: 'app-1', applicationName: 'Feral' }, 'Application: Feral'],
+            ['application.client_role_granted', { roleId: 'r-1', roleName: 'user_reader', applicationId: 'app-1' }, 'Role: user_reader'],
+            ['application.client_role_removed', { roleId: 'r-1', roleName: 'user_reader', applicationId: 'app-1' }, 'Role: user_reader'],
             ['application.key_rotated', { fromKeyId: 'key-1', toKeyId: 'key-2' }, 'Key: key-1 → key-2'],
             ['key.generated', { algorithm: 'EdDSA', expiration: '2027-01-01T00:00:00.000Z' },
                 'Algorithm: EdDSA · Expires: Dec 31, 2026, 7:00 PM'],
