@@ -15,7 +15,7 @@ import { applicationId, authServiceUrl } from '../setup/config';
 const requestTimeoutMs = 5_000;
 
 // A body is JSON, but a `form` goes as an HTML form, as OAuth's token endpoint takes it
-async function call(method, path, { token, body, form } = {}) {
+async function call(method, path, { token, body, form, authorization } = {}) {
     try {
         const response = await fetch(`${authServiceUrl}${path}`, {
             method,
@@ -23,6 +23,7 @@ async function call(method, path, { token, body, form } = {}) {
                 ...(body === undefined ? {} : { 'content-type': 'application/json' }),
                 ...(form === undefined ? {} : { 'content-type': 'application/x-www-form-urlencoded' }),
                 ...(token === undefined ? {} : { 'x-feral-auth-token': token }),
+                ...(authorization === undefined ? {} : { authorization }),
             },
             body: form !== undefined ? new URLSearchParams(form).toString()
                 : body === undefined ? undefined : JSON.stringify(body),
@@ -86,6 +87,19 @@ export const redeemCode = ({ code, verifier, clientId, redirectUri }) => call('P
         grant_type: 'authorization_code', code, code_verifier: verifier, client_id: clientId, redirect_uri: redirectUri,
     },
 });
+
+/**
+ * Asks for a token for the application `clientId` itself, to call this
+ * service, as it would with its `secret`: `body.access_token` on success.
+ * The token has no session, so there is nothing to end.
+ */
+export const askForClientToken = ({ clientId, secret }) => call('POST', '/token', {
+    authorization: `Basic ${Buffer.from(`${clientId}:${secret}`).toString('base64')}`,
+    form: { grant_type: 'client_credentials', resource: applicationId },
+});
+
+/** Every user's id and names, for a client whose role holds read:users. */
+export const readDirectory = token => call('GET', '/directory/users', { token });
 
 /** The app's own address, outside the service; any status. */
 export async function probeApp(url) {

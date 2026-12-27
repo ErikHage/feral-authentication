@@ -1,6 +1,7 @@
+import { askForClientToken, readDirectory } from '../support/service-client';
 import {
-    expectCount, expectDisabled, expectMessageShown, expectPressed, expectSelected, expectText, expectUrl, expectValue,
-    expectVisible,
+    expectChecked, expectCount, expectDisabled, expectEventually, expectMessageShown, expectPressed, expectSelected,
+    expectText, expectThat, expectUrl, expectValue, expectVisible,
 } from './assertions';
 import { createDataTable } from './data-table';
 import { messageSaying } from './messages';
@@ -15,11 +16,12 @@ import { urlOf } from './urls';
  * are found by name. A permission's name has a colon and a role's can't, so
  * one never finds the other's row.
  *
- * The page has four tabs: Config, with the application; Keys, with its key
- * pairs, whose rows are found by key name; Authorization, with its roles
- * and permissions; and Users, with who has the application. Each step that
- * starts from the page opens its tab first, as a person would, so a spec
- * needn't.
+ * The page has four tabs: Config, with the application and its client
+ * secrets; Keys, with its key pairs, whose rows are found by key name;
+ * Authorization, with its roles and permissions; and Users, with who has the
+ * application. This service's own application has a fifth, Clients, with the
+ * applications that may call it. Each step that starts from the page opens
+ * its tab first, as a person would, so a spec needn't.
  *
  * On Users, a row is found by its username, after searching for it: an
  * application such as this service's own can have more users than a page
@@ -63,6 +65,27 @@ export function createApplicationDetailsPageDriver(page) {
     const roleChipsOf = username => userRow(username).getByRole('cell').nth(2).locator('.fr-chip');
     const addUserField = selectField(page, main, 'Add a user');
     const addUserButton = main.getByRole('button', { name: 'Add', exact: true });
+
+    // Name; Created; Last used; then Actions
+    const clientSecrets = createDataTable(page);
+    const addClientSecretDialog = page.getByRole('dialog').filter({ hasText: 'Add Client Secret' });
+    const newClientSecretDialog = page.getByRole('dialog').filter({ hasText: 'New Client Secret' });
+    const shownClientSecret = newClientSecretDialog.getByRole('group', { name: 'Secret', exact: true });
+    const deleteClientSecretDialog = page.getByRole('dialog').filter({ hasText: 'Delete Client Secret' });
+    // Re-declared, not imported: what the service makes
+    const clientSecretPattern = /feral_cs_[\w-]{43}/;
+
+    // Name; Roles; then Actions
+    const clients = createDataTable(page);
+    const clientRoleChipsOf = name => clients.row(name).getByRole('cell').nth(1).locator('.fr-chip');
+    const addClientField = selectField(page, main, 'Add a client');
+    const clientRolesDialog = page.getByRole('dialog').filter({ hasText: /^Roles of / });
+    const removeClientDialog = page.getByRole('dialog').filter({ hasText: 'Remove client' });
+
+    async function openClientRoles(name) {
+        await clients.showRow(name, `opening the roles of the client ${name}`);
+        await clients.action(name, `Change roles of ${name}`).click();
+    }
 
     async function searchForUser(username) {
         await userSearch.fill(username);
@@ -567,11 +590,174 @@ export function createApplicationDetailsPageDriver(page) {
         },
     });
 
+    Object.assign(steps, {
+        /** Fills in and saves the Add Client Secret dialog. */
+        async submitClientSecret({ name }) {
+            await main.getByRole('button', { name: 'Add Client Secret', exact: true }).click();
+            await addClientSecretDialog.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+            await addClientSecretDialog.getByRole('button', { name: 'Add', exact: true }).click();
+        },
+
+        /** Adds the secret, and returns it as the dialog then shows it. */
+        async addClientSecret(secret) {
+            await steps.submitClientSecret(secret);
+            await expectText(shownClientSecret, clientSecretPattern, `showing the new client secret ${secret.name}`);
+            return clientSecretPattern.exec(await shownClientSecret.textContent())[0];
+        },
+
+        /** The Copy button shows on hover, and puts the secret on the clipboard. Only Done closes the dialog. */
+        async showsClientSecretToCopy({ name, secret }) {
+            const what = `showing the client secret ${name} to copy`;
+
+            await expectVisible(newClientSecretDialog.getByText(secret, { exact: true }), what);
+            await expectVisible(newClientSecretDialog.getByText(/won't be shown again/), what);
+            await expectCount(newClientSecretDialog.getByRole('button', { name: 'Cancel', exact: true }), 0, what);
+            await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+            await shownClientSecret.hover();
+            await shownClientSecret.getByRole('button').click();
+            await expectEventually(async () => await page.evaluate(() => navigator.clipboard.readText()) === secret,
+                'the clipboard to hold the secret', what);
+        },
+
+        async clickAwayFromShownClientSecret() {
+            await page.mouse.click(5, 5);
+            await page.keyboard.press('Escape');
+        },
+
+        async closeShownClientSecret({ name }) {
+            await newClientSecretDialog.getByRole('button', { name: 'Done', exact: true }).click();
+            await expectCount(newClientSecretDialog, 0, `closing the new client secret ${name}`);
+        },
+
+        /** Right after the step that closed it. */
+        async showsClientSecretNowhere({ name, secret }) {
+            await expectCount(page.getByText(secret), 0, `no longer showing the client secret ${name}`);
+        },
+
+        /** The dialog stays open, with the name to change, and the secret there is stays listed, once. */
+        async saysTheClientSecretNameIsTaken({ name }) {
+            const what = `adding a client secret called ${name} a second time`;
+
+            await expectMessageShown(messageSaying(page,
+                `Couldn't add the client secret ${name}: the application has a client secret of that name already`), what);
+            await expectValue(addClientSecretDialog.getByRole('textbox', { name: 'Name', exact: true }), name, what);
+            // Behind the open dialog the page has no roles to find, so by text
+            await expectCount(page.locator('main td').getByText(name, { exact: true }), 1, what);
+        },
+
+        async listsClientSecret({ name }, used) {
+            const what = `listing the client secret ${name}, ${used ? 'used' : 'never used'}`;
+            // As formatDateTime writes a time today: "Dec 26, 2026, 2:05 PM"
+            const time = /^\w{3} \d{1,2}, \d{4}, \d{1,2}:\d{2}\s[AP]M$/;
+
+            await clientSecrets.showRow(name, what);
+            await expectText(clientSecrets.detailsIn(name), [name, time, used ? time : 'Never'], what);
+        },
+
+        /** Right after the step that deleted it. */
+        async doesNotListClientSecret({ name }) {
+            await expectCount(clientSecrets.row(name), 0, `no longer listing the client secret ${name}`);
+        },
+
+        /** Through its confirmation, which says what stops. */
+        async deleteClientSecret({ name }) {
+            const what = `deleting the client secret ${name}`;
+
+            await clientSecrets.showRow(name, what);
+            await clientSecrets.action(name, `Delete ${name}`).click();
+            await expectVisible(deleteClientSecretDialog.getByText(new RegExp(`^Delete the client secret ${name}\\?`)), what);
+            await deleteClientSecretDialog.getByRole('button', { name: 'Delete', exact: true }).click();
+            await expectCount(clientSecrets.row(name), 0, what);
+        },
+
+        /** Adds the application through Add a client, and waits for its row. */
+        async addClient({ applicationName }) {
+            await chooseOption(page, addClientField, applicationName);
+            await addUserButton.click();
+            await clients.showRow(applicationName, `adding the client ${applicationName}`);
+        },
+
+        async listsClient({ applicationName }, roleNames) {
+            const what = `listing the client ${applicationName} with the roles ${JSON.stringify(roleNames)}`;
+
+            await clients.showRow(applicationName, what);
+            await expectText(clientRoleChipsOf(applicationName), roleNames, what);
+        },
+
+        /** Right after the step that removed it. */
+        async doesNotListClient({ applicationName }) {
+            await expectCount(clients.row(applicationName), 0, `no longer listing the client ${applicationName}`);
+        },
+
+        /** Ticks or unticks the role in the client's roles dialog, and saves. */
+        async setRoleOfClient({ applicationName }, { name }, held) {
+            const what = `${held ? 'giving' : 'taking'} the client ${applicationName} the role ${name}`;
+            const checkbox = clientRolesDialog.getByRole('checkbox', { name, exact: true });
+
+            await openClientRoles(applicationName);
+            await expectChecked(checkbox, !held, what);
+            await checkbox.click();
+            await clientRolesDialog.getByRole('button', { name: 'Save', exact: true }).click();
+            await expectCount(clientRolesDialog, 0, what);
+        },
+
+        /** The seeded user_reader is offered, so the roles are in by the time admin is looked for. */
+        async doesNotOfferTheAdminRoleTo({ applicationName }) {
+            const what = `offering roles to the client ${applicationName}`;
+
+            await openClientRoles(applicationName);
+            await expectVisible(clientRolesDialog.getByRole('checkbox', { name: 'user_reader', exact: true }), what);
+            await expectCount(clientRolesDialog.getByRole('checkbox', { name: 'admin', exact: true }), 0, what);
+        },
+
+        /** Through its confirmation, which says what the client loses. */
+        async removeClient({ applicationName }) {
+            const what = `removing the client ${applicationName}`;
+
+            await clients.showRow(applicationName, what);
+            await clients.action(applicationName, `Remove ${applicationName}`).click();
+            await expectVisible(removeClientDialog.getByText(
+                new RegExp(`^${applicationName} can no longer call .+ as itself, and loses every role in it\\.`)), what);
+            await removeClientDialog.getByRole('button', { name: 'Remove client', exact: true }).click();
+            await expectCount(clients.row(applicationName), 0, what);
+        },
+
+        /** Once the page shows the application, whose other tabs are there. */
+        async hasNoClientsTab() {
+            const what = 'keeping the Clients tab to this service';
+
+            await expectVisible(main.getByRole('tab', { name: 'Users', exact: true }), what);
+            await expectCount(main.getByRole('tab', { name: 'Clients', exact: true }), 0, what);
+        },
+
+        async clientReadsDirectory({ applicationName }, credentials) {
+            const what = `${applicationName} reading the user directory as itself`;
+            const replied = reply => `${reply.status ?? reply.error} ${JSON.stringify(reply.body)?.slice(0, 200)}`;
+
+            const token = await askForClientToken(credentials);
+            // Without its body, which would put the token in the report
+            expectThat(token.status === 200 && typeof token.body?.access_token === 'string',
+                'a token for its secret (200)', token.status ?? token.error, what);
+            const directory = await readDirectory(token.body.access_token);
+            expectThat(directory.status === 200 && Array.isArray(directory.body) && directory.body.length > 0,
+                'the users (200)', replied(directory), what);
+        },
+
+        async clientSecretIsRejected({ applicationName }, credentials) {
+            const reply = await askForClientToken(credentials);
+
+            expectThat(reply.status === 401 && reply.body?.error === 'invalid_client',
+                '401 invalid_client', `${reply.status ?? reply.error} ${reply.body?.error}`,
+                `${applicationName} asking for a token with a deleted secret`);
+        },
+    });
+
     const onTab = (name, step) => async (...args) => {
         await showTab(name);
         return step(...args);
     };
-    for (const step of ['showsApplication', 'changeName']) {
+    for (const step of ['showsApplication', 'changeName', 'submitClientSecret', 'listsClientSecret',
+        'doesNotListClientSecret', 'deleteClientSecret']) {
         steps[step] = onTab('Config', steps[step]);
     }
     for (const step of ['generateKey', 'openGenerateDialog', 'listsKey', 'doesNotListKey', 'openKey', 'marksTheKeyExpired',
@@ -586,6 +772,10 @@ export function createApplicationDetailsPageDriver(page) {
     }
     for (const step of ['addUser', 'listsUser', 'doesNotListUser', 'removeUser', 'openRolesOf', 'locksRemovalOf']) {
         steps[step] = onTab('Users', steps[step]);
+    }
+    for (const step of ['addClient', 'listsClient', 'doesNotListClient', 'setRoleOfClient',
+        'doesNotOfferTheAdminRoleTo', 'removeClient']) {
+        steps[step] = onTab('Clients', steps[step]);
     }
     return steps;
 }

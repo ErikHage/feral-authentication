@@ -76,6 +76,15 @@ export function parseLasts(value) {
     return match[2] === 'seconds' ? { seconds: Number(match[1]) } : { seconds: Number(match[1]) * 24 * 60 * 60 };
 }
 
+/** A client secret the test added, by its alias, which starts its name. */
+export const secret = () => required();
+
+/** Whether a client secret has ever been used. Required: a check of a secret says which. */
+export const used = () => required().allowedValues('never', 'yes');
+
+/** An application the test added, by its alias, as a client of this service. */
+export const client = () => required();
+
 /** An audit action in words, as the Action filter lists it, such as User suspended. */
 export const action = () => required();
 

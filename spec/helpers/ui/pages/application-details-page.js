@@ -1,7 +1,8 @@
 import { optional, parseDslArgs, required } from '@feral-auth/ts-simple-dsl';
 
 import {
-    algorithm, application, key, lasts, parseLasts, permission, permissions, role, roles, status, suspended, user,
+    algorithm, application, client, key, lasts, parseLasts, permission, permissions, role, roles, secret, status, suspended,
+    used, user,
 } from '../params';
 import { shellComponents } from './routed-page';
 
@@ -478,6 +479,166 @@ export function createApplicationDetailsPage(world, driver) {
 
             await driver.locksRemovalOf(
                 world.credentialsFor(params.user).username, "You can't remove your own access to this service");
+        },
+
+        /**
+         * Adds a new client `secret` to the application shown, on its
+         * Config tab, and leaves the dialog that shows it open. Its name
+         * starts with the alias, and is unique to the run.
+         */
+        async addClientSecret(...args) {
+            const params = parseDslArgs(args, { secret: secret() });
+
+            world.rememberClientSecret(params.secret,
+                await driver.addClientSecret(world.newClientSecret(params.secret)));
+        },
+
+        /** Tries to add another client secret under the `secret`'s name. */
+        async addClientSecretAgain(...args) {
+            const params = parseDslArgs(args, { secret: secret() });
+
+            await driver.submitClientSecret(world.clientSecretNamed(params.secret));
+        },
+
+        /** After `addClientSecretAgain`: refused, as the application has one of that name, with the dialog left open. */
+        async checkDuplicateClientSecretIsRejected(...args) {
+            const params = parseDslArgs(args, { secret: secret() });
+
+            await driver.saysTheClientSecretNameIsTaken(world.clientSecretNamed(params.secret));
+        },
+
+        /** After `addClientSecret`: the dialog shows the `secret`, and its button copies it. */
+        async checkClientSecretIsShownToCopy(...args) {
+            const params = parseDslArgs(args, { secret: secret() });
+
+            await driver.showsClientSecretToCopy(world.clientSecretNamed(params.secret));
+        },
+
+        /** After `addClientSecret`: clicks outside the dialog, then presses Escape. No parameters. */
+        async clickAwayFromShownClientSecret(...args) {
+            parseDslArgs(args, {});
+
+            await driver.clickAwayFromShownClientSecret();
+        },
+
+        /** After `addClientSecret`: closes the dialog that shows the `secret`, with Done. */
+        async closeShownClientSecret(...args) {
+            const params = parseDslArgs(args, { secret: secret() });
+
+            await driver.closeShownClientSecret(world.clientSecretNamed(params.secret));
+        },
+
+        /** After `closeShownClientSecret`: the page no longer has the `secret` itself anywhere. */
+        async checkClientSecretIsShownNowhere(...args) {
+            const params = parseDslArgs(args, { secret: secret() });
+
+            await driver.showsClientSecretNowhere(world.clientSecretNamed(params.secret));
+        },
+
+        /** The Config tab lists the `secret` by name, as `used` never or, with when, yes. */
+        async checkClientSecretIsListed(...args) {
+            const params = parseDslArgs(args, { secret: secret(), used: used() });
+
+            await driver.listsClientSecret(world.clientSecretNamed(params.secret), params.used === 'yes');
+        },
+
+        /** After `deleteClientSecret`: the `secret` is no longer listed. */
+        async checkClientSecretIsNotListed(...args) {
+            const params = parseDslArgs(args, { secret: secret() });
+
+            await driver.doesNotListClientSecret(world.clientSecretNamed(params.secret));
+        },
+
+        /** Deletes the `secret`, once confirmed. */
+        async deleteClientSecret(...args) {
+            const params = parseDslArgs(args, { secret: secret() });
+
+            await driver.deleteClientSecret(world.clientSecretNamed(params.secret));
+        },
+
+        /** Adds the `client` on the Clients tab of this service's own application. */
+        async addClient(...args) {
+            const params = parseDslArgs(args, { client: client() });
+
+            await driver.addClient(world.applicationNamed(params.client));
+        },
+
+        /** The Clients tab lists the `client` with exactly the `roles`: aliases separated by commas, or `none`. */
+        async checkClientIsListed(...args) {
+            const params = parseDslArgs(args, { client: client(), roles: roles() });
+            const names = params.roles === 'none' ? []
+                : params.roles.split(',').map(alias => world.roleNamed(alias.trim()).name).sort();
+
+            await driver.listsClient(world.applicationNamed(params.client), names);
+        },
+
+        /** After `removeClient`: the `client` is no longer on the Clients tab. */
+        async checkClientIsNotListed(...args) {
+            const params = parseDslArgs(args, { client: client() });
+
+            await driver.doesNotListClient(world.applicationNamed(params.client));
+        },
+
+        /**
+         * Gives the `client` the `role`, by alias or, with `application`,
+         * as named, in its roles dialog.
+         */
+        async giveRoleToClient(...args) {
+            const params = parseDslArgs(args, { client: client(), role: role(), application: optional() });
+
+            await driver.setRoleOfClient(
+                world.applicationNamed(params.client), world.roleOf(params.role, params.application), true);
+        },
+
+        /** Takes the `role` off the `client` in its roles dialog. */
+        async takeRoleOffClient(...args) {
+            const params = parseDslArgs(args, { client: client(), role: role() });
+
+            await driver.setRoleOfClient(world.applicationNamed(params.client), world.roleNamed(params.role), false);
+        },
+
+        /** The `client`'s roles dialog offers roles, but not `admin`. */
+        async checkClientIsNotOfferedAdminRole(...args) {
+            const params = parseDslArgs(args, { client: client() });
+
+            await driver.doesNotOfferTheAdminRoleTo(world.applicationNamed(params.client));
+        },
+
+        /** Takes the `client`'s access to this service, once confirmed. */
+        async removeClient(...args) {
+            const params = parseDslArgs(args, { client: client() });
+
+            await driver.removeClient(world.applicationNamed(params.client));
+        },
+
+        /** The application shown has no Clients tab. No parameters. */
+        async checkHasNoClientsTab(...args) {
+            parseDslArgs(args, {});
+
+            await driver.hasNoClientsTab();
+        },
+
+        /**
+         * Plays the `client`: gets a token of its own with the `secret`, and
+         * reads the user directory with it.
+         */
+        async checkClientReadsDirectory(...args) {
+            const params = parseDslArgs(args, { client: client(), secret: secret() });
+
+            await driver.clientReadsDirectory(world.applicationNamed(params.client), {
+                clientId: await world.applicationIdOf(params.client),
+                secret: world.clientSecretNamed(params.secret).secret,
+            });
+        },
+
+        /** Plays the `client`: the service no longer takes the `secret`. */
+        async checkClientSecretIsRejected(...args) {
+            const params = parseDslArgs(args, { client: client(), secret: secret() });
+
+            await driver.clientSecretIsRejected(world.applicationNamed(params.client), {
+                clientId: await world.applicationIdOf(params.client),
+                secret: world.clientSecretNamed(params.secret).secret,
+            });
         },
 
         /** Types a new name, called `name`, without saving. */

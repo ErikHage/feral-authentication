@@ -192,6 +192,27 @@ README has the details, and the status to answer each refusal with.
   sign-in. The tokens are kept in `localStorage`, so a sign-in survives closing the browser
   until the app signs out.
 
+## 7. Call feral as the application itself, if it needs to
+
+A backend that needs feral's data with no user signed in, such as the list of users, gets a
+token of its own, with the OAuth 2.0 client credentials grant. As an admin:
+
+1. **The application's page → Config → Client secrets → Add.** Copy the secret from the dialog: it
+   is shown only once. Keep it in the backend's secrets, per environment, and never in the
+   browser app.
+2. **Feral Authentication's page → Clients.** Add the application, then **Change roles**, and tick
+   the roles it needs. `user_reader` reads the directory of users. A client can't have `admin`.
+
+The backend then posts `grant_type=client_credentials` and `resource` to feral's `/token`, with
+HTTP Basic: its Application Id as the username, and the secret as the password. `resource` is
+Feral Authentication's Application Id. It sends the token in `x-feral-auth-token`, and asks for
+another when it expires, after 15 minutes. The service's README has the replies, and what
+`GET /directory/users` gives.
+
+To replace a secret, add a second one, move the backend to it, check its **Last used**, then delete
+the first. Deleting a secret stops new tokens; removing the application on the Clients tab also
+stops those it has.
+
 ## Checklist
 
 - [ ] The application, with its URL, redirect URI and key, in each environment's feral
@@ -202,4 +223,6 @@ README has the details, and the status to answer each refusal with.
 - [ ] The callback route, served by the web server at the redirect URI's path
 - [ ] The backend verifying `x-feral-auth-token`
 - [ ] Every request's token from `getAccessToken`, and `null` handled by signing in again
+- [ ] Only if the backend calls feral as itself: a client secret in its secrets, and its roles on the
+      Clients tab, in each environment
 - [ ] 401 handled by signing out and signing in again, and a sign-out that calls `signOut()`

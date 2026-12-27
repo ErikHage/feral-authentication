@@ -115,6 +115,7 @@ export function createWorld(page, names = {
     rolesByAlias: new Map(),
     permissionsByAlias: new Map(),
     keysByAlias: new Map(),
+    clientSecretsByAlias: new Map(),
     applicationsByAlias: new Map(),
     applicationNamesByAlias: new Map(),
     // The latest sign-in request each application's page made, by its alias
@@ -123,8 +124,8 @@ export function createWorld(page, names = {
     added: [],
 }) {
     const {
-        usersByAlias, rolesByAlias, permissionsByAlias, keysByAlias, applicationsByAlias, applicationNamesByAlias,
-        signInRequestsByAlias, added,
+        usersByAlias, rolesByAlias, permissionsByAlias, keysByAlias, clientSecretsByAlias, applicationsByAlias,
+        applicationNamesByAlias, signInRequestsByAlias, added,
     } = names;
 
     function named(known, alias, what, step) {
@@ -149,6 +150,9 @@ export function createWorld(page, names = {
     const permissionNamed = alias => named(
         permissionsByAlias, alias, 'permission', 'applicationDetailsPage.addPermission');
     const keyNamed = alias => named(keysByAlias, alias, 'key', 'applicationDetailsPage.generateKey');
+
+    const clientSecretNamed = alias => named(
+        clientSecretsByAlias, alias, 'secret', 'applicationDetailsPage.addClientSecret');
 
     // A key pair is deleted with its application, so it is named but not added for cleanup
     function nameKey(alias, details) {
@@ -286,6 +290,27 @@ export function createWorld(page, names = {
         keyNamed,
 
         /**
+         * Makes up the name of a client secret called `alias`, unique to
+         * this run. It belongs to an application the test adds, so it goes
+         * when that application does.
+         */
+        newClientSecret(alias) {
+            if (clientSecretsByAlias.has(alias)) {
+                throw new Error(`there is already a client secret called "${alias}" in this test`);
+            }
+            clientSecretsByAlias.set(alias, { name: `ui-${alias}-${suffix()}` });
+            return clientSecretNamed(alias);
+        },
+
+        /** The secret itself, which the page shows once, for the test to present later. */
+        rememberClientSecret(alias, secret) {
+            clientSecretsByAlias.set(alias, { ...clientSecretNamed(alias), secret });
+        },
+
+        /** `{ name, secret }` */
+        clientSecretNamed,
+
+        /**
          * As `newUser`, for an application. With `redirect: 'callback'`, it
          * has a redirect URI under its URL, which turns sign-in with PKCE on.
          */
@@ -374,6 +399,7 @@ export function createWorld(page, names = {
             rolesByAlias.clear();
             permissionsByAlias.clear();
             keysByAlias.clear();
+            clientSecretsByAlias.clear();
             applicationsByAlias.clear();
             applicationNamesByAlias.clear();
             signInRequestsByAlias.clear();

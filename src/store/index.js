@@ -4,6 +4,8 @@ import authenticationApi from '@/api/authentication-api';
 import rolesApi from "@/api/roles-api";
 import permissionsApi from "@/api/permissions-api";
 import accessApi from "@/api/access-api";
+import clientSecretsApi from "@/api/client-secrets-api";
+import clientsApi from "@/api/clients-api";
 import usersApi from "@/api/users-api";
 import sessionsApi from "@/api/sessions-api";
 import keysApi from "@/api/keys-api";
@@ -613,6 +615,139 @@ export const useApplicationUsersStore = defineStore('applicationUser', {
     },
 });
 
+// An application's client secrets. Never the secrets themselves: the reply
+// that makes one goes to its caller, and isn't kept here
+export const useClientSecretsStore = defineStore('clientSecret', {
+    actions: {
+        async fetchSecretsOfApplication(applicationId) {
+            try {
+                this.loading = true;
+                this.secretsLoadError = null;
+                this.secrets = await clientSecretsApi.fetchSecretsOfApplication(
+                    storageUtils.tryToLoadTokenFromStorage(), applicationId);
+            } catch (err) {
+                console.log(err);
+                this.secretsLoadError = failureMessage(err, "Couldn't load the client secrets");
+            }
+            this.loading = false;
+        },
+        // The secret added, with the `secret` itself, or null if it wasn't
+        async addSecret(applicationId, name) {
+            try {
+                const added = await clientSecretsApi.addSecret(
+                    storageUtils.tryToLoadTokenFromStorage(), applicationId, name);
+                notify('success', `Client secret ${name} added`);
+                return added;
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't add the client secret ${name}`, {
+                    409: 'the application has a client secret of that name already',
+                }));
+                return null;
+            }
+        },
+        // Resolves to whether it was deleted
+        async deleteSecret({ applicationId, secretId, name }) {
+            try {
+                await clientSecretsApi.deleteSecret(storageUtils.tryToLoadTokenFromStorage(), applicationId, secretId);
+                notify('success', `Client secret ${name} deleted`);
+                return true;
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't delete the client secret ${name}`));
+                return false;
+            }
+        },
+    },
+    state: () => {
+        return {
+            secrets: [],
+            loading: false,
+            secretsLoadError: null,
+        };
+    },
+});
+
+// The clients of this service's own application, for its Clients tab. A
+// client is { clientId, clientName, roles }
+export const useClientsStore = defineStore('client', {
+    actions: {
+        async fetchClientsOfApplication(applicationId) {
+            try {
+                this.loading = true;
+                this.clientsLoadError = null;
+                this.clients = await clientsApi.fetchClientsOfApplication(
+                    storageUtils.tryToLoadTokenFromStorage(), applicationId);
+            } catch (err) {
+                console.log(err);
+                this.clientsLoadError = failureMessage(err, "Couldn't load the clients");
+            }
+            this.loading = false;
+        },
+        // Each of these resolves to whether it saved, and reloads the list if so
+        async addClient(applicationId, { clientId, clientName }) {
+            try {
+                await clientsApi.addClient(storageUtils.tryToLoadTokenFromStorage(), applicationId, clientId);
+                notify('success', `Added the client ${clientName}`);
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't add the client ${clientName}`, {
+                    409: "only this service's own application can have clients",
+                }));
+                return false;
+            }
+            await this.fetchClientsOfApplication(applicationId);
+            return true;
+        },
+        async removeClient(applicationId, { clientId, clientName }) {
+            try {
+                await clientsApi.removeClient(storageUtils.tryToLoadTokenFromStorage(), applicationId, clientId);
+                notify('success', `Removed the client ${clientName}`);
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't remove the client ${clientName}`));
+                return false;
+            }
+            await this.fetchClientsOfApplication(applicationId);
+            return true;
+        },
+        /**
+         * Gives the client each of `roleIds` it lacks, and takes off each it
+         * holds that isn't there. Stops at the first refusal, so it may be
+         * left part way: the list reloads either way, to show where.
+         */
+        async setRolesOfClient(applicationId, { clientId, clientName, roles }, roleIds) {
+            const token = storageUtils.tryToLoadTokenFromStorage();
+            const heldIds = roles.map(role => role.roleId);
+            let saved = true;
+            try {
+                for (const roleId of roleIds.filter(id => !heldIds.includes(id))) {
+                    await clientsApi.grantRole(token, applicationId, clientId, roleId);
+                }
+                for (const roleId of heldIds.filter(id => !roleIds.includes(id))) {
+                    await clientsApi.removeRole(token, applicationId, clientId, roleId);
+                }
+                notify('success', `Roles of ${clientName} saved`);
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, `Couldn't change the roles of ${clientName}`, {
+                    409: 'it is no longer a client, or that is the admin role, which no client can have',
+                }));
+                saved = false;
+            }
+            await this.fetchClientsOfApplication(applicationId);
+            return saved;
+        },
+    },
+    state: () => {
+        return {
+            clients: [],
+            loading: false,
+            clientsLoadError: null,
+        };
+    },
+});
+
 export const useSessionsStore = defineStore('session', {
     actions: {
         async fetchUserSessions() {
@@ -929,8 +1064,8 @@ const keyDeletionRefusals = {
 
 function resetDataStores() {
     for (const useStore of [
-        useRolesStore, usePermissionsStore, useUsersStore, useAccessStore, useApplicationUsersStore, useSessionsStore,
-        useKeysStore, useApplicationsStore, useAuditStore,
+        useRolesStore, usePermissionsStore, useUsersStore, useAccessStore, useApplicationUsersStore,
+        useClientSecretsStore, useClientsStore, useSessionsStore, useKeysStore, useApplicationsStore, useAuditStore,
     ]) {
         useStore().$reset();
     }

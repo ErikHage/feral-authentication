@@ -8,7 +8,8 @@ import { rowWith, tableHeaders, tableRows, tableTitled } from '../../../helpers/
 import { routerAt } from '../../../helpers/routers';
 import ApplicationDetails from '@/views/admin/ApplicationDetails.vue';
 import {
-    useApplicationsStore, useApplicationUsersStore, useAuthenticationStore, useKeysStore, usePermissionsStore, useRolesStore,
+    useApplicationsStore, useApplicationUsersStore, useAuthenticationStore, useClientSecretsStore, useClientsStore, useKeysStore,
+    usePermissionsStore, useRolesStore,
 } from '@/store';
 
 // Feral's three, then Harvest's one
@@ -51,7 +52,7 @@ const withAccess = ({ userId, username, firstName, lastName }, roles = [], isSus
 
 // `tab` puts ?tab= in the url, as choosing a tab does; without it the page opens on Config
 async function mountDetails(applicationId = 'app-1', {
-    state = {}, listedKeys = keys, tab, applicationUsers = [], actorId = 'user-9',
+    state = {}, listedKeys = keys, tab, applicationUsers = [], actorId = 'user-9', clientSecret = {}, client = {},
 } = {}) {
     // Copies, so a test that changes a stored application can't change the next one's
     const pinia = createTestingPinia({
@@ -62,6 +63,8 @@ async function mountDetails(applicationId = 'app-1', {
             permission: { permissions: [readUsers, writeUsers] },
             user: { users: [alice, bob, carol] },
             applicationUser: { applicationUsers },
+            clientSecret,
+            client,
         },
     });
     // A getter, which the testing pinia lets a spec set
@@ -84,6 +87,7 @@ async function mountDetails(applicationId = 'app-1', {
     return {
         wrapper, router, applicationsStore, keysStore: useKeysStore(pinia), rolesStore: useRolesStore(pinia),
         permissionsStore: usePermissionsStore(pinia), applicationUsersStore: useApplicationUsersStore(pinia),
+        clientSecretsStore: useClientSecretsStore(pinia), clientsStore: useClientsStore(pinia),
     };
 }
 
@@ -132,6 +136,31 @@ describe('ApplicationDetails', () => {
 
         expect(rolesStore.fetchRolesOfApplication).not.toHaveBeenCalled();
         expect(permissionsStore.fetchPermissionsOfApplication).not.toHaveBeenCalled();
+    });
+
+    it("loads the application's client secrets, and its clients only when it is this service's own", async () => {
+        const feral = await mountDetails('app-1');
+        expect(feral.clientSecretsStore.fetchSecretsOfApplication).toHaveBeenCalledWith('app-1');
+        expect(feral.clientsStore.fetchClientsOfApplication).toHaveBeenCalledWith('app-1');
+
+        const harvest = await mountDetails('app-2');
+        expect(harvest.clientSecretsStore.fetchSecretsOfApplication).toHaveBeenCalledWith('app-2');
+        expect(harvest.clientsStore.fetchClientsOfApplication).not.toHaveBeenCalled();
+    });
+
+    // The clients' error stays in the store after this service's own page
+    it("shows why the client secrets or the clients couldn't be loaded, the clients only where they show", async () => {
+        const failed = {
+            clientSecret: { secretsLoadError: "Couldn't load the client secrets: the service failed (500)" },
+            client: { clientsLoadError: "Couldn't load the clients: the service failed (500)" },
+        };
+        const { wrapper } = await mountDetails('app-1', failed);
+        expect(wrapper.text()).toContain("Couldn't load the client secrets: the service failed (500)");
+        expect(wrapper.text()).toContain("Couldn't load the clients: the service failed (500)");
+
+        const { wrapper: other } = await mountDetails('app-2', failed);
+        expect(other.text()).toContain("Couldn't load the client secrets: the service failed (500)");
+        expect(other.text()).not.toContain("Couldn't load the clients");
     });
 
     it('shows its id as text, and its name, landing page and redirect URI as fields to edit', async () => {
@@ -293,13 +322,27 @@ describe('ApplicationDetails', () => {
         const tabNames = wrapper => wrapper.findAll('[role="tab"]').map(each => each.text());
         const selectedTab = wrapper => wrapper.find('[role="tab"][aria-selected="true"]').text();
 
-        it('opens on Config, with the application, and no tables', async () => {
-            const { wrapper } = await mountDetails();
+        it('opens on Config, with the application and its client secrets', async () => {
+            const { wrapper } = await mountDetails('app-2');
 
             expect(tabNames(wrapper)).toEqual(['Config', 'Keys', 'Authorization', 'Users']);
             expect(selectedTab(wrapper)).toBe('Config');
-            expect(inputLabelled(wrapper, 'Application Name').element.value).toBe('Feral');
-            expect(wrapper.findAllComponents({ name: 'FrDataTable' })).toHaveLength(0);
+            expect(inputLabelled(wrapper, 'Application Name').element.value).toBe('Harvest');
+            expect(wrapper.findAllComponents({ name: 'FrDataTable' }).map(table => table.props('title')))
+                .toEqual(['Client secrets']);
+        });
+
+        // No other application can have clients
+        it("adds Clients for this service's own application, and for no other", async () => {
+            const { wrapper } = await mountDetails('app-1', { tab: 'clients' });
+            expect(tabNames(wrapper)).toEqual(['Config', 'Keys', 'Authorization', 'Users', 'Clients']);
+            expect(selectedTab(wrapper)).toBe('Clients');
+            expect(wrapper.findComponent({ name: 'ApplicationClients' }).props('application'))
+                .toMatchObject({ applicationId: 'app-1' });
+
+            const { wrapper: other } = await mountDetails('app-2', { tab: 'clients' });
+            expect(selectedTab(other)).toBe('Config');
+            expect(other.findComponent({ name: 'ApplicationClients' }).exists()).toBe(false);
         });
 
         it('shows the roles and permissions on Authorization, and not the application', async () => {

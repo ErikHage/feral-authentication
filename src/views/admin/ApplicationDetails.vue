@@ -2,6 +2,7 @@
   <fr-page v-if="applicationDetails" title="Application Details">
     <LoadErrors :messages="[
       applicationsLoadError, keysLoadError, rolesLoadError, permissionsLoadError, applicationUsersLoadError, usersLoadError,
+      secretsLoadError, savedDetails.isAuthenticationService ? clientsLoadError : null,
     ]"/>
     <!-- Above the tabs, so it shows on each. Part of the page as it loads, so not read out -->
     <fr-alert
@@ -14,40 +15,44 @@
     <!-- The tab is kept in the url, so a reload or a link opens the same one -->
     <fr-tabs v-model="tab" :options="tabs" label="Application">
       <template #default="{ tab: shown }">
-        <fr-card v-if="shown === 'config'">
-          <fr-form v-model="formValid">
-            <fr-stack>
-              <!-- An application keeps its id: it is text under its label, not a field -->
-              <DetailValue label="Application Id"><fr-text>{{ applicationDetails.applicationId }}</fr-text></DetailValue>
-              <fr-text-field
-                  required
-                  v-model="applicationDetails.applicationName"
-                  label="Application Name"
-              ></fr-text-field>
-              <fr-text-field
-                  required
-                  v-model="applicationDetails.applicationUrl"
-                  label="Application Landing Page"
-              ></fr-text-field>
-              <fr-text-field
-                  v-model="applicationDetails.redirectUri"
-                  label="Redirect URI"
-                  hint="Where sign-in with PKCE returns, matched exactly. Empty turns it off"
-              ></fr-text-field>
-            </fr-stack>
-          </fr-form>
-          <template #actions>
-            <fr-btn
-                @click="refreshData">
-              Reset
-            </fr-btn>
-            <fr-btn
-                :disabled="!formValid || !isChanged"
-                @click="updateApplicationDetails">
-              Save
-            </fr-btn>
-          </template>
-        </fr-card>
+        <fr-stack v-if="shown === 'config'">
+          <fr-card>
+            <fr-form v-model="formValid">
+              <fr-stack>
+                <!-- An application keeps its id: it is text under its label, not a field -->
+                <DetailValue label="Application Id"><fr-text>{{ applicationDetails.applicationId }}</fr-text></DetailValue>
+                <fr-text-field
+                    required
+                    v-model="applicationDetails.applicationName"
+                    label="Application Name"
+                ></fr-text-field>
+                <fr-text-field
+                    required
+                    v-model="applicationDetails.applicationUrl"
+                    label="Application Landing Page"
+                ></fr-text-field>
+                <fr-text-field
+                    v-model="applicationDetails.redirectUri"
+                    label="Redirect URI"
+                    hint="Where sign-in with PKCE returns, matched exactly. Empty turns it off"
+                ></fr-text-field>
+              </fr-stack>
+            </fr-form>
+            <template #actions>
+              <fr-btn
+                  @click="refreshData">
+                Reset
+              </fr-btn>
+              <fr-btn
+                  :disabled="!formValid || !isChanged"
+                  @click="updateApplicationDetails">
+                Save
+              </fr-btn>
+            </template>
+          </fr-card>
+
+          <ClientSecretsCard :application="savedDetails"/>
+        </fr-stack>
 
         <fr-card v-if="shown === 'keys'" padding="none">
           <!-- The tab names it, so no heading; named for assistive tech -->
@@ -276,6 +281,8 @@
             </fr-data-table>
           </fr-card>
         </fr-stack>
+
+        <ApplicationClients v-if="shown === 'clients'" :application="savedDetails"/>
       </template>
     </fr-tabs>
 
@@ -391,14 +398,16 @@
 import { mapActions, mapState } from "pinia";
 
 import {
-  useApplicationsStore, useApplicationUsersStore, useAuthenticationStore, useKeysStore, usePermissionsStore, useRolesStore,
-  useUsersStore,
+  useApplicationsStore, useApplicationUsersStore, useAuthenticationStore, useClientSecretsStore, useClientsStore,
+  useKeysStore, usePermissionsStore, useRolesStore, useUsersStore,
 } from "@/store";
 import {
   FrAlert, FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm, FrIconBtn,
   FrInline, FrPage, FrSegmentedControl, FrSelect, FrStack, FrTabs, FrText, FrTextField, FrTextarea, FrTooltip,
   formatDateTime, formatDuration,
 } from "@feral-auth/vue-components";
+import ApplicationClients from "@/components/ApplicationClients.vue";
+import ClientSecretsCard from "@/components/ClientSecretsCard.vue";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { hasExpired } from "@/utils/dates";
@@ -411,9 +420,9 @@ export default {
   name: "ApplicationDetails",
 
   components: {
-    DetailValue, LoadErrors, FrAlert, FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm,
-    FrIconBtn, FrInline, FrPage, FrSegmentedControl, FrSelect, FrStack, FrTabs, FrText, FrTextField, FrTextarea,
-    FrTooltip,
+    ApplicationClients, ClientSecretsCard, DetailValue, LoadErrors, FrAlert, FrAutocomplete, FrBtn, FrCard, FrChip,
+    FrConfirmationDialog, FrDataTable, FrDialog, FrForm, FrIconBtn, FrInline, FrPage, FrSegmentedControl, FrSelect,
+    FrStack, FrTabs, FrText, FrTextField, FrTextarea, FrTooltip,
   },
 
   data() {
@@ -487,13 +496,17 @@ export default {
   },
 
   computed: {
-    // The application's own settings and keys, then who may do what in it, then who has it
-    tabs: () => [
-      { label: 'Config', value: 'config' },
-      { label: 'Keys', value: 'keys' },
-      { label: 'Authorization', value: 'authorization' },
-      { label: 'Users', value: 'users' },
-    ],
+    // The application's own settings and keys, then who may do what in it, then who has it, and, for
+    // this service's own, which applications may call it as themselves: no other can have clients
+    tabs() {
+      return [
+        { label: 'Config', value: 'config' },
+        { label: 'Keys', value: 'keys' },
+        { label: 'Authorization', value: 'authorization' },
+        { label: 'Users', value: 'users' },
+        ...(this.savedDetails?.isAuthenticationService ? [{ label: 'Clients', value: 'clients' }] : []),
+      ];
+    },
 
     tab: {
       get() {
@@ -576,6 +589,10 @@ export default {
 
     ...mapState(useUsersStore, ['users', 'usersLoadError']),
 
+    ...mapState(useClientSecretsStore, ['secretsLoadError']),
+
+    ...mapState(useClientsStore, ['clientsLoadError']),
+
     ...mapState(useAuthenticationStore, ['actor']),
 
     ...mapState(useKeysStore, {
@@ -620,6 +637,10 @@ export default {
     ...mapActions(useApplicationUsersStore, ['fetchUsersOfApplication', 'addUser', 'removeUser']),
 
     ...mapActions(useUsersStore, ['fetchUsers']),
+
+    ...mapActions(useClientSecretsStore, ['fetchSecretsOfApplication']),
+
+    ...mapActions(useClientsStore, ['fetchClientsOfApplication']),
 
     // As the service refuses them: an admin's own access to this service, and
     // the access of the last admin, which would leave no one who is not
@@ -819,6 +840,10 @@ export default {
       await this.fetchPermissionsOfApplication(this.savedDetails.applicationId);
       await this.fetchUsersOfApplication(this.savedDetails.applicationId);
       await this.fetchUsers();
+      await this.fetchSecretsOfApplication(this.savedDetails.applicationId);
+      if (this.savedDetails.isAuthenticationService) {
+        await this.fetchClientsOfApplication(this.savedDetails.applicationId);
+      }
     },
 
     // A failed save keeps the change, to correct or Reset
