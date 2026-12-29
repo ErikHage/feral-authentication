@@ -8,6 +8,27 @@
       <fr-tooltip text="Sessions">
         <fr-icon-btn icon="mdi-devices" :label="`Sessions of ${userDetails.username}`" :to="`/admin/users/${userId}/sessions`"/>
       </fr-tooltip>
+      <!-- Harmless, so it needs no dialog -->
+      <fr-tooltip v-if="suspended" text="Reinstate">
+        <fr-icon-btn icon="mdi-account-check" :label="`Reinstate ${userDetails.username}`" @click="reinstate"/>
+      </fr-tooltip>
+      <!-- Your own account would lock you out: the tooltip says why it's off -->
+      <fr-tooltip v-else :text="isSelf ? 'You can\'t suspend yourself' : 'Suspend'">
+        <fr-icon-btn
+            icon="mdi-account-cancel"
+            :label="`Suspend ${userDetails.username}`"
+            :disabled="isSelf"
+            @click="suspendDialog = true"
+        />
+      </fr-tooltip>
+      <fr-tooltip :text="isSelf ? 'You can\'t delete yourself' : 'Delete'">
+        <fr-icon-btn
+            icon="mdi-delete"
+            :label="`Delete ${userDetails.username}`"
+            :disabled="isSelf"
+            @click="deleteDialog = true"
+        />
+      </fr-tooltip>
     </template>
     <LoadErrors :messages="[userDetailsLoadError]"/>
 
@@ -36,36 +57,81 @@
         <fr-btn :disabled="!formValid || !isChanged" @click="save">Save</fr-btn>
       </template>
     </fr-card>
+
+    <fr-dialog
+        v-model="suspendDialog"
+        title="Suspend User"
+        confirm-text="Suspend"
+        confirm-color="danger"
+        @confirm="suspend"
+    >
+      <fr-stack>
+        <fr-table>
+          <tbody>
+          <tr>
+            <th>Username</th>
+            <td>{{ userDetails?.username }}</td>
+          </tr>
+          </tbody>
+        </fr-table>
+        <fr-text color="danger">They are signed out of every application, and can't sign in until reinstated.</fr-text>
+      </fr-stack>
+    </fr-dialog>
+
+    <fr-dialog
+        v-model="deleteDialog"
+        title="Delete User"
+        confirm-text="Delete"
+        confirm-color="danger"
+        @confirm="remove"
+    >
+      <fr-stack>
+        <fr-table>
+          <tbody>
+          <tr>
+            <th>Username</th>
+            <td>{{ userDetails?.username }}</td>
+          </tr>
+          </tbody>
+        </fr-table>
+        <fr-text color="danger">Are you sure? This cannot be undone!</fr-text>
+      </fr-stack>
+    </fr-dialog>
   </fr-page>
 </template>
 
 <script>
 import { mapActions, mapState } from "pinia";
 
-import { useUsersStore } from "@/store";
+import { useAuthenticationStore, useUsersStore } from "@/store";
+import { listQueries } from "@/utils/list-filters";
 import {
-  FrBtn, FrCard, FrChip, FrCopyField, FrForm, FrIconBtn, FrPage, FrStack, FrText, FrTextField, FrTooltip, formatDateTime,
+  FrBtn, FrCard, FrChip, FrCopyField, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrText, FrTextField,
+  FrTooltip, formatDateTime,
 } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
 
 /**
  * One user, for an admin, read by their id: who they are, their names to
- * edit, and the ways to their access and their sessions. The names typed
- * are the page's own until saved, so reloading the user leaves them be.
+ * edit, the ways to their access and their sessions, and suspending,
+ * reinstating or deleting them. The names typed are the page's own until
+ * saved, so reloading the user leaves them be.
  */
 export default {
   name: "UserDetails",
 
   components: {
-    DetailValue, LoadErrors, FrBtn, FrCard, FrChip, FrCopyField, FrForm, FrIconBtn, FrPage, FrStack, FrText,
-    FrTextField, FrTooltip,
+    DetailValue, LoadErrors, FrBtn, FrCard, FrChip, FrCopyField, FrDialog, FrForm, FrIconBtn, FrPage, FrStack,
+    FrTable, FrText, FrTextField, FrTooltip,
   },
 
   data() {
     return {
       form: { firstName: '', lastName: '' },
       formValid: false,
+      suspendDialog: false,
+      deleteDialog: false,
     };
   },
 
@@ -74,8 +140,17 @@ export default {
       'userDetails', 'userDetailsLoadError', 'userNotFound',
     ]),
 
+    ...mapState(useAuthenticationStore, [
+      'actor',
+    ]),
+
     userId() {
       return this.$route.params.userId;
+    },
+
+    // The service doesn't stop an admin suspending or deleting themself, so the page does
+    isSelf() {
+      return this.actor?.userId === this.userId;
     },
 
     suspended() {
@@ -91,7 +166,7 @@ export default {
     formatDateTime,
 
     ...mapActions(useUsersStore, [
-      'fetchUserDetails', 'updateUser',
+      'fetchUserDetails', 'updateUser', 'suspendUser', 'reinstateUser', 'deleteUser',
     ]),
 
     // Loads the user, and puts their saved names back in the fields
@@ -105,6 +180,26 @@ export default {
     async save() {
       if (await this.updateUser({ userId: this.userId, ...this.form })) {
         await this.load();
+      }
+    },
+
+    // Reloads the user but not the fields, so names typed and not yet saved stay
+    async suspend() {
+      this.suspendDialog = false;
+      await this.suspendUser(this.userId);
+      await this.fetchUserDetails(this.userId);
+    },
+
+    async reinstate() {
+      await this.reinstateUser(this.userId);
+      await this.fetchUserDetails(this.userId);
+    },
+
+    // There's nothing left to show, so back to the list, as it was last filtered
+    async remove() {
+      this.deleteDialog = false;
+      if (await this.deleteUser(this.userId)) {
+        await this.$router.push({ path: '/admin/users', query: listQueries.UsersAdmin ?? {} });
       }
     },
   },

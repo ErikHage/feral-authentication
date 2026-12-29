@@ -12,9 +12,10 @@ const unknownUserPath = 'admin/users/ui-no-such-user';
 
 /**
  * One user's details page, as Playwright sees it: what can't be changed,
- * each text in a group its label names, then the names as fields. Its path
- * holds the user's id, so it's reached from the users page, not opened; an
- * unknown id is opened, to see the page say so.
+ * each text in a group its label names, then the names as fields, and its
+ * actions as icon buttons named for the user. Its path holds the user's id,
+ * so it's reached from the users page, not opened; an unknown id is opened,
+ * to see the page say so.
  */
 export function createUserDetailsPageDriver(page) {
     const main = page.getByRole('main');
@@ -23,6 +24,27 @@ export function createUserDetailsPageDriver(page) {
     const detail = label => main.getByRole('group', { name: label, exact: true });
     const field = label => main.getByRole('textbox', { name: label, exact: true });
     const saveButton = main.getByRole('button', { name: 'Save', exact: true });
+    const action = (name, username) => main.getByRole('button', { name: `${name} ${username}`, exact: true });
+
+    // Dialogs open outside main
+    const suspendDialog = page.getByRole('dialog').filter({ hasText: 'Suspend User' });
+    const deleteDialog = page.getByRole('dialog').filter({ hasText: 'Delete User' });
+
+    /** After a suspension or reinstatement: the service's message, then the status and the action it offers now. */
+    async function showsSuspension(username, suspended, message, what) {
+        await expectMessageShown(messageSaying(page, message), what);
+        await expectText(detail('Status'), suspended ? 'Suspended' : 'Active', what);
+        await expectVisible(action(suspended ? 'Reinstate' : 'Suspend', username), what);
+    }
+
+    /** A button the admin can't use on themself: off, and its tooltip says why. */
+    async function isOffSaying(button, reason, what) {
+        await expectDisabled(button, what);
+        // A disabled button takes no pointer events, so the tooltip's wrapper is hovered. Every
+        // icon has a tooltip, so this one is found by what it says
+        await button.locator('..').hover();
+        await expectVisible(page.getByRole('tooltip').filter({ hasText: reason }), what);
+    }
 
     // The id the page is at, once it's there
     async function shownUserId(what) {
@@ -69,6 +91,41 @@ export function createUserDetailsPageDriver(page) {
             await expectValue(field('First Name'), firstName, what);
             // Once reloaded, there's nothing left to save
             await expectDisabled(saveButton, what);
+        },
+
+        async suspendUser({ username }) {
+            await action('Suspend', username).click();
+            await expectText(suspendDialog.getByRole('cell'), username, `confirming the suspension of ${username}`);
+            await suspendDialog.getByRole('button', { name: 'Suspend', exact: true }).click();
+        },
+
+        async showsTheUserSuspended({ username }) {
+            await showsSuspension(username, true, 'User suspended.', `suspending the user ${username}`);
+        },
+
+        /** Reinstating asks nothing first. */
+        async reinstateUser({ username }) {
+            await action('Reinstate', username).click();
+        },
+
+        async showsTheUserReinstated({ username }) {
+            await showsSuspension(username, false, 'User reinstated.', `reinstating the user ${username}`);
+        },
+
+        /** Confirms in the Delete dialog; the page then goes back to the users. */
+        async deleteUser({ username }) {
+            await action('Delete', username).click();
+            await expectText(deleteDialog.getByRole('cell'), username, `confirming the deletion of ${username}`);
+            await deleteDialog.getByRole('button', { name: 'Delete', exact: true }).click();
+        },
+
+        async cannotSuspendOrDeleteThemself({ username }) {
+            const what = `looking at their own page, as ${username}`;
+
+            await expectVisible(heading, what);
+            await isOffSaying(action('Suspend', username), "You can't suspend yourself", what);
+            await page.mouse.move(0, 0);
+            await isOffSaying(action('Delete', username), "You can't delete yourself", what);
         },
 
         async openUnknownUser() {

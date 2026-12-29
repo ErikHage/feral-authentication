@@ -3,9 +3,12 @@ import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
 import { buttonLabelled, fieldLabels, inputLabelled, typeInto } from '../../../helpers/fields';
 import { chipsOf, detailsOf, groupOf } from '../../../helpers/details';
+import { dialogTitled, findDialog } from '../../../helpers/dialogs';
+import { tableRows } from '../../../helpers/tables';
 import { routerAt } from '../../../helpers/routers';
 import UserDetails from '@/views/admin/UserDetails.vue';
-import { useUsersStore } from '@/store';
+import { listQueries, rememberListQuery } from '@/utils/list-filters';
+import { useAuthenticationStore, useUsersStore } from '@/store';
 
 // As usersApi.fetchUser maps them
 const alice = {
@@ -17,8 +20,10 @@ const suspendedBob = {
     username: 'bob', lastLogin: null, isSuspended: 'Y',
 };
 
-async function mountPage({ userId = 'user-1', user = {} } = {}) {
+// The admin looking at the page: someone else, unless a test says otherwise
+async function mountPage({ userId = 'user-1', user = {}, actorId = 'user-9' } = {}) {
     const pinia = createTestingPinia({ initialState: { user: { userDetails: alice, ...user } } });
+    useAuthenticationStore(pinia).actor = { userId: actorId };
     const router = await routerAt('/admin/users/:userId', `/admin/users/${userId}`);
     const wrapper = mountWithPlugins(UserDetails, { attachTo: document.body, global: { plugins: [pinia, router] } });
     await flushPromises();
@@ -33,9 +38,15 @@ async function click(target) {
 
 const names = wrapper => ['First Name', 'Last Name'].map(label => inputLabelled(wrapper, label).element.value);
 
+const tooltipsOf = wrapper => wrapper.findAllComponents({ name: 'FrTooltip' })
+    .map(tooltip => [tooltip.props('text'), tooltip.find('button, a').attributes('aria-label')]);
+
+const action = (wrapper, label) => wrapper.find(`[aria-label="${label}"]`);
+
 describe('UserDetails', () => {
     afterEach(() => {
         vi.restoreAllMocks();
+        delete listQueries.UsersAdmin;
     });
 
     it('loads the user in the url', async () => {
@@ -85,16 +96,147 @@ describe('UserDetails', () => {
     });
 
     // As in the users list: icons, named for the user, with tooltips
-    it("leads to the user's access and sessions, by icons with tooltips", async () => {
+    it('gives each action an icon and a tooltip, by what the user can do', async () => {
+        const active = await mountPage();
+        expect(tooltipsOf(active.wrapper)).toEqual([
+            ['Manage access', 'Manage access of alice'],
+            ['Sessions', 'Sessions of alice'],
+            ['Suspend', 'Suspend alice'],
+            ['Delete', 'Delete alice'],
+        ]);
+        active.wrapper.unmount();
+
+        const suspended = await mountPage({ userId: 'user-2', user: { userDetails: suspendedBob } });
+        expect(tooltipsOf(suspended.wrapper).map(([text]) => text)).toEqual(['Manage access', 'Sessions', 'Reinstate', 'Delete']);
+    });
+
+    it("leads to the user's access and sessions", async () => {
         const { wrapper } = await mountPage();
 
-        const tooltips = wrapper.findAllComponents({ name: 'FrTooltip' })
-            .map(tooltip => [tooltip.props('text'), tooltip.find('a').attributes('aria-label'), tooltip.find('a').attributes('href')]);
+        expect(action(wrapper, 'Manage access of alice').attributes('href')).toBe('/admin/authorization/user-1');
+        expect(action(wrapper, 'Sessions of alice').attributes('href')).toBe('/admin/users/user-1/sessions');
+    });
 
-        expect(tooltips).toEqual([
-            ['Manage access', 'Manage access of alice', '/admin/authorization/user-1'],
-            ['Sessions', 'Sessions of alice', '/admin/users/user-1/sessions'],
-        ]);
+    describe('on your own page', () => {
+        it("turns off Suspend and Delete, and says why in their tooltips", async () => {
+            const { wrapper } = await mountPage({ actorId: 'user-1' });
+
+            expect(tooltipsOf(wrapper)).toEqual([
+                ['Manage access', 'Manage access of alice'],
+                ['Sessions', 'Sessions of alice'],
+                ["You can't suspend yourself", 'Suspend alice'],
+                ["You can't delete yourself", 'Delete alice'],
+            ]);
+            expect(action(wrapper, 'Suspend alice').attributes('disabled')).toBeDefined();
+            expect(action(wrapper, 'Delete alice').attributes('disabled')).toBeDefined();
+        });
+
+        // Reinstating yourself can't lock you out, and you couldn't be here suspended anyway
+        it('leaves the links, and the names, to use', async () => {
+            const { wrapper } = await mountPage({ actorId: 'user-1' });
+
+            expect(action(wrapper, 'Sessions of alice').attributes('disabled')).toBeUndefined();
+            expect(inputLabelled(wrapper, 'First Name').attributes('disabled')).toBeUndefined();
+        });
+    });
+
+    // Alice isn't suspended
+    describe('suspending the user', () => {
+        it('asks first, naming the user and what suspending does', async () => {
+            const { wrapper } = await mountPage();
+
+            await click(action(wrapper, 'Suspend alice'));
+
+            const dialog = dialogTitled('Suspend User');
+            expect(tableRows(dialog)).toEqual([['alice']]);
+            expect(dialog.text()).toContain("They are signed out of every application, and can't sign in until reinstated.");
+        });
+
+        it('suspends them, closes and reloads, keeping names typed and not saved', async () => {
+            const { wrapper, store } = await mountPage();
+            await typeInto(wrapper, 'First Name', 'Alicia');
+            await click(action(wrapper, 'Suspend alice'));
+
+            await click(buttonLabelled(dialogTitled('Suspend User'), 'Suspend'));
+
+            expect(store.suspendUser).toHaveBeenCalledWith('user-1');
+            expect(store.fetchUserDetails).toHaveBeenCalledTimes(2);
+            expect(findDialog('Suspend User')).toBeUndefined();
+            expect(names(wrapper)).toEqual(['Alicia', 'Smith']);
+        });
+
+        it('suspends nobody when cancelled', async () => {
+            const { wrapper, store } = await mountPage();
+            await click(action(wrapper, 'Suspend alice'));
+
+            await click(buttonLabelled(dialogTitled('Suspend User'), 'Cancel'));
+
+            expect(store.suspendUser).not.toHaveBeenCalled();
+            expect(findDialog('Suspend User')).toBeUndefined();
+        });
+    });
+
+    it('reinstates a suspended user at once, and reloads, keeping names typed and not saved', async () => {
+        const { wrapper, store } = await mountPage({ userId: 'user-2', user: { userDetails: suspendedBob } });
+        await typeInto(wrapper, 'Last Name', 'Jonas');
+
+        await click(action(wrapper, 'Reinstate bob'));
+
+        expect(store.reinstateUser).toHaveBeenCalledWith('user-2');
+        expect(store.fetchUserDetails).toHaveBeenCalledTimes(2);
+        expect(names(wrapper)).toEqual(['Bob', 'Jonas']);
+    });
+
+    describe('deleting the user', () => {
+        it('asks first, naming the user, and warns in the danger colour', async () => {
+            const { wrapper } = await mountPage();
+
+            await click(action(wrapper, 'Delete alice'));
+
+            const dialog = dialogTitled('Delete User');
+            expect(tableRows(dialog)).toEqual([['alice']]);
+            const warning = wrapper.findAllComponents({ name: 'FrText' })
+                .find(text => text.text() === 'Are you sure? This cannot be undone!');
+            expect(warning?.props('color')).toBe('danger');
+        });
+
+        it('deletes them, then goes back to the users as they were last filtered', async () => {
+            const { wrapper, router, store } = await mountPage();
+            rememberListQuery('UsersAdmin', { status: 'suspended' });
+            store.deleteUser.mockResolvedValue(true);
+            await click(action(wrapper, 'Delete alice'));
+
+            await click(buttonLabelled(dialogTitled('Delete User'), 'Delete'));
+
+            expect(store.deleteUser).toHaveBeenCalledWith('user-1');
+            // A navigation takes more than one turn of the promises
+            await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/admin/users?status=suspended'));
+        });
+
+        // The store says why, such as their being the last admin
+        it('stays on the page when the delete fails', async () => {
+            const { wrapper, router, store } = await mountPage();
+            store.deleteUser.mockResolvedValue(false);
+            await click(action(wrapper, 'Delete alice'));
+
+            await click(buttonLabelled(dialogTitled('Delete User'), 'Delete'));
+            // Long enough for a navigation to have landed, had one started
+            await new Promise(resolve => setTimeout(resolve, 50));
+            await flushPromises();
+
+            expect(router.currentRoute.value.fullPath).toBe('/admin/users/user-1');
+            expect(findDialog('Delete User')).toBeUndefined();
+        });
+
+        it('deletes nothing when cancelled', async () => {
+            const { wrapper, store } = await mountPage();
+            await click(action(wrapper, 'Delete alice'));
+
+            await click(buttonLabelled(dialogTitled('Delete User'), 'Cancel'));
+
+            expect(store.deleteUser).not.toHaveBeenCalled();
+            expect(findDialog('Delete User')).toBeUndefined();
+        });
     });
 
     it('says there is no user with an unknown id, and shows nothing of one', async () => {

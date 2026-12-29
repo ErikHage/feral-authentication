@@ -335,15 +335,18 @@ export const useUsersStore = defineStore('user', {
                 return false;
             }
         },
+        // Resolves to whether it deleted
         async deleteUser(userId) {
             try {
                 await usersApi.deleteUser(storageUtils.tryToLoadTokenFromStorage(), userId);
                 notify('success', 'User deleted successfully.');
+                return true;
             } catch (err) {
                 console.log(err);
                 notify('error', failureMessage(err, "Couldn't delete the user", {
                     409: 'they are the last admin',
                 }));
+                return false;
             }
         },
         async suspendUser(userId) {

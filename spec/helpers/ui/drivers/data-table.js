@@ -4,11 +4,13 @@ import { selectField } from './select';
 /**
  * The admin pages' tables, as Playwright sees them: a Vuetify data table in
  * `main`, with an Actions column of icons. A row is found by a cell that
- * reads `key` exactly: a username, or a role's name.
+ * reads `key` exactly: a username, or a role's name. A page whose key cell
+ * can hold more, such as a chip after the username, says how that cell
+ * reads with `keyCell`, a key to the cell's name.
  *
  * Not a page driver: page drivers build one to share its locators.
  */
-export function createDataTable(page) {
+export function createDataTable(page, { keyCell = key => key } = {}) {
     const main = page.getByRole('main');
 
     // The table pages at 10 rows, and the service lists in no particular order.
@@ -18,7 +20,7 @@ export function createDataTable(page) {
     const rowsPerPageValue = main.getByRole('combobox', { name: 'Items per page:' });
 
     const row = key => main.getByRole('row')
-        .filter({ has: page.getByRole('cell', { name: key, exact: true }) });
+        .filter({ has: page.getByRole('cell', { name: keyCell(key), exact: true }) });
 
     return {
         row,

@@ -5,7 +5,8 @@ import { shellComponents } from './routed-page';
 
 /**
  * One user's details page, in words. It's reached from the users page,
- * through `usersAdminPage.openDetails`.
+ * through `usersAdminPage.openDetails`. Suspending, reinstating and deleting
+ * a user happen here.
  */
 export function createUserDetailsPage(world, driver) {
     return {
@@ -42,6 +43,54 @@ export function createUserDetailsPage(world, driver) {
             const params = parseDslArgs(args, { user: user(), firstName: required() });
 
             await driver.showsTheUserRenamed(world.userNamed(params.user), params.firstName);
+        },
+
+        /** Suspends the `user`, confirming in the Suspend dialog. */
+        async suspendUser(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.suspendUser(world.userNamed(params.user));
+        },
+
+        /** After `suspendUser`: the `user`'s status is Suspended, and they may be reinstated. */
+        async checkUserIsSuspended(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.showsTheUserSuspended(world.userNamed(params.user));
+        },
+
+        /** Reinstates the suspended `user`. */
+        async reinstateUser(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.reinstateUser(world.userNamed(params.user));
+        },
+
+        /** After `reinstateUser`: the `user`'s status is Active, and they may be suspended again. */
+        async checkUserIsReinstated(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.showsTheUserReinstated(world.userNamed(params.user));
+        },
+
+        /**
+         * Deletes the `user`, confirming in the Delete dialog. The page goes
+         * back to the users, where `usersAdminPage.checkUserIsDeleted` follows.
+         */
+        async deleteUser(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.deleteUser(world.userNamed(params.user));
+        },
+
+        /**
+         * On their own page, the logged-in `user`: Suspend and Delete are off,
+         * each tooltip saying why.
+         */
+        async checkCannotSuspendOrDeleteThemself(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.cannotSuspendOrDeleteThemself(world.credentialsFor(params.user));
         },
 
         /** Goes to the page of a user id the service doesn't have. No parameters. */

@@ -63,12 +63,15 @@ test.describe("An application's users", () => {
         });
 
         // A suspended user's access is kept, and comes back with them
-        test('marks a suspended user', async ({ applicationDetailsPage, usersAdminPage, applicationsAdminPage }) => {
+        test('marks a suspended user', async ({
+            applicationDetailsPage, usersAdminPage, userDetailsPage, applicationsAdminPage,
+        }) => {
             await applicationDetailsPage.addUser('application: game', 'user: bob');
             await applicationDetailsPage.nav.goToUsers();
-            await usersAdminPage.suspendUser('user: bob');
-            await usersAdminPage.checkUserIsSuspended('user: bob');
-            await usersAdminPage.nav.goToApplications();
+            await usersAdminPage.openDetails('user: bob');
+            await userDetailsPage.suspendUser('user: bob');
+            await userDetailsPage.checkUserIsSuspended('user: bob');
+            await userDetailsPage.nav.goToApplications();
 
             await applicationsAdminPage.openDetails('application: game');
 

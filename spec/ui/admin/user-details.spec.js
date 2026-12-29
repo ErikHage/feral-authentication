@@ -35,6 +35,51 @@ test.describe('User details page', () => {
 
             await userDetailsPage.checkUserIsRenamed('user: bob', 'firstName: Robert');
         });
+
+        test('suspends a user, who can then no longer log in', async ({
+            usersAdminPage, userDetailsPage, authorizationAdminPage, loginPage,
+        }) => {
+            await usersAdminPage.nav.goToAuthorization();
+            await authorizationAdminPage.grantApplication('user: bob', 'application: Feral Authentication');
+            await authorizationAdminPage.nav.goToUsers();
+            await usersAdminPage.openDetails('user: bob');
+
+            await userDetailsPage.suspendUser('user: bob');
+            await userDetailsPage.checkUserIsSuspended('user: bob');
+
+            // His password is right: he has access, so only the suspension refuses him
+            await userDetailsPage.appBar.logOut();
+            await loginPage.checkIsShown();
+            await loginPage.logIn('user: bob');
+            await loginPage.checkLoginIsRejected();
+        });
+
+        test('reinstates a suspended user', async ({ usersAdminPage, userDetailsPage }) => {
+            await usersAdminPage.openDetails('user: bob');
+            await userDetailsPage.suspendUser('user: bob');
+            await userDetailsPage.checkUserIsSuspended('user: bob');
+
+            await userDetailsPage.reinstateUser('user: bob');
+
+            await userDetailsPage.checkUserIsReinstated('user: bob');
+        });
+
+        test('deletes a user, then goes back to the users', async ({ usersAdminPage, userDetailsPage }) => {
+            await usersAdminPage.openDetails('user: bob');
+            await userDetailsPage.checkShowsUser('user: bob');
+
+            await userDetailsPage.deleteUser('user: bob');
+
+            await usersAdminPage.checkIsShown();
+            await usersAdminPage.checkUserIsDeleted('user: bob');
+        });
+    });
+
+    // The service would let them, and lock them out
+    test("won't let an admin suspend or delete themself", async ({ usersAdminPage, userDetailsPage }) => {
+        await usersAdminPage.openDetails('user: admin');
+
+        await userDetailsPage.checkCannotSuspendOrDeleteThemself('user: admin');
     });
 
     test('says there is no user with an unknown id', async ({ userDetailsPage }) => {

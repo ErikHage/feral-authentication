@@ -179,12 +179,16 @@ describe('useUsersStore', () => {
         });
     });
 
-    it('resolves to whether the update saved', async () => {
-        usersApi.updateUser.mockResolvedValueOnce({});
-        expect(await store.updateUser(alice)).toBe(true);
+    // The details page reloads after a save, and leaves after a delete, only when they worked
+    it.each([
+        ['updateUser', alice],
+        ['deleteUser', 'user-1'],
+    ])('%s resolves to whether it worked', async (action, arg) => {
+        usersApi[action].mockResolvedValueOnce({});
+        expect(await store[action](arg)).toBe(true);
 
-        usersApi.updateUser.mockRejectedValueOnce(httpError(500));
-        expect(await store.updateUser(alice)).toBe(false);
+        usersApi[action].mockRejectedValueOnce(httpError(500));
+        expect(await store[action](arg)).toBe(false);
     });
 
     // Deleting the last admin would leave nobody to give the role back

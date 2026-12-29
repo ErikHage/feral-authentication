@@ -1,9 +1,8 @@
 import { flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
-import { buttonLabelled, fieldLabelled, fieldLabels, inputLabelled } from '../../../helpers/fields';
+import { buttonLabelled, fieldLabelled, inputLabelled } from '../../../helpers/fields';
 import { dialogTitled, findDialog } from '../../../helpers/dialogs';
-import { detailsOf } from '../../../helpers/details';
 import { rowWith, tableHeaders, tableRows } from '../../../helpers/tables';
 import { linkRouter } from '../../../helpers/routers';
 import UsersAdmin from '@/views/admin/UsersAdmin.vue';
@@ -62,13 +61,24 @@ describe('UsersAdmin', () => {
     it('lists the users', async () => {
         const { wrapper } = await mountPage();
 
-        expect(tableHeaders(wrapper)).toEqual(
-            ['First Name', 'Last Name', 'Username', 'Email', 'Last Login', 'Suspended', 'Actions']);
+        expect(tableHeaders(wrapper)).toEqual(['First Name', 'Last Name', 'Username', 'Email', 'Last Login', 'Actions']);
         expect(tableRows(wrapper)).toEqual([
             // 12:00 UTC, in New York, the suite's time zone
-            ['Alice', 'Smith', 'alice', 'alice@example.test', 'Oct 1, 2026, 8:00 AM', 'N', ''],
-            ['Bob', 'Jones', 'bob', 'bob@example.test', '—', 'Y', ''],
+            ['Alice', 'Smith', 'alice', 'alice@example.test', 'Oct 1, 2026, 8:00 AM', ''],
+            // The chip's label runs on from the username, with no space in the text between
+            ['Bob', 'Jones', 'bobSuspended', 'bob@example.test', '—', ''],
         ]);
+    });
+
+    // Bob is suspended, and alice isn't
+    it('marks a suspended user with a chip beside their username', async () => {
+        const { wrapper } = await mountPage();
+
+        const chipsIn = email => rowWith(wrapper, email).findAllComponents({ name: 'FrChip' })
+            .map(chip => [chip.props('label'), chip.props('color')]);
+
+        expect(chipsIn('alice@example.test')).toEqual([]);
+        expect(chipsIn('bob@example.test')).toEqual([['Suspended', 'danger']]);
     });
 
     describe('filtering', () => {
@@ -152,7 +162,7 @@ describe('UsersAdmin', () => {
             await click(buttonLabelled(dialog, 'Save'));
 
             expect(store.addUser).toHaveBeenCalledWith({
-                userId: '', firstName: 'Carol', lastName: 'White',
+                firstName: 'Carol', lastName: 'White',
                 email: 'carol@example.test', username: 'carol', password: 'a-secret-for-carol',
             });
             expect(store.fetchShownUsers).toHaveBeenCalledTimes(2);
@@ -239,7 +249,7 @@ describe('UsersAdmin', () => {
     it("leads from a user's details button to their details", async () => {
         const { wrapper } = await mountPage();
 
-        const details = rowWith(wrapper, 'bob').find('[aria-label="Details of bob"]');
+        const details = rowWith(wrapper, 'bob@example.test').find('[aria-label="Details of bob"]');
 
         expect(details.attributes('href')).toBe('/admin/users/user-2');
     });
@@ -247,7 +257,7 @@ describe('UsersAdmin', () => {
     it("leads from a user's key button to their access", async () => {
         const { wrapper } = await mountPage();
 
-        const manage = rowWith(wrapper, 'bob').find('[aria-label="Manage access of bob"]');
+        const manage = rowWith(wrapper, 'bob@example.test').find('[aria-label="Manage access of bob"]');
 
         expect(manage.attributes('href')).toBe('/admin/authorization/user-2');
     });
@@ -255,172 +265,24 @@ describe('UsersAdmin', () => {
     it("leads from a user's sessions button to their sessions", async () => {
         const { wrapper } = await mountPage();
 
-        const sessions = rowWith(wrapper, 'bob').find('[aria-label="Sessions of bob"]');
+        const sessions = rowWith(wrapper, 'bob@example.test').find('[aria-label="Sessions of bob"]');
 
         expect(sessions.attributes('href')).toBe('/admin/users/user-2/sessions');
     });
 
-    describe('editing a user', () => {
-        it("opens the form with the user's email and username as text, only the name to edit, and no password", async () => {
-            const { wrapper } = await mountPage();
-
-            await click(rowWith(wrapper, 'bob').find('[aria-label="Edit bob"]'));
-
-            const dialog = dialogTitled('Edit User');
-            expect(detailsOf(dialog)).toEqual([['Email', 'bob@example.test'], ['Username', 'bob']]);
-            const fields = fieldLabels(dialog)
-                .map(label => [label, inputLabelled(dialog, label).element.value, inputLabelled(dialog, label).element.disabled]);
-            expect(fields).toEqual([
-                ['First Name', 'Bob', false],
-                ['Last Name', 'Jones', false],
-            ]);
-            expect(() => fieldLabelled(dialog, 'Password')).toThrow('no field labelled "Password"');
-        });
-
-        it('can be saved without a password', async () => {
-            const { wrapper } = await mountPage();
-
-            await click(rowWith(wrapper, 'bob').find('[aria-label="Edit bob"]'));
-
-            expect(buttonLabelled(dialogTitled('Edit User'), 'Save').attributes('disabled')).toBeUndefined();
-        });
-
-        it("updates the user's name, closes and reloads", async () => {
-            const { wrapper, store } = await mountPage();
-            await click(rowWith(wrapper, 'bob').find('[aria-label="Edit bob"]'));
-            await inputLabelled(dialogTitled('Edit User'), 'First Name').setValue('Robert');
-
-            await click(buttonLabelled(dialogTitled('Edit User'), 'Save'));
-
-            expect(store.updateUser).toHaveBeenCalledWith(expect.objectContaining({
-                userId: 'user-2', firstName: 'Robert', lastName: 'Jones',
-            }));
-            expect(store.addUser).not.toHaveBeenCalled();
-            expect(store.fetchShownUsers).toHaveBeenCalledTimes(2);
-            expect(findDialog('Edit User')).toBeUndefined();
-        });
-
-        it('opens an empty Add form after an edit', async () => {
-            const { wrapper } = await mountPage();
-            await click(rowWith(wrapper, 'bob').find('[aria-label="Edit bob"]'));
-            await click(buttonLabelled(dialogTitled('Edit User'), 'Cancel'));
-
-            await click(buttonLabelled(wrapper, 'Add'));
-
-            expect(formValues(dialogTitled('Add User'))).toEqual(['', '', '', '', '']);
-        });
-    });
-
-    describe('deleting a user', () => {
-        it('asks first, naming the user', async () => {
-            const { wrapper } = await mountPage();
-
-            await click(rowWith(wrapper, 'bob').find('[aria-label="Delete bob"]'));
-
-            const dialog = dialogTitled('Delete User');
-            expect(tableRows(dialog)).toEqual([['bob']]);
-            expect(dialog.text()).toContain('Are you sure? This cannot be undone!');
-        });
-
-        it('warns in the danger colour', async () => {
-            const { wrapper } = await mountPage();
-
-            await click(rowWith(wrapper, 'bob').find('[aria-label="Delete bob"]'));
-
-            const warning = wrapper.findAllComponents({ name: 'FrText' })
-                .find(text => text.text() === 'Are you sure? This cannot be undone!');
-            expect(warning?.props('color')).toBe('danger');
-        });
-
-        it('deletes the user, closes and reloads', async () => {
-            const { wrapper, store } = await mountPage();
-            await click(rowWith(wrapper, 'bob').find('[aria-label="Delete bob"]'));
-
-            await click(buttonLabelled(dialogTitled('Delete User'), 'Delete'));
-
-            expect(store.deleteUser).toHaveBeenCalledWith('user-2');
-            expect(store.fetchShownUsers).toHaveBeenCalledTimes(2);
-            expect(findDialog('Delete User')).toBeUndefined();
-        });
-
-        it('deletes nothing when cancelled', async () => {
-            const { wrapper, store } = await mountPage();
-            await click(rowWith(wrapper, 'bob').find('[aria-label="Delete bob"]'));
-
-            await click(buttonLabelled(dialogTitled('Delete User'), 'Cancel'));
-
-            expect(store.deleteUser).not.toHaveBeenCalled();
-            expect(findDialog('Delete User')).toBeUndefined();
-        });
-    });
-
-    // Alice isn't suspended, and bob is
-    describe('suspending a user', () => {
-        it('offers to suspend a user who is not suspended, and to reinstate one who is', async () => {
-            const { wrapper } = await mountPage();
-
-            expect(rowWith(wrapper, 'alice').find('[aria-label="Suspend alice"]').exists()).toBe(true);
-            expect(rowWith(wrapper, 'alice').find('[aria-label="Reinstate alice"]').exists()).toBe(false);
-            expect(rowWith(wrapper, 'bob').find('[aria-label="Reinstate bob"]').exists()).toBe(true);
-            expect(rowWith(wrapper, 'bob').find('[aria-label="Suspend bob"]').exists()).toBe(false);
-        });
-
-        it('asks first, naming the user and what suspending does', async () => {
-            const { wrapper } = await mountPage();
-
-            await click(rowWith(wrapper, 'alice').find('[aria-label="Suspend alice"]'));
-
-            const dialog = dialogTitled('Suspend User');
-            expect(tableRows(dialog)).toEqual([['alice']]);
-            expect(dialog.text()).toContain("They are signed out of every application, and can't sign in until reinstated.");
-        });
-
-        it('suspends the user, closes and reloads', async () => {
-            const { wrapper, store } = await mountPage();
-            await click(rowWith(wrapper, 'alice').find('[aria-label="Suspend alice"]'));
-
-            await click(buttonLabelled(dialogTitled('Suspend User'), 'Suspend'));
-
-            expect(store.suspendUser).toHaveBeenCalledWith('user-1');
-            expect(store.fetchShownUsers).toHaveBeenCalledTimes(2);
-            expect(findDialog('Suspend User')).toBeUndefined();
-        });
-
-        it('suspends nobody when cancelled', async () => {
-            const { wrapper, store } = await mountPage();
-            await click(rowWith(wrapper, 'alice').find('[aria-label="Suspend alice"]'));
-
-            await click(buttonLabelled(dialogTitled('Suspend User'), 'Cancel'));
-
-            expect(store.suspendUser).not.toHaveBeenCalled();
-            expect(findDialog('Suspend User')).toBeUndefined();
-        });
-
-        it('reinstates a suspended user at once, and reloads', async () => {
-            const { wrapper, store } = await mountPage();
-
-            await click(rowWith(wrapper, 'bob').find('[aria-label="Reinstate bob"]'));
-
-            expect(store.reinstateUser).toHaveBeenCalledWith('user-2');
-            expect(store.fetchShownUsers).toHaveBeenCalledTimes(2);
-        });
-    });
-
-    // Each action's icon is named by a tooltip, which wraps its button
-    it('gives each action a tooltip, by what the user can do', async () => {
+    // Each action's icon is named by a tooltip, which wraps its button. Editing, suspending
+    // and deleting are on the user's own page
+    it('gives each action a tooltip, and leads only to other pages', async () => {
         const { wrapper } = await mountPage();
 
-        const tooltipsIn = username => rowWith(wrapper, username).findAllComponents({ name: 'FrTooltip' })
+        const tooltipsIn = email => rowWith(wrapper, email).findAllComponents({ name: 'FrTooltip' })
             .map(tooltip => [tooltip.props('text'), tooltip.find('button, a').attributes('aria-label')]);
 
-        expect(tooltipsIn('alice')).toEqual([
+        expect(tooltipsIn('alice@example.test')).toEqual([
             ['Details', 'Details of alice'],
             ['Manage access', 'Manage access of alice'],
             ['Sessions', 'Sessions of alice'],
-            ['Edit', 'Edit alice'],
-            ['Suspend', 'Suspend alice'],
-            ['Delete', 'Delete alice'],
         ]);
-        expect(tooltipsIn('bob').map(([text]) => text)).toEqual(['Details', 'Manage access', 'Sessions', 'Edit', 'Reinstate', 'Delete']);
+        expect(tooltipsIn('bob@example.test').map(([text]) => text)).toEqual(['Details', 'Manage access', 'Sessions']);
     });
 });
