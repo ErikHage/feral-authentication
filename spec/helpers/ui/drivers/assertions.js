@@ -17,6 +17,12 @@ export async function expectVisible(locator, what) {
     await expect(locator, failureMessage(what, `${locator} to be visible`)).toBeVisible();
 }
 
+/** Visible, and not faded out: `toBeVisible` passes at opacity 0. */
+export async function expectOpaque(locator, what) {
+    await expectVisible(locator, what);
+    await expect(locator, failureMessage(what, `${locator} to be fully opaque`)).toHaveCSS('opacity', '1');
+}
+
 // The app shows its messages one at a time, each for 3s, so one can wait
 // behind those given just before it: logging in says so, then an add, then a
 // save. Room for four of them, and to spare

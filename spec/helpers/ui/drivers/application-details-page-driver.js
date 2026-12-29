@@ -1,7 +1,7 @@
 import { askForClientToken, readDirectory } from '../support/service-client';
 import {
-    expectChecked, expectCount, expectDisabled, expectEventually, expectMessageShown, expectPressed, expectSelected,
-    expectText, expectThat, expectUrl, expectValue, expectVisible,
+    expectChecked, expectCount, expectDisabled, expectEventually, expectMessageShown, expectOpaque, expectPressed,
+    expectSelected, expectText, expectThat, expectUrl, expectValue, expectVisible,
 } from './assertions';
 import { createDataTable } from './data-table';
 import { messageSaying } from './messages';
@@ -605,16 +605,19 @@ export function createApplicationDetailsPageDriver(page) {
             return clientSecretPattern.exec(await shownClientSecret.textContent())[0];
         },
 
-        /** The Copy button shows on hover, and puts the secret on the clipboard. Only Done closes the dialog. */
+        /** The Copy button shows with no hover, and puts the secret on the clipboard. Only Done closes the dialog. */
         async showsClientSecretToCopy({ name, secret }) {
             const what = `showing the client secret ${name} to copy`;
+            const copyButton = shownClientSecret.getByRole('button');
 
             await expectVisible(newClientSecretDialog.getByText(secret, { exact: true }), what);
             await expectVisible(newClientSecretDialog.getByText(/won't be shown again/), what);
             await expectCount(newClientSecretDialog.getByRole('button', { name: 'Cancel', exact: true }), 0, what);
+            // The last click, on Add, may have left the mouse over the secret
+            await page.mouse.move(0, 0);
+            await expectOpaque(copyButton, what);
             await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-            await shownClientSecret.hover();
-            await shownClientSecret.getByRole('button').click();
+            await copyButton.click();
             await expectEventually(async () => await page.evaluate(() => navigator.clipboard.readText()) === secret,
                 'the clipboard to hold the secret', what);
         },

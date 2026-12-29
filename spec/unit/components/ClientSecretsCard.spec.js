@@ -72,7 +72,10 @@ describe('ClientSecretsCard', () => {
         const shown = dialogTitled('New Client Secret');
         expect(shown.text()).toContain('feral_cs_abc');
         expect(shown.text()).toContain("It won't be shown again.");
-        expect(wrapper.findComponent({ name: 'FrCopyField' }).props('text')).toBe('feral_cs_abc');
+        const copyField = wrapper.findComponent({ name: 'FrCopyField' });
+        expect(copyField.props('text')).toBe('feral_cs_abc');
+        // The user is there to copy it, so the button shows without a hover
+        expect(copyField.props('showButton')).toBe('always');
 
         await click(buttonLabelled(shown, 'Done'));
 

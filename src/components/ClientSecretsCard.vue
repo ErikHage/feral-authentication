@@ -53,7 +53,7 @@
       <fr-stack v-if="added">
         <fr-text>Copy {{ added.name }} now, and keep it where {{ application.applicationName }} reads its secrets.
           It won't be shown again.</fr-text>
-        <DetailValue label="Secret"><fr-copy-field :text="added.secret"/></DetailValue>
+        <DetailValue label="Secret"><fr-copy-field :text="added.secret" show-button="always"/></DetailValue>
       </fr-stack>
     </fr-dialog>
 
