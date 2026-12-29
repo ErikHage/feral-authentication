@@ -10,7 +10,7 @@
       <fr-card>
         <fr-stack>
           <!-- Nothing here can be changed, so each value is text under its label, not a field -->
-          <DetailValue label="Key Id"><fr-text>{{ keyDetails.keyId }}</fr-text></DetailValue>
+          <DetailValue label="Key Id"><fr-copy-field :text="keyDetails.keyId"/></DetailValue>
           <DetailValue label="Key Name"><fr-text>{{ keyDetails.keyName }}</fr-text></DetailValue>
           <!-- By its name, linked to its page; by its id if the applications don't list it -->
           <DetailValue label="Application">
@@ -28,7 +28,7 @@
               <fr-chip v-else-if="expiresSoon" color="warning" size="small" label="Expires soon"/>
             </fr-inline>
           </DetailValue>
-          <fr-code-block label="Public Key">{{ keyDetails.publicKey }}</fr-code-block>
+          <fr-code-block label="Public Key" copyable>{{ keyDetails.publicKey }}</fr-code-block>
         </fr-stack>
       </fr-card>
     </template>
@@ -40,7 +40,7 @@ import { mapActions, mapState } from "pinia";
 
 import { useApplicationsStore, useKeysStore } from "@/store";
 import {
-  FrBtn, FrCard, FrChip, FrCodeBlock, FrInline, FrPage, FrStack, FrText, formatDateTime,
+  FrBtn, FrCard, FrChip, FrCodeBlock, FrCopyField, FrInline, FrPage, FrStack, FrText, formatDateTime,
 } from "@feral-auth/vue-components";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
@@ -56,7 +56,7 @@ export default {
   name: "KeyDetails",
 
   components: {
-    DetailValue, LoadErrors, FrBtn, FrCard, FrChip, FrCodeBlock, FrInline, FrPage, FrStack, FrText,
+    DetailValue, LoadErrors, FrBtn, FrCard, FrChip, FrCodeBlock, FrCopyField, FrInline, FrPage, FrStack, FrText,
   },
 
   data() {

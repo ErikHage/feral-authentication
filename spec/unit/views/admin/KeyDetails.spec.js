@@ -70,11 +70,20 @@ describe('KeyDetails', () => {
         expect(wrapper.findAll('input, textarea')).toHaveLength(0);
     });
 
-    it('shows the public key as it came', async () => {
+    // Among other details, so its copy button shows on hover
+    it('offers to copy the key id', async () => {
+        const { wrapper } = await mountPage();
+
+        expect(groupOf(wrapper, 'Key Id').findComponent({ name: 'FrCopyField' }).props())
+            .toMatchObject({ text: 'key-1', showButton: 'hover' });
+    });
+
+    it('shows the public key as it came, to copy', async () => {
         const { wrapper } = await mountPage();
 
         const block = wrapper.findComponent({ name: 'FrCodeBlock' });
         expect(block.props('label')).toBe('Public Key');
+        expect(block.props('copyable')).toBe(true);
         expect(block.find('pre, code').element.textContent).toBe(publicKey);
     });
 

@@ -163,10 +163,13 @@ describe('ApplicationDetails', () => {
         expect(other.text()).not.toContain("Couldn't load the clients");
     });
 
-    it('shows its id as text, and its name, landing page and redirect URI as fields to edit', async () => {
+    it('shows its id as text to copy, and its name, landing page and redirect URI as fields to edit', async () => {
         const { wrapper } = await mountDetails('app-2');
 
         expect(detailOf(wrapper, 'Application Id')).toBe('app-2');
+        // Among other details, so its copy button shows on hover
+        expect(groupOf(wrapper, 'Application Id').findComponent({ name: 'FrCopyField' }).props())
+            .toMatchObject({ text: 'app-2', showButton: 'hover' });
         const fields = fieldLabels(wrapper)
             .map(label => [label, inputLabelled(wrapper, label).element.value, inputLabelled(wrapper, label).element.disabled]);
         expect(fields).toEqual([

@@ -19,8 +19,8 @@
           <fr-card>
             <fr-form v-model="formValid">
               <fr-stack>
-                <!-- An application keeps its id: it is text under its label, not a field -->
-                <DetailValue label="Application Id"><fr-text>{{ applicationDetails.applicationId }}</fr-text></DetailValue>
+                <!-- An application keeps its id: it is text under its label, not a field. Apps configure it, so it can be copied -->
+                <DetailValue label="Application Id"><fr-copy-field :text="applicationDetails.applicationId"/></DetailValue>
                 <fr-text-field
                     required
                     v-model="applicationDetails.applicationName"
@@ -402,8 +402,8 @@ import {
   useKeysStore, usePermissionsStore, useRolesStore, useUsersStore,
 } from "@/store";
 import {
-  FrAlert, FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrDataTable, FrDialog, FrForm, FrIconBtn,
-  FrInline, FrPage, FrSegmentedControl, FrSelect, FrStack, FrTabs, FrText, FrTextField, FrTextarea, FrTooltip,
+  FrAlert, FrAutocomplete, FrBtn, FrCard, FrChip, FrConfirmationDialog, FrCopyField, FrDataTable, FrDialog, FrForm,
+  FrIconBtn, FrInline, FrPage, FrSegmentedControl, FrSelect, FrStack, FrTabs, FrText, FrTextField, FrTextarea, FrTooltip,
   formatDateTime, formatDuration,
 } from "@feral-auth/vue-components";
 import ApplicationClients from "@/components/ApplicationClients.vue";
@@ -421,7 +421,7 @@ export default {
 
   components: {
     ApplicationClients, ClientSecretsCard, DetailValue, LoadErrors, FrAlert, FrAutocomplete, FrBtn, FrCard, FrChip,
-    FrConfirmationDialog, FrDataTable, FrDialog, FrForm, FrIconBtn, FrInline, FrPage, FrSegmentedControl, FrSelect,
+    FrConfirmationDialog, FrCopyField, FrDataTable, FrDialog, FrForm, FrIconBtn, FrInline, FrPage, FrSegmentedControl, FrSelect,
     FrStack, FrTabs, FrText, FrTextField, FrTextarea, FrTooltip,
   },
 
