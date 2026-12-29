@@ -22,6 +22,13 @@ export function createUsersAdminPage(world, driver) {
             await driver.openArea();
         },
 
+        /** Follows the `user`'s Details button to their details. */
+        async openDetails(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.openDetails(world.userNamed(params.user).username);
+        },
+
         /** Follows the `user`'s Manage access button to their access. */
         async manageAccess(...args) {
             const params = parseDslArgs(args, { user: user() });

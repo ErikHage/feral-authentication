@@ -64,6 +64,26 @@ test.describe('Breadcrumbs', () => {
         });
     });
 
+    test.describe('on a user', () => {
+        test.beforeEach(async ({ applicationPickerPage, usersAdminPage, userDetailsPage }) => {
+            await applicationPickerPage.nav.goToUsers();
+            await usersAdminPage.addUser('user: bob');
+            await usersAdminPage.checkUserIsListed('user: bob');
+            await usersAdminPage.openDetails('user: bob');
+            await userDetailsPage.checkShowsUser('user: bob');
+        });
+
+        test('lead from Users to the user', async ({ userDetailsPage }) => {
+            await userDetailsPage.breadcrumbs.checkLeadsToUser('user: bob');
+        });
+
+        test('return to the user list', async ({ userDetailsPage, usersAdminPage }) => {
+            await userDetailsPage.breadcrumbs.goToUsers();
+
+            await usersAdminPage.checkIsShown();
+        });
+    });
+
     test.describe('on a phone', () => {
         test.use({ viewport: { width: 390, height: 844 } });
 

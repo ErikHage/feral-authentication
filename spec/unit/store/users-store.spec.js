@@ -59,6 +59,9 @@ describe('useUsersStore', () => {
             shownUsersLoadError: null,
             shownUsersRequests: 0,
             selectedUser: null,
+            userDetails: null,
+            userDetailsLoadError: null,
+            userNotFound: false,
             currentUser: null,
             loading: false,
             usersLoadError: null,
@@ -176,6 +179,14 @@ describe('useUsersStore', () => {
         });
     });
 
+    it('resolves to whether the update saved', async () => {
+        usersApi.updateUser.mockResolvedValueOnce({});
+        expect(await store.updateUser(alice)).toBe(true);
+
+        usersApi.updateUser.mockRejectedValueOnce(httpError(500));
+        expect(await store.updateUser(alice)).toBe(false);
+    });
+
     // Deleting the last admin would leave nobody to give the role back
     it('says the last admin cannot be deleted, when the service refuses (409)', async () => {
         usersApi.deleteUser.mockRejectedValue(httpError(409));
@@ -195,6 +206,70 @@ describe('useUsersStore', () => {
     });
 
     // Their access is the access store's: this is only who they are
+    describe('fetchUserDetails', () => {
+        it('loads the user with the stored token', async () => {
+            usersApi.fetchUser.mockResolvedValue(alice);
+
+            await store.fetchUserDetails('user-1');
+
+            expect(usersApi.fetchUser).toHaveBeenCalledWith('a-token', 'user-1');
+            expect(store.userDetails).toEqual(alice);
+            expect(store.userNotFound).toBe(false);
+            expect(store.userDetailsLoadError).toBeNull();
+        });
+
+        // The page says there's no such user, not that it couldn't load one
+        it('marks an unknown user as not found, with no load error', async () => {
+            usersApi.fetchUser.mockRejectedValue(httpError(404));
+
+            await store.fetchUserDetails('user-9');
+
+            expect(store.userNotFound).toBe(true);
+            expect(store.userDetailsLoadError).toBeNull();
+            expect(store.userDetails).toBeNull();
+        });
+
+        it('says why the user could not be loaded', async () => {
+            usersApi.fetchUser.mockRejectedValue(httpError(500));
+
+            await store.fetchUserDetails('user-1');
+
+            expect(store.userDetailsLoadError).toBe("Couldn't load the user: the service failed (500)");
+            expect(store.userNotFound).toBe(false);
+            expect(store.userDetails).toBeNull();
+        });
+
+        // Another user's page must not show this one while it loads
+        it('forgets the last user, and its failure, before loading another', async () => {
+            store.$patch({ userDetails: alice, userNotFound: true, userDetailsLoadError: 'an old failure' });
+            let seen;
+            usersApi.fetchUser.mockImplementation(async () => {
+                seen = { userDetails: store.userDetails, userNotFound: store.userNotFound, error: store.userDetailsLoadError };
+                return bob;
+            });
+
+            await store.fetchUserDetails('user-2');
+
+            expect(seen).toEqual({ userDetails: null, userNotFound: false, error: null });
+            expect(store.userDetails).toEqual(bob);
+        });
+
+        // A reload after a save keeps the page shown while it loads
+        it('keeps the same user shown while reloading them', async () => {
+            store.$patch({ userDetails: alice });
+            let seen;
+            usersApi.fetchUser.mockImplementation(async () => {
+                seen = store.userDetails;
+                return { ...alice, firstName: 'Alicia' };
+            });
+
+            await store.fetchUserDetails('user-1');
+
+            expect(seen).toEqual(alice);
+            expect(store.userDetails.firstName).toBe('Alicia');
+        });
+    });
+
     describe('selectUser', () => {
         const carol = { userId: 'user-9', username: 'carol', firstName: 'Carol', lastName: 'White' };
 

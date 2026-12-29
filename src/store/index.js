@@ -323,13 +323,16 @@ export const useUsersStore = defineStore('user', {
                 notify('error', failureMessage(err, "Couldn't add the user"));
             }
         },
+        // Resolves to whether it saved
         async updateUser(userDetails) {
             try {
                 await usersApi.updateUser(storageUtils.tryToLoadTokenFromStorage(), userDetails);
                 notify('success', 'User updated successfully!');
+                return true;
             } catch (err) {
                 console.log(err);
                 notify('error', failureMessage(err, "Couldn't update the user"));
+                return false;
             }
         },
         async deleteUser(userId) {
@@ -361,6 +364,27 @@ export const useUsersStore = defineStore('user', {
             } catch (err) {
                 console.log(err);
                 notify('error', failureMessage(err, "Couldn't reinstate the user"));
+            }
+        },
+        // The User Details page's user, fresh from the service. An unknown id is no failure to
+        // load: the page says there's no such user. Another user's page starts empty, but a
+        // reload of the same user keeps it shown, so the page doesn't blink
+        async fetchUserDetails(userId) {
+            if (this.userDetails?.userId !== userId) {
+                this.userDetails = null;
+            }
+            this.userDetailsLoadError = null;
+            this.userNotFound = false;
+            try {
+                this.userDetails = await usersApi.fetchUser(storageUtils.tryToLoadTokenFromStorage(), userId);
+            } catch (err) {
+                console.log(err);
+                this.userDetails = null;
+                if (err.response?.status === 404) {
+                    this.userNotFound = true;
+                } else {
+                    this.userDetailsLoadError = failureMessage(err, "Couldn't load the user");
+                }
             }
         },
         async selectUser(userId) {
@@ -437,6 +461,9 @@ export const useUsersStore = defineStore('user', {
             shownUsersLoadError: null,
             shownUsersRequests: 0,
             selectedUser: null,
+            userDetails: null,
+            userDetailsLoadError: null,
+            userNotFound: false,
             currentUser: null,
             loading: false,
             usersLoadError: null,

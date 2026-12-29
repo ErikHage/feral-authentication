@@ -8,6 +8,7 @@ import UserProfile from '@/views/dashboard/UserProfile.vue';
 import ActiveSessions from '@/views/dashboard/ActiveSessions.vue';
 import AdminPage from '@/views/AdminPage.vue';
 import UsersAdmin from '@/views/admin/UsersAdmin.vue';
+import UserDetails from '@/views/admin/UserDetails.vue';
 import AuthorizationAdmin from '@/views/admin/AuthorizationAdmin.vue';
 import KeysAdmin from '@/views/admin/KeysAdmin.vue';
 import KeyDetails from '@/views/admin/KeyDetails.vue';
@@ -56,6 +57,7 @@ describe('router', () => {
             ['/dashboard/profile', 'UserProfile', [DashboardPage, UserProfile]],
             ['/dashboard/sessions', 'ActiveSessions', [DashboardPage, ActiveSessions]],
             ['/admin/users', 'UsersAdmin', [AdminPage, UsersAdmin]],
+            ['/admin/users/user-1', 'UserDetails', [AdminPage, UserDetails]],
             ['/admin/users/user-1/sessions', 'UserSessions', [AdminPage, UserSessions]],
             ['/admin/authorization', 'AuthorizationAdmin', [AdminPage, AuthorizationAdmin]],
             ['/admin/authorization/user-1', 'AuthorizationAdmin', [AdminPage, AuthorizationAdmin]],

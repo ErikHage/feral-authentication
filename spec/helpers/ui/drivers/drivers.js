@@ -16,6 +16,7 @@ import { createSessionsPageDriver } from './sessions-page-driver';
 import { createUserSessionsPageDriver } from './user-sessions-page-driver';
 import { createAuditLogPageDriver } from './audit-log-page-driver';
 import { createUsersAdminPageDriver } from './users-admin-page-driver';
+import { createUserDetailsPageDriver } from './user-details-page-driver';
 
 /**
  * Builds each driver once per test, over Playwright's `page`.
@@ -38,6 +39,7 @@ export function createDrivers(page) {
         sessionsPage: createSessionsPageDriver(page),
 
         usersAdminPage: createUsersAdminPageDriver(page),
+        userDetailsPage: createUserDetailsPageDriver(page),
         userSessionsPage: createUserSessionsPageDriver(page),
         authorizationAdminPage: createAuthorizationAdminPageDriver(page, serviceCalls),
         keysAdminPage: createKeysAdminPageDriver(page),

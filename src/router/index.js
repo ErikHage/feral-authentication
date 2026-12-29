@@ -11,6 +11,7 @@ import ApplicationPicker from "@/views/dashboard/ApplicationPicker.vue";
 import ActiveSessions from "@/views/dashboard/ActiveSessions.vue";
 import AdminPage from "@/views/AdminPage.vue";
 import UsersAdmin from "@/views/admin/UsersAdmin.vue";
+import UserDetails from "@/views/admin/UserDetails.vue";
 import AuthorizationAdmin from "@/views/admin/AuthorizationAdmin.vue";
 import KeysAdmin from "@/views/admin/KeysAdmin.vue";
 import KeyDetails from "@/views/admin/KeyDetails.vue";
@@ -86,6 +87,15 @@ const routes = [
                 path: 'users',
                 name: 'UsersAdmin',
                 component: UsersAdmin,
+                meta: {
+                    requiresAuthenticated: true,
+                },
+            },
+            {
+                // One user: who they are, their names to edit, and the ways to their access and sessions
+                path: 'users/:userId',
+                name: 'UserDetails',
+                component: UserDetails,
                 meta: {
                     requiresAuthenticated: true,
                 },

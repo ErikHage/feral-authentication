@@ -21,6 +21,10 @@ export function createBreadcrumbsDriver(page) {
             await linkTo('Applications').click();
         },
 
+        async goToUsers() {
+            await linkTo('Users').click();
+        },
+
         async goToKeys() {
             await linkTo('Keys').click();
         },
@@ -44,6 +48,13 @@ export function createBreadcrumbsDriver(page) {
 
             await expectText(crumbs, ['Admin', 'Keys', keyName], what);
             await expectText(links, ['Admin', 'Keys'], what);
+        },
+
+        async leadsToUser({ username }) {
+            const what = `the breadcrumbs leading to the user ${username}`;
+
+            await expectText(crumbs, ['Admin', 'Users', username], what);
+            await expectText(links, ['Admin', 'Users'], what);
         },
 
         async showsOnlyPage(pageTitle) {

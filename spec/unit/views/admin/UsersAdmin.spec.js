@@ -236,6 +236,14 @@ describe('UsersAdmin', () => {
         });
     });
 
+    it("leads from a user's details button to their details", async () => {
+        const { wrapper } = await mountPage();
+
+        const details = rowWith(wrapper, 'bob').find('[aria-label="Details of bob"]');
+
+        expect(details.attributes('href')).toBe('/admin/users/user-2');
+    });
+
     it("leads from a user's key button to their access", async () => {
         const { wrapper } = await mountPage();
 
@@ -406,12 +414,13 @@ describe('UsersAdmin', () => {
             .map(tooltip => [tooltip.props('text'), tooltip.find('button, a').attributes('aria-label')]);
 
         expect(tooltipsIn('alice')).toEqual([
+            ['Details', 'Details of alice'],
             ['Manage access', 'Manage access of alice'],
             ['Sessions', 'Sessions of alice'],
             ['Edit', 'Edit alice'],
             ['Suspend', 'Suspend alice'],
             ['Delete', 'Delete alice'],
         ]);
-        expect(tooltipsIn('bob').map(([text]) => text)).toEqual(['Manage access', 'Sessions', 'Edit', 'Reinstate', 'Delete']);
+        expect(tooltipsIn('bob').map(([text]) => text)).toEqual(['Details', 'Manage access', 'Sessions', 'Edit', 'Reinstate', 'Delete']);
     });
 });

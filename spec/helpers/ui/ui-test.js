@@ -16,6 +16,7 @@ import { createSessionsPage } from './pages/sessions-page';
 import { createUserSessionsPage } from './pages/user-sessions-page';
 import { createAuditLogPage } from './pages/audit-log-page';
 import { createUsersAdminPage } from './pages/users-admin-page';
+import { createUserDetailsPage } from './pages/user-details-page';
 
 /** A fixture for a page object, over the driver of the same name. */
 const pageFixture = (name, createPage) => async ({ world }, use) => {
@@ -58,6 +59,7 @@ export const test = base.extend({
     sessionsPage: pageFixture('sessionsPage', createSessionsPage),
 
     usersAdminPage: pageFixture('usersAdminPage', createUsersAdminPage),
+    userDetailsPage: pageFixture('userDetailsPage', createUserDetailsPage),
     userSessionsPage: pageFixture('userSessionsPage', createUserSessionsPage),
     authorizationAdminPage: pageFixture('authorizationAdminPage', createAuthorizationAdminPage),
     keysAdminPage: pageFixture('keysAdminPage', createKeysAdminPage),

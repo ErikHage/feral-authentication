@@ -39,6 +39,9 @@
         <!-- Shown in local time; sorted by the service's value, which sorts as time does -->
         <template #cell.lastLogin="{ item }">{{ formatDateTime(item.lastLogin) }}</template>
         <template #cell.actions="{ item }">
+          <fr-tooltip text="Details">
+            <fr-icon-btn icon="mdi-information-outline" :label="`Details of ${item.username}`" :to="`/admin/users/${item.userId}`"/>
+          </fr-tooltip>
           <fr-tooltip text="Manage access">
             <fr-icon-btn icon="mdi-account-key" :label="`Manage access of ${item.username}`" :to="`/admin/authorization/${item.userId}`"/>
           </fr-tooltip>

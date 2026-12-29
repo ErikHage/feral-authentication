@@ -1,6 +1,6 @@
 import { parseDslArgs, required } from '@feral-auth/ts-simple-dsl';
 
-import { application, key } from '../params';
+import { application, key, user } from '../params';
 
 // The drawer's sections, which head the trail
 const section = () => required().allowedValues('User', 'Admin');
@@ -23,6 +23,13 @@ export function createBreadcrumbs(world, driver) {
             parseDslArgs(args, {});
 
             await driver.goToApplications();
+        },
+
+        /** Follows the Users crumb, back to the list. No parameters. */
+        async goToUsers(...args) {
+            parseDslArgs(args, {});
+
+            await driver.goToUsers();
         },
 
         /** Follows the Keys crumb, back to the list. No parameters. */
@@ -57,6 +64,13 @@ export function createBreadcrumbs(world, driver) {
             const params = parseDslArgs(args, { key: key() });
 
             await driver.leadsToKey(world.keyNamed(params.key));
+        },
+
+        /** `user`: the trail reads Admin and Users, as links, then the user's username. */
+        async checkLeadsToUser(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.leadsToUser(world.userNamed(params.user));
         },
 
         /** `page`: the trail is the page alone, as on a phone. */

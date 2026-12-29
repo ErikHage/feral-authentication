@@ -44,6 +44,11 @@ export function createUsersAdminPageDriver(page) {
             await openPath(page, 'admin');
         },
 
+        async openDetails(username) {
+            await table.showRow(username, `opening the details of ${username}`);
+            await table.row(username).getByRole('link', { name: `Details of ${username}`, exact: true }).click();
+        },
+
         async manageAccess(username) {
             await table.showRow(username, `managing the access of ${username}`);
             // A link, as it leads to another page

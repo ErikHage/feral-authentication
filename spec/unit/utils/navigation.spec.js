@@ -29,7 +29,8 @@ describe('navigation', () => {
     describe('crumbsFor', () => {
         const game = { list: 'ApplicationsAdmin', id: 'app-1', title: 'Game' };
         const signing = { list: 'KeysAdmin', id: 'key-1', title: 'signing' };
-        const named = [game, signing];
+        const alice = { list: 'UsersAdmin', id: 'user-1', title: 'alice' };
+        const named = [game, signing, alice];
         const user = { title: 'User', to: '/dashboard/applications' };
         const admin = { title: 'Admin', to: '/admin/users' };
         const applications = { title: 'Applications', to: '/admin/applications' };
@@ -71,6 +72,15 @@ describe('navigation', () => {
 
         it('leads from Keys, as a link, to the key on its details', () => {
             expect(crumbsFor('/admin/keys/key-1', named, false, {})).toEqual([admin, keys, { title: 'signing' }]);
+        });
+
+        it('leads from Users, as a link, to the user on their details, back to Users as it was last filtered', () => {
+            expect(crumbsFor('/admin/users/user-1', named, false, { UsersAdmin: { status: 'suspended' } }))
+                .toEqual([admin, { title: 'Users', to: '/admin/users?status=suspended' }, { title: 'alice' }]);
+        });
+
+        it("stops at Users until the page's user has loaded, or for an unknown id", () => {
+            expect(crumbsFor('/admin/users/user-1', [game, signing], false, {})).toEqual([admin, { title: 'Users', to: '/admin/users' }]);
         });
 
         it("stops at Applications until the page's application has loaded, or for an unknown id", () => {
