@@ -46,5 +46,13 @@ export async function chooseOption(page, select, option, { atEnd = false } = {})
             break;
         }
     }
-    await wanted.click();
+    try {
+        await wanted.click();
+    } catch (err) {
+        // Says whether the option was missing from the menu, or there but not clickable
+        const offered = (await menu.getByRole('option').allInnerTexts().catch(() => []))
+            .map(text => text.trim().replace(/\s+/g, ' '));
+        throw new Error(`${err.message}\nThe menu offered ${offered.length}: ${offered.join('; ') || 'nothing'}`,
+            { cause: err });
+    }
 }
