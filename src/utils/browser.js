@@ -17,6 +17,8 @@ export function portalUrl() {
  * initiated login. It tells the application the portal sent the user, so the
  * application signs on for whoever is signed in here now, not with a sign-in
  * it kept from someone before. A URL that isn't a full one is left as it is.
+ * One that is neither http nor https gives undefined, so no link: a
+ * javascript: one would run as the portal, with the token it keeps.
  */
 export function withPortalAsIssuer(applicationUrl) {
     let url;
@@ -24,6 +26,9 @@ export function withPortalAsIssuer(applicationUrl) {
         url = new URL(applicationUrl);
     } catch {
         return applicationUrl;
+    }
+    if (!['http:', 'https:'].includes(url.protocol)) {
+        return undefined;
     }
     url.searchParams.set('iss', portalUrl());
     return url.toString();

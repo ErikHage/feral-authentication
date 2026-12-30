@@ -93,6 +93,20 @@ describe('ApplicationPicker', () => {
         expect(wrapper.find('a').attributes('href')).toBe('/harvest');
     });
 
+    // The service refuses one now, but may have stored one before it did. As a
+    // link it would run as the portal, with the token it keeps
+    it.each([
+        'javascript:alert(1)',
+        ' JavaScript:alert(1)',
+        'java\nscript:alert(1)',
+        'data:text/html,hello',
+    ])('gives no link to an application URL that is not http or https: %j', async (applicationUrl) => {
+        const { wrapper } = await mountPicker([{ ...harvest, applicationUrl }]);
+
+        expect(wrapper.findComponent({ name: 'FrCard' }).text()).toContain('Harvest');
+        expect(wrapper.find('a').attributes('href')).toBeUndefined();
+    });
+
     it('shows no cards, and no error, when there are no applications', async () => {
         const { wrapper } = await mountPicker([]);
 
