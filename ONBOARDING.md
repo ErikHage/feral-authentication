@@ -4,8 +4,9 @@ How to make a new browser application sign its users in through feral, with the 
 authorization code flow and PKCE. Do these steps in order. The service's README
 (`feral-authentication-service/README.md`) is the full reference for the API and the flow.
 
-The portal's applications page links to each application's Url, below. The application starts
-the sign-in itself from there.
+The portal's applications page links to each application's Url, below, with the portal's own URL
+added as `iss` (`?iss=https://<host>/auth`). The application starts the sign-in itself from
+there. See *Opened from the portal* in section 6.
 
 ## What you get
 
@@ -186,11 +187,19 @@ README has the details, and the status to answer each refusal with.
   that isn't used expires after 14 days, and a sign-in after 30 days, however often it is
   refreshed. Then `getAccessToken` gives `null`: call `startSignOn()` again.
 - **Ended sign-ins:** feral ends a sign-in when the user signs out, is suspended, loses access,
-  or has their password reset by an admin. The next refresh is refused, and `getAccessToken`
+  or has their password reset by an admin. It also ends it when the portal session that started
+  it ends: the user logs out of the portal on that device, or an admin or the user ends that
+  session. A portal session that only expires ends nothing. The next refresh is refused, and `getAccessToken`
   gives `null`. When the backend answers 401 before that, call `signOut()` and sign in again.
 - **Sign-out:** call `signOut()`. It forgets the tokens, and asks feral's `/revoke` to end the
   sign-in. The tokens are kept in `localStorage`, so a sign-in survives closing the browser
   until the app signs out.
+- **Opened from the portal:** when the page the portal links to finds `iss` equal to the portal's
+  URL, call `signOut()`, then `startSignOn()`, even if the app holds a sign-in. The portal sent
+  someone, and it may not be whoever the kept sign-in is for: two people on one browser would
+  otherwise get each other's sign-in. While the portal session is open, the round trip is
+  silent. Ignore any other `iss`, and without one use the kept sign-in, as from a bookmark. This
+  is OIDC's third-party initiated login.
 
 ## 7. Call feral as the application itself, if it needs to
 
@@ -226,3 +235,4 @@ stops those it has.
 - [ ] Only if the backend calls feral as itself: a client secret in its secrets, and its roles on the
       Clients tab, in each environment
 - [ ] 401 handled by signing out and signing in again, and a sign-out that calls `signOut()`
+- [ ] The page the portal links to signs out and signs in again when `iss` is the portal's URL

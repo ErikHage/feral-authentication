@@ -59,8 +59,8 @@ export function createApplicationPickerPage(world, driver) {
 
         /**
          * The browser is at the `application`'s own URL, in this tab, with
-         * nothing added: no ticket to sign on with. The application signs on
-         * itself.
+         * only the portal's `iss` added: no ticket to sign on with. The
+         * application signs on itself, for whoever is signed in here.
          */
         async checkSentToApplication(...args) {
             const params = parseDslArgs(args, { application: application() });

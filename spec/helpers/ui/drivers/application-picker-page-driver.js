@@ -1,6 +1,6 @@
 import { expectCount, expectEventually, expectUrl, expectVisible } from './assertions';
 import { createRoutedPageDriver } from './routed-page-driver';
-import { openPath, urlOf } from './urls';
+import { openPath, portalUrl, urlOf } from './urls';
 
 /** The applications page, where a login lands, as Playwright sees it. */
 export function createApplicationPickerPageDriver(page, serviceCalls) {
@@ -67,9 +67,16 @@ export function createApplicationPickerPageDriver(page, serviceCalls) {
             await main.getByRole('link', { name: `Open ${name}`, exact: true }).click();
         },
 
-        /** At `applicationUrl` exactly: no query, so no single sign-on ticket. */
+        /**
+         * At `applicationUrl` with the portal as `iss`, and nothing else: no
+         * single sign-on ticket. The `iss` tells the application the portal
+         * sent the user, so it signs on for whoever is signed in here now.
+         */
         async sentToApplication(applicationUrl) {
-            await expectUrl(page, applicationUrl, `opening ${applicationUrl} from the applications page`);
+            const expected = new URL(applicationUrl);
+            expected.searchParams.set('iss', portalUrl);
+
+            await expectUrl(page, expected.toString(), `opening ${applicationUrl} from the applications page`);
         },
     };
 }

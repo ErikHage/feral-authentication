@@ -8,6 +8,9 @@ const feral = { applicationId: 'app-1', applicationName: 'Feral', applicationUrl
 const harvest = { applicationId: 'app-2', applicationName: 'Harvest', applicationUrl: 'https://harvest.test/landing',
     mascotAssetPath: '/ai-owl.jpg' };
 
+// The portal's URL, as its links name it: encoded, as in a query
+const PORTAL = encodeURIComponent('http://localhost:3000/auth');
+
 async function mountPicker(applications) {
     const pinia = createTestingPinia();
     const applicationsStore = useApplicationsStore(pinia);
@@ -24,10 +27,13 @@ async function mountPicker(applications) {
 describe('ApplicationPicker', () => {
     beforeEach(() => {
         vi.spyOn(console, 'log').mockImplementation(() => {});
+        // The portal's base, as vite.config.js sets it. Vitest runs at /
+        vi.stubEnv('BASE_URL', '/auth/');
     });
 
     afterEach(() => {
         vi.restoreAllMocks();
+        vi.unstubAllEnvs();
     });
 
     it("loads the current user's applications", async () => {
@@ -59,17 +65,32 @@ describe('ApplicationPicker', () => {
         expect(images).toEqual(['/assets-test/default-mascot.jpg', '/assets-test/ai-owl.jpg']);
     });
 
-    // The application signs on itself, with PKCE, if it signs on at all
-    it("links each mascot to its application's own URL, in this tab", async () => {
+    // The application signs on itself, with PKCE, if it signs on at all. The
+    // iss says the portal sent the user (OIDC's third-party initiated login),
+    // so the application signs on for whoever is signed in here now. jsdom's
+    // page is at http://localhost:3000
+    it("links each mascot to its application's own URL, with the portal as iss, in this tab", async () => {
         const { wrapper } = await mountPicker([feral, harvest]);
 
         const links = wrapper.findAll('a').map(link => ({
             href: link.attributes('href'), label: link.attributes('aria-label'), target: link.attributes('target'),
         }));
         expect(links).toEqual([
-            { href: 'https://feral.test/dashboard', label: 'Open Feral', target: undefined },
-            { href: 'https://harvest.test/landing', label: 'Open Harvest', target: undefined },
+            { href: `https://feral.test/dashboard?iss=${PORTAL}`, label: 'Open Feral', target: undefined },
+            { href: `https://harvest.test/landing?iss=${PORTAL}`, label: 'Open Harvest', target: undefined },
         ]);
+    });
+
+    it("keeps an application URL's own query, and adds the iss to it", async () => {
+        const { wrapper } = await mountPicker([{ ...harvest, applicationUrl: 'https://harvest.test/landing?season=2026' }]);
+
+        expect(wrapper.find('a').attributes('href')).toBe(`https://harvest.test/landing?season=2026&iss=${PORTAL}`);
+    });
+
+    it('links to an application URL as it is when it is not a full URL', async () => {
+        const { wrapper } = await mountPicker([{ ...harvest, applicationUrl: '/harvest' }]);
+
+        expect(wrapper.find('a').attributes('href')).toBe('/harvest');
     });
 
     it('shows no cards, and no error, when there are no applications', async () => {

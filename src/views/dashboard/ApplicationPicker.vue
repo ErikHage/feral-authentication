@@ -7,7 +7,7 @@
               cols="12" sm="6" md="4" lg="3"
       >
         <fr-card class="text-center" :title="application.applicationName">
-          <a class="application-link" :href="application.applicationUrl" :aria-label="`Open ${application.applicationName}`">
+          <a class="application-link" :href="linkTo(application)" :aria-label="`Open ${application.applicationName}`">
             <fr-image
                 :src="getAssetPathToDisplay(application)"
                 alt="Logo"
@@ -26,6 +26,7 @@ import { mapActions, mapState } from "pinia";
 
 import { useApplicationsStore, } from "@/store";
 import { mascotOf } from "@/utils/assets";
+import { withPortalAsIssuer } from "@/utils/browser";
 import { FrCard, FrCol, FrImage, FrPage, FrRow } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 
@@ -54,6 +55,11 @@ export default {
 
     getAssetPathToDisplay(application) {
       return mascotOf(application);
+    },
+
+    // The portal as iss: the application signs on for whoever is signed in here
+    linkTo(application) {
+      return withPortalAsIssuer(application.applicationUrl);
     },
 
     async refreshData() {
