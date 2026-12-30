@@ -87,7 +87,13 @@ SELECT key_id, key_name, date_created FROM key_pairs WHERE key_name LIKE 'ui-%';
 SELECT application_id, application_name, date_created FROM applications WHERE application_name LIKE 'ui-%';
 SELECT role_id, application_id, role_name FROM roles WHERE role_name LIKE 'ui\_%';
 SELECT permission_id, application_id, permission_name FROM permissions WHERE permission_name LIKE 'ui\_%';
+SELECT user_id, username, date_created FROM users WHERE username LIKE 'ui-%';
 ```
+
+Leftovers, and the other suites' seeded users, push a list past its first page of 10 rows, and the
+service lists in no fixed order. So a step that adds a row waits until that row is listed before
+it returns: until then, the list's reload is still to come, and can move any row onto another
+page from under the next click.
 
 Steps that only use a role or an application can name existing ones: `'application: Feral Authentication'` (its listed name), and a role by its name with the application it belongs to, `'role: admin', 'application: Feral Authentication'`.
 

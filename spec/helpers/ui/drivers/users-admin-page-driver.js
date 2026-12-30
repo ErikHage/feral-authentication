@@ -70,6 +70,10 @@ export function createUsersAdminPageDriver(page) {
             // By role: the show-password button is labelled "Password…" too
             await userDialog.getByRole('textbox', { name: 'Password' }).fill(password);
             await userDialog.getByRole('button', { name: 'Save' }).click();
+            // The save reloads the list, which the service sends in no fixed order.
+            // Until the new user is listed, that reload is still to come, and can
+            // move a row found now onto another page from under the next click
+            await table.showRow(username, `adding the user ${username}`);
         },
 
         async openAddDialog() {

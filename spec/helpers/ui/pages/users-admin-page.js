@@ -43,7 +43,7 @@ export function createUsersAdminPage(world, driver) {
             await driver.openSessions(world.userNamed(params.user).username);
         },
 
-        /** Adds a new `user`, with made-up details, through the Add dialog. */
+        /** Adds a new `user`, with made-up details, through the Add dialog, and waits until they are listed. */
         async addUser(...args) {
             const params = parseDslArgs(args, { user: user() });
 
