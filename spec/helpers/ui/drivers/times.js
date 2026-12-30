@@ -31,13 +31,17 @@ export async function localDateYearsOn(page, years) {
 /**
  * The browser's time `seconds` from now, in its own time zone, as a
  * datetime-local field takes it to the second (e.g. 2026-12-21T10:30:05).
+ * On a whole minute it leaves the seconds off (2026-12-21T10:31), as the
+ * field writes its own value: given :00, Chrome reads the value back without
+ * them, and Playwright's fill takes the difference for a malformed value.
  */
 export async function localTimeSecondsOn(page, seconds) {
     return page.evaluate(count => {
         const date = new Date(Date.now() + count * 1000);
         const pad = number => String(number).padStart(2, '0');
+        const secondsPart = date.getSeconds() === 0 ? '' : `:${pad(date.getSeconds())}`;
         return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-            + `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+            + `T${pad(date.getHours())}:${pad(date.getMinutes())}${secondsPart}`;
     }, seconds);
 }
 
