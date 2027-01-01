@@ -153,6 +153,34 @@ describe('AuthorizePage', () => {
         });
     });
 
+    // The guard sends them there first, but a reload that couldn't read it lets them by
+    describe('when an admin asked for a new password first', () => {
+        function mustChange(message = 'The password must be changed first') {
+            const err = httpError(403);
+            err.response.data = { errors: [{ message }] };
+            return err;
+        }
+
+        it('sends them to choose it, and on to this request once they have', async () => {
+            const { router, replace, store } = await mountPage(async () => { throw mustChange(); });
+
+            expect(store.passwordMustChange).toHaveBeenCalled();
+            expect(replace).toHaveBeenCalledWith({
+                name: 'ChangePassword', query: { redirect: router.currentRoute.value.fullPath },
+            });
+            expect(router.resolve(replace.mock.calls[0][0].query.redirect).query).toEqual(query);
+            expect(leaveFor).not.toHaveBeenCalled();
+        });
+
+        it('says the sign-in failed on another 403', async () => {
+            const { wrapper, replace, store } = await mountPage(async () => { throw mustChange('Forbidden'); });
+
+            expect(store.passwordMustChange).not.toHaveBeenCalled();
+            expect(replace).not.toHaveBeenCalled();
+            expect(wrapper.text()).toContain("Couldn't sign you in");
+        });
+    });
+
     describe('when the sign-in fails for another reason', () => {
         it.each([
             ['the service fails', httpError(500), 'The sign-in failed: the service failed (500)'],

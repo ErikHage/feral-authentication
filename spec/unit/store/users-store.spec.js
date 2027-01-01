@@ -3,7 +3,7 @@ import { useUsersStore } from '@/store';
 import usersApi from '@/api/users-api';
 import accessApi from '@/api/access-api';
 import { httpError } from '../../helpers/http-errors';
-import { lastMessage } from '../../helpers/notifications';
+import { lastMessage, messages } from '../../helpers/notifications';
 
 vi.mock('@/api/users-api', () => ({
     default: {
@@ -375,9 +375,10 @@ describe('useUsersStore', () => {
         it('resets it with the stored token, says so, and resolves to true', async () => {
             usersApi.resetPassword.mockResolvedValue(undefined);
 
-            await expect(store.resetPassword({ userId: 'user-1', password: 'the-new-password' })).resolves.toBe(true);
+            await expect(store.resetPassword({ userId: 'user-1', password: 'the-new-password', mustChangePassword: true }))
+                .resolves.toBe(true);
 
-            expect(usersApi.resetPassword).toHaveBeenCalledWith('a-token', 'user-1', 'the-new-password');
+            expect(usersApi.resetPassword).toHaveBeenCalledWith('a-token', 'user-1', 'the-new-password', true);
             expect(lastMessage()).toEqual({ color: 'success', text: 'Password reset.' });
         });
 
@@ -402,6 +403,15 @@ describe('useUsersStore', () => {
             expect(lastMessage()).toEqual({
                 color: 'success', text: 'Password changed. Your other sessions have ended.',
             });
+        });
+
+        // A page about to change frames says so itself, once it has
+        it('says nothing when asked not to', async () => {
+            usersApi.changeOwnPassword.mockResolvedValue(undefined);
+
+            await expect(store.changeOwnPassword(passwords, { announce: false })).resolves.toBe(true);
+
+            expect(messages()).toEqual([]);
         });
 
         // The page checks the new one, so a 400 is the current one

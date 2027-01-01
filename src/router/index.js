@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 
 import { useAuthenticationStore } from '@/store';
 import { views } from "@/utils/constants";
+import { FIRST_PAGE } from "@/utils/redirects";
 
 import DashboardPage from "@/views/DashboardPage.vue";
 import LoginPage from "@/views/LoginPage.vue";
@@ -21,6 +22,7 @@ import ApplicationDetails from "@/views/admin/ApplicationDetails.vue";
 import AuditLog from "@/views/admin/AuditLog.vue";
 import NotFoundPage from "@/views/NotFoundPage.vue";
 import AuthorizePage from "@/views/AuthorizePage.vue";
+import ChangePasswordPage from "@/views/ChangePasswordPage.vue";
 
 const routes = [
     {
@@ -173,6 +175,16 @@ const routes = [
         },
     },
     {
+        path: views.changePassword.path,
+        name: views.changePassword.name,
+        component: ChangePasswordPage,
+        meta: {
+            requiresAuthenticated: true,
+            // Nothing else of the portal is theirs until they choose one
+            inAppShell: false,
+        },
+    },
+    {
         path: views.notFound.path,
         name: views.notFound.name,
         component: NotFoundPage,
@@ -198,6 +210,17 @@ router.beforeEach(async (to /*, from */) => {
         if (!user.isAuthenticated) {
             console.log('sending you back to Login');
             return { name: views.login.name, query: { redirect: to.fullPath } };
+        }
+
+        // An admin set their password and asked for a new one: that first, then on to
+        // where they were going, an application's sign-in too
+        const changingPassword = to.name === views.changePassword.name;
+        if (user.mustChangePassword && !changingPassword) {
+            return { name: views.changePassword.name, query: { redirect: to.fullPath } };
+        }
+        // Anyone else changes theirs on their Profile
+        if (!user.mustChangePassword && changingPassword) {
+            return FIRST_PAGE;
         }
     }
 });

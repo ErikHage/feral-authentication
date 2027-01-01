@@ -1,6 +1,6 @@
 import { parseDslArgs, required } from '@feral-auth/ts-simple-dsl';
 
-import { user } from '../params';
+import { changeRequired, mustChange, user } from '../params';
 import { shellComponents } from './routed-page';
 
 /**
@@ -48,15 +48,23 @@ export function createUserDetailsPage(world, driver) {
         /**
          * Resets the `user`'s password to a new one the step makes up, in the
          * Reset Password dialog, and presses Reset. A later login presents the
-         * new one.
+         * new one. `mustChange: yes` asks the user to choose their own at that
+         * login; left out, it's `no`.
          */
         async resetPassword(...args) {
-            const params = parseDslArgs(args, { user: user() });
+            const params = parseDslArgs(args, { user: user(), mustChange: mustChange() });
             const { password } = world.credentialsFor(params.user);
             const newPassword = `${password}-reset`;
 
-            await driver.resetPassword(world.userNamed(params.user), newPassword);
+            await driver.resetPassword(world.userNamed(params.user), newPassword, params.mustChange === 'yes');
             world.rememberPassword(params.user, newPassword);
+        },
+
+        /** The `user`'s Status says whether they must choose a new password: `required: yes | no`. */
+        async checkPasswordMustChange(...args) {
+            const params = parseDslArgs(args, { user: user(), required: changeRequired() });
+
+            await driver.showsWhetherThePasswordMustChange(world.userNamed(params.user), params.required === 'yes');
         },
 
         /** After `resetPassword`: the page says the `user`'s password was reset, and the dialog closed. */

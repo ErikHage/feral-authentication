@@ -71,6 +71,25 @@ test.describe('User details page', () => {
             await applicationPickerPage.checkIsShown();
         });
 
+        test("resets a user's password asking them to choose their own, which their next login asks for", async ({
+            usersAdminPage, userDetailsPage, authorizationAdminPage, loginPage, changePasswordPage,
+        }) => {
+            await usersAdminPage.nav.goToAuthorization();
+            await authorizationAdminPage.grantApplication('user: bob', 'application: Feral Authentication');
+            await authorizationAdminPage.nav.goToUsers();
+            await usersAdminPage.openDetails('user: bob');
+            await userDetailsPage.checkPasswordMustChange('user: bob', 'required: no');
+
+            await userDetailsPage.resetPassword('user: bob', 'mustChange: yes');
+            await userDetailsPage.checkPasswordIsReset('user: bob');
+            await userDetailsPage.checkPasswordMustChange('user: bob', 'required: yes');
+
+            await userDetailsPage.appBar.logOut();
+            await loginPage.checkIsShown();
+            await loginPage.logIn('user: bob');
+            await changePasswordPage.checkIsShown();
+        });
+
         test('reinstates a suspended user', async ({ usersAdminPage, userDetailsPage }) => {
             await usersAdminPage.openDetails('user: bob');
             await userDetailsPage.suspendUser('user: bob');

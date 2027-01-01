@@ -95,6 +95,14 @@ describe('UserDetails', () => {
         expect(groupOf(wrapper, 'Last Login').text()).toBe('—');
     });
 
+    it('marks a user who must change their password, beside their status', async () => {
+        const { wrapper } = await mountPage({ user: { userDetails: { ...alice, mustChangePassword: true } } });
+
+        expect(groupOf(wrapper, 'Status').text()).toContain('Active');
+        expect(chipsOf(wrapper, 'Status')).toEqual(['Must change password']);
+        expect(groupOf(wrapper, 'Status').findComponent({ name: 'FrChip' }).props('color')).toBe('warning');
+    });
+
     // As in the users list: icons, named for the user, with tooltips
     it('gives each action an icon and a tooltip, by what the user can do', async () => {
         const active = await mountPage();
@@ -196,6 +204,7 @@ describe('UserDetails', () => {
         const FIELDS = ['New Password', 'Confirm New Password'];
         let mounted;
         const dialog = () => dialogTitled('Reset Password');
+        const askToChange = () => inputLabelled(dialog(), 'Ask them to choose a new password at next sign-in');
         const reset = () => buttonLabelled(dialog(), 'Reset');
 
         async function typePasswords(next, confirmation) {
@@ -219,7 +228,7 @@ describe('UserDetails', () => {
 
         // The admin doesn't know the old one, so it isn't asked for
         it('asks for a new password and the new one again, hidden', () => {
-            expect(fieldLabels(dialog())).toEqual(FIELDS);
+            expect(fieldLabels(dialog())).toEqual([...FIELDS, 'Ask them to choose a new password at next sign-in']);
             expect(FIELDS.map(label => inputLabelled(dialog(), label).attributes('type'))).toEqual(['password', 'password']);
         });
 
@@ -262,8 +271,42 @@ describe('UserDetails', () => {
 
             await click(reset());
 
-            expect(mounted.store.resetPassword).toHaveBeenCalledWith({ userId: 'user-1', password: 'the-new-password' });
+            expect(mounted.store.resetPassword).toHaveBeenCalledWith(
+                { userId: 'user-1', password: 'the-new-password', mustChangePassword: true });
             expect(findDialog('Reset Password')).toBeUndefined();
+        });
+
+        // The admin has seen the password, so the user is asked to choose their own unless told not to
+        it('asks the user to choose their own, unless unticked', async () => {
+            mounted.store.resetPassword.mockResolvedValue(true);
+            expect(askToChange().element.checked).toBe(true);
+            await typePasswords('the-new-password', 'the-new-password');
+
+            await askToChange().setValue(false);
+            await click(reset());
+
+            expect(mounted.store.resetPassword).toHaveBeenCalledWith(
+                { userId: 'user-1', password: 'the-new-password', mustChangePassword: false });
+        });
+
+        // Its Status changes
+        it('reads the user again once reset', async () => {
+            mounted.store.resetPassword.mockResolvedValue(true);
+            mounted.store.fetchUserDetails.mockClear();
+            await typePasswords('the-new-password', 'the-new-password');
+
+            await click(reset());
+
+            expect(mounted.store.fetchUserDetails).toHaveBeenCalledWith('user-1');
+        });
+
+        it('asks again, ticked, after it was unticked and cancelled', async () => {
+            await askToChange().setValue(false);
+            await click(buttonLabelled(dialog(), 'Cancel'));
+
+            await click(action(mounted.wrapper, 'Reset password of alice'));
+
+            expect(askToChange().element.checked).toBe(true);
         });
 
         it('stays open with what was typed when the reset fails', async () => {

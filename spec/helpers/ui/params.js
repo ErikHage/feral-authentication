@@ -21,6 +21,17 @@ export const role = () => required();
  */
 export const roles = () => required();
 
+/**
+ * Whether an admin setting a user's password asks them to choose their own,
+ * where the dialog asks. Optional, and `no` when left out, unlike the dialog,
+ * which asks by default: most specs log in as the user next, and are about
+ * something else.
+ */
+export const mustChange = () => optional().allowedValues('yes', 'no');
+
+/** Whether a user must choose a new password. Required: a check of a user says which. */
+export const changeRequired = () => required().allowedValues('yes', 'no');
+
 /** Whether a user is marked suspended. Required: a check of a user says which. */
 export const suspended = () => required().allowedValues('yes', 'no');
 

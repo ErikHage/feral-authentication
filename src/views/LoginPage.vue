@@ -48,6 +48,7 @@ import {
   FrBtn, FrCard, FrContainer, FrForm, FrImage, FrInline, FrSpinner, FrStack, FrTextField,
 } from "@feral-auth/vue-components";
 import { getAssetPath } from "@/utils/assets";
+import { portalPath } from "@/utils/redirects";
 
 export default {
   name: 'LoginPage',
@@ -81,10 +82,7 @@ export default {
     // To the page the guard sent them from, if it's one of ours. Resolves once
     // the router is there
     delayedRedirect() {
-      const redirect = this.$route.query.redirect;
-      const destination = typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
-          ? redirect
-          : '/dashboard/applications';
+      const destination = portalPath(this.$route.query.redirect);
 
       return new Promise((resolve) => {
         setTimeout(async () => {

@@ -164,9 +164,25 @@ describe('UsersAdmin', () => {
             expect(store.addUser).toHaveBeenCalledWith({
                 firstName: 'Carol', lastName: 'White',
                 email: 'carol@example.test', username: 'carol', password: 'a-secret-for-carol',
+                mustChangePassword: true,
             });
             expect(store.fetchShownUsers).toHaveBeenCalledTimes(2);
             expect(findDialog('Add User')).toBeUndefined();
+        });
+
+        // The admin chose the password, so the user is asked to choose their own unless told not to
+        it('asks the new user to choose their own password, unless unticked', async () => {
+            const { wrapper, store } = await mountPage();
+            await click(buttonLabelled(wrapper, 'Add'));
+            const dialog = dialogTitled('Add User');
+            const askToChange = inputLabelled(dialog, 'Ask them to choose a new password at first sign-in');
+            expect(askToChange.element.checked).toBe(true);
+            await fillIn(dialog, carol);
+
+            await askToChange.setValue(false);
+            await click(buttonLabelled(dialog, 'Save'));
+
+            expect(store.addUser.mock.calls[0][0].mustChangePassword).toBe(false);
         });
 
         it('keeps Save disabled until every field is filled', async () => {

@@ -95,11 +95,13 @@ export function createUserDetailsPageDriver(page) {
             await expectDisabled(saveButton, what);
         },
 
-        async resetPassword({ username }, newPassword) {
+        async resetPassword({ username }, newPassword, mustChangePassword) {
             await action('Reset password of', username).click();
             await expectText(resetDialog.getByRole('cell'), username, `confirming the password reset of ${username}`);
             await resetField('New Password').fill(newPassword);
             await resetField('Confirm New Password').fill(newPassword);
+            await resetDialog.getByRole('checkbox', { name: 'Ask them to choose a new password at next sign-in' })
+                .setChecked(mustChangePassword);
             await resetDialog.getByRole('button', { name: 'Reset', exact: true }).click();
         },
 
@@ -108,6 +110,13 @@ export function createUserDetailsPageDriver(page) {
 
             await expectMessageShown(messageSaying(page, 'Password reset.'), what);
             await expectCount(resetDialog, 0, `${what}, which closes the dialog`);
+        },
+
+        /** Beside their status, a chip says when they must choose a new password. */
+        async showsWhetherThePasswordMustChange({ username }, mustChange) {
+            const what = `showing whether ${username} must choose a new password (${mustChange ? 'yes' : 'no'})`;
+
+            await expectCount(detail('Status').getByText('Must change password', { exact: true }), mustChange ? 1 : 0, what);
         },
 
         async suspendUser({ username }) {

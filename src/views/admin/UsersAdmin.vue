@@ -83,6 +83,10 @@
               counter
               @end-icon-click="showPassword = !showPassword"
           ></fr-text-field>
+          <fr-checkbox
+              v-model="form.mustChangePassword"
+              label="Ask them to choose a new password at first sign-in"
+          />
         </fr-stack>
       </fr-form>
     </fr-dialog>
@@ -93,8 +97,8 @@
 import { mapActions, mapState } from "pinia";
 import { useUsersStore } from "@/store";
 import {
-  FrBtn, FrCard, FrChip, FrChipGroup, FrDataTable, FrDialog, FrForm, FrIconBtn, FrInline, FrPage, FrStack,
-  FrTextField, FrTooltip, formatDateTime,
+  FrBtn, FrCard, FrCheckbox, FrChip, FrChipGroup, FrDataTable, FrDialog, FrForm, FrIconBtn, FrInline, FrPage,
+  FrStack, FrTextField, FrTooltip, formatDateTime,
 } from "@feral-auth/vue-components";
 import LoadErrors from "@/components/LoadErrors.vue";
 import { newPasswordRules } from "@/utils/passwords";
@@ -106,8 +110,8 @@ export default {
   name: "UsersAdmin",
 
   components: {
-    LoadErrors, FrBtn, FrCard, FrChip, FrChipGroup, FrDataTable, FrDialog, FrForm, FrIconBtn, FrInline,
-    FrPage, FrStack, FrTextField, FrTooltip,
+    LoadErrors, FrBtn, FrCard, FrCheckbox, FrChip, FrChipGroup, FrDataTable, FrDialog, FrForm, FrIconBtn,
+    FrInline, FrPage, FrStack, FrTextField, FrTooltip,
   },
 
   data() {
@@ -126,6 +130,7 @@ export default {
         username: '',
         password: '',
         email: '',
+        mustChangePassword: true,
       },
       columns: [
         { label: 'First Name', key: 'firstName' },
@@ -200,6 +205,8 @@ export default {
         username: '',
         password: '',
         email: '',
+        // Asking for their own by default: the admin has seen this one
+        mustChangePassword: true,
       };
     },
     async saveUser() {

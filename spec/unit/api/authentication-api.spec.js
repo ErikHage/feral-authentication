@@ -17,17 +17,24 @@ describe('authenticationApi', () => {
     });
 
     describe('login', () => {
-        it('logs in to this application and returns the token', async () => {
-            axios.post.mockResolvedValue({ data: { token: 'a-token' } });
+        it('logs in to this application and returns the token, and whether the password must change', async () => {
+            axios.post.mockResolvedValue({ data: { token: 'a-token', mustChangePassword: true } });
 
-            const token = await authenticationApi.login('alice', 'secret');
+            const answer = await authenticationApi.login('alice', 'secret');
 
             expect(axios.post).toHaveBeenCalledWith(`${baseUrl}/login`, {
                 username: 'alice',
                 password: 'secret',
                 applicationId: 'test-application-id',
             });
-            expect(token).toBe('a-token');
+            expect(answer).toEqual({ token: 'a-token', mustChangePassword: true });
+        });
+
+        // A service from before the flag says nothing of it
+        it('takes a password that needn\'t change when the service says nothing of it', async () => {
+            axios.post.mockResolvedValue({ data: { token: 'a-token' } });
+
+            expect(await authenticationApi.login('alice', 'secret')).toEqual({ token: 'a-token', mustChangePassword: false });
         });
 
         it('replaces any failure with "Error logging in"', async () => {

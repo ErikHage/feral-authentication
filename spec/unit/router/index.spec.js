@@ -17,10 +17,16 @@ import ApplicationDetails from '@/views/admin/ApplicationDetails.vue';
 import UserSessions from '@/views/admin/UserSessions.vue';
 import NotFoundPage from '@/views/NotFoundPage.vue';
 import AuthorizePage from '@/views/AuthorizePage.vue';
+import ChangePasswordPage from '@/views/ChangePasswordPage.vue';
 import authenticationApi from '@/api/authentication-api';
+import usersApi from '@/api/users-api';
 
 vi.mock('@/api/authentication-api', () => ({
     default: { verifyToken: vi.fn() },
+}));
+
+vi.mock('@/api/users-api', () => ({
+    default: { fetchCurrentUser: vi.fn().mockResolvedValue({ mustChangePassword: false }) },
 }));
 
 const protectedPaths = [
@@ -67,6 +73,7 @@ describe('router', () => {
             ['/admin/applications', 'ApplicationsAdmin', [AdminPage, ApplicationsAdmin]],
             ['/admin/applications/app-1', 'ApplicationDetails', [AdminPage, ApplicationDetails]],
             ['/authorize', 'Authorize', [AuthorizePage]],
+            ['/change-password', 'ChangePassword', [ChangePasswordPage]],
             ['/no-such-page', 'NotFound', [NotFoundPage]],
             ['/admin/no-such-page', 'NotFound', [NotFoundPage]],
         ])('resolves %s to %s', (path, name, components) => {
@@ -190,6 +197,66 @@ describe('router', () => {
 
             expect(router.currentRoute.value.name).toBe('Login');
             expect(localStorage.getItem('feral-token')).toBeNull();
+        });
+
+        describe('for a user an admin asked to choose a new password', () => {
+            beforeEach(() => {
+                store.$patch({ isAuthenticated: true, mustChangePassword: true });
+            });
+
+            it.each(pagePaths)('sends them from %s to choose it, remembering where they were going', async path => {
+                await router.push(path);
+
+                expect(router.currentRoute.value.name).toBe('ChangePassword');
+                expect(router.currentRoute.value.query.redirect).toBe(router.resolve(path).fullPath);
+            });
+
+            // They come back to the application's sign-in once they've chosen it
+            it('remembers the whole of an authorization request', async () => {
+                const request = '/authorize?response_type=code&client_id=app-1&state=x%26y';
+
+                await router.push(request);
+
+                expect(router.currentRoute.value.name).toBe('ChangePassword');
+                expect(router.currentRoute.value.query).toEqual({ redirect: request });
+            });
+
+            it('lets them choose it', async () => {
+                await router.push('/change-password');
+
+                expect(router.currentRoute.value.name).toBe('ChangePassword');
+            });
+
+            it('still lets them open the login page', async () => {
+                await router.push('/login');
+
+                expect(router.currentRoute.value.name).toBe('Login');
+            });
+        });
+
+        it('sends someone logged in whose password needn\'t change from that page to My Applications', async () => {
+            store.$patch({ isAuthenticated: true });
+
+            await router.push('/change-password');
+
+            expect(router.currentRoute.value.path).toBe('/dashboard/applications');
+        });
+
+        it('sends someone not logged in from that page to the login page', async () => {
+            await router.push('/change-password');
+
+            expect(router.currentRoute.value.name).toBe('Login');
+        });
+
+        it('sends someone whose reload says the password must change to choose it', async () => {
+            reloadWithStoredToken();
+            authenticationApi.verifyToken.mockResolvedValue(true);
+            usersApi.fetchCurrentUser.mockResolvedValueOnce({ mustChangePassword: true });
+
+            await router.push('/dashboard/profile');
+
+            expect(router.currentRoute.value.name).toBe('ChangePassword');
+            expect(router.currentRoute.value.query).toEqual({ redirect: '/dashboard/profile' });
         });
 
         it('checks a stored token only once', async () => {

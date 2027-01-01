@@ -1,6 +1,6 @@
 import { parseDslArgs, required } from '@feral-auth/ts-simple-dsl';
 
-import { user } from '../params';
+import { mustChange, user } from '../params';
 import { shellComponents, routedPageSteps } from './routed-page';
 
 /**
@@ -43,11 +43,15 @@ export function createUsersAdminPage(world, driver) {
             await driver.openSessions(world.userNamed(params.user).username);
         },
 
-        /** Adds a new `user`, with made-up details, through the Add dialog, and waits until they are listed. */
+        /**
+         * Adds a new `user`, with made-up details, through the Add dialog, and
+         * waits until they are listed. `mustChange: yes` asks them to choose
+         * their own password when they first log in; left out, it's `no`.
+         */
         async addUser(...args) {
-            const params = parseDslArgs(args, { user: user() });
+            const params = parseDslArgs(args, { user: user(), mustChange: mustChange() });
 
-            await driver.addUser(world.newUser(params.user));
+            await driver.addUser(world.newUser(params.user), params.mustChange === 'yes');
         },
 
         /** Opens the Add dialog, and leaves it empty. No parameters. */

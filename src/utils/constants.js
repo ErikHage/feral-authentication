@@ -24,6 +24,11 @@ export const views = {
         name: 'Admin',
         path: '/admin',
     },
+    // Where a user whose password an admin set, asking for a new one, must choose it first
+    changePassword: {
+        name: 'ChangePassword',
+        path: '/change-password',
+    },
     // Where an application sends its user to sign in with PKCE
     authorize: {
         name: 'Authorize',

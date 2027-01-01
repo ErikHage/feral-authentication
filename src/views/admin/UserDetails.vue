@@ -54,8 +54,11 @@
           <DetailValue label="Email"><fr-text>{{ userDetails.email }}</fr-text></DetailValue>
           <DetailValue label="Last Login"><fr-text>{{ formatDateTime(userDetails.lastLogin) }}</fr-text></DetailValue>
           <DetailValue label="Status">
-            <fr-chip v-if="suspended" color="danger" size="small" label="Suspended"/>
-            <fr-text v-else>Active</fr-text>
+            <fr-inline gap="small">
+              <fr-chip v-if="suspended" color="danger" size="small" label="Suspended"/>
+              <fr-text v-else>Active</fr-text>
+              <fr-chip v-if="userDetails.mustChangePassword" color="warning" size="small" label="Must change password"/>
+            </fr-inline>
           </DetailValue>
           <fr-text-field v-model="form.firstName" label="First Name" required/>
           <fr-text-field v-model="form.lastName" label="Last Name" required/>
@@ -122,6 +125,10 @@
                 type="password"
                 label="Confirm New Password"
             ></fr-text-field>
+            <fr-checkbox
+                v-model="newPassword.mustChange"
+                label="Ask them to choose a new password at next sign-in"
+            />
           </fr-stack>
         </fr-form>
         <fr-text color="danger">They are signed out of every application, and must sign in with the new password.</fr-text>
@@ -156,14 +163,15 @@ import { mapActions, mapState } from "pinia";
 import { useAuthenticationStore, useUsersStore } from "@/store";
 import { listQueries } from "@/utils/list-filters";
 import {
-  FrBtn, FrCard, FrChip, FrCopyField, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrText, FrTextField,
-  FrTooltip, formatDateTime,
+  FrBtn, FrCard, FrCheckbox, FrChip, FrCopyField, FrDialog, FrForm, FrIconBtn, FrInline, FrPage, FrStack, FrTable,
+  FrText, FrTextField, FrTooltip, formatDateTime,
 } from "@feral-auth/vue-components";
 import { newPasswordRules } from "@/utils/passwords";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
 
-const noPassword = () => ({ password: '', confirm: '' });
+// Asking for their own by default: the admin has seen this one
+const noPassword = () => ({ password: '', confirm: '', mustChange: true });
 
 /**
  * One user, for an admin, read by their id: who they are, their names to
@@ -175,8 +183,8 @@ export default {
   name: "UserDetails",
 
   components: {
-    DetailValue, LoadErrors, FrBtn, FrCard, FrChip, FrCopyField, FrDialog, FrForm, FrIconBtn, FrPage, FrStack,
-    FrTable, FrText, FrTextField, FrTooltip,
+    DetailValue, LoadErrors, FrBtn, FrCard, FrCheckbox, FrChip, FrCopyField, FrDialog, FrForm, FrIconBtn, FrInline,
+    FrPage, FrStack, FrTable, FrText, FrTextField, FrTooltip,
   },
 
   data() {
@@ -241,11 +249,14 @@ export default {
       this.resetDialog = true;
     },
 
-    // A failed reset keeps the dialog open with what was typed, to correct
+    // A failed reset keeps the dialog open with what was typed, to correct. A reset
+    // changes the Status, so the user is read again
     async reset() {
-      if (await this.resetPassword({ userId: this.userId, password: this.newPassword.password })) {
+      const { password, mustChange } = this.newPassword;
+      if (await this.resetPassword({ userId: this.userId, password, mustChangePassword: mustChange })) {
         this.resetDialog = false;
         this.newPassword = noPassword();
+        await this.fetchUserDetails(this.userId);
       }
     },
 

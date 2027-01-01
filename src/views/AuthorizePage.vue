@@ -24,6 +24,9 @@ import { failureMessage } from "@/store/alerts";
 import { leaveFor } from "@/utils/browser";
 import { views } from "@/utils/constants";
 
+// The service's message, when an admin asked the user to choose a new password first
+const PASSWORD_MUST_CHANGE = 'The password must be changed first';
+
 /**
  * Where an application sends the browser to sign its user in with PKCE. The
  * router guard has signed the user in first. The service checks the
@@ -52,7 +55,7 @@ export default {
 
   methods: {
     ...mapActions(useAuthenticationStore, [
-      'endExpiredSession',
+      'endExpiredSession', 'passwordMustChange',
     ]),
 
     /**
@@ -91,6 +94,14 @@ export default {
       if (response?.status === 401) {
         this.endExpiredSession();
         await this.$router.replace({ name: views.login.name, query: { redirect: this.$route.fullPath } });
+        return;
+      }
+
+      // An admin asked for a new password, and the portal couldn't read that on the reload:
+      // choose it, and come back here with the same request
+      if (response?.status === 403 && response.data?.errors?.[0]?.message === PASSWORD_MUST_CHANGE) {
+        this.passwordMustChange();
+        await this.$router.replace({ name: views.changePassword.name, query: { redirect: this.$route.fullPath } });
         return;
       }
 

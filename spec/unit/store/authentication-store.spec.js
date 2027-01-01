@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { tokenFor } from '../../helpers/tokens';
 import { useAuthenticationStore, useUsersStore, useApplicationsStore } from '@/store';
 import authenticationApi from '@/api/authentication-api';
+import usersApi from '@/api/users-api';
 import { httpError, tooManyRequests } from '../../helpers/http-errors';
 import { lastMessage, messages } from '../../helpers/notifications';
 import { notify } from '@/store/notifications';
@@ -13,6 +14,13 @@ vi.mock('@/api/authentication-api', () => ({
         verifyToken: vi.fn(),
     },
 }));
+
+vi.mock('@/api/users-api', () => ({
+    default: { fetchCurrentUser: vi.fn() },
+}));
+
+// As authenticationApi.login gives it
+const loggedIn = (token, mustChangePassword = false) => ({ token, mustChangePassword });
 
 const tokenKey = 'feral-token';
 
@@ -45,6 +53,7 @@ describe('useAuthenticationStore', () => {
             expect(store.$state).toEqual({
                 token: null,
                 isAuthenticated: false,
+                mustChangePassword: false,
                 loading: false,
                 showAppBar: false,
             });
@@ -67,11 +76,12 @@ describe('useAuthenticationStore', () => {
 
     describe('authenticate', () => {
         it('stores the token and shows the app bar', async () => {
-            authenticationApi.login.mockResolvedValue('a-token');
+            authenticationApi.login.mockResolvedValue(loggedIn('a-token'));
 
             await store.authenticate('alice', 'secret');
 
             expect(authenticationApi.login).toHaveBeenCalledWith('alice', 'secret');
+            expect(store.mustChangePassword).toBe(false);
             expect(localStorage.getItem(tokenKey)).toBe('a-token');
             expect(store.token).toBe('a-token');
             expect(store.isAuthenticated).toBe(true);
@@ -81,6 +91,14 @@ describe('useAuthenticationStore', () => {
             expect(messages()).toEqual([]);
         });
 
+        it('remembers an admin asked for a new password', async () => {
+            authenticationApi.login.mockResolvedValue(loggedIn('a-token', true));
+
+            await store.authenticate('alice', 'secret');
+
+            expect(store.mustChangePassword).toBe(true);
+        });
+
         it('is loading while the login is in flight', async () => {
             let finishLogin;
             authenticationApi.login.mockReturnValue(new Promise(resolve => { finishLogin = resolve; }));
@@ -88,7 +106,7 @@ describe('useAuthenticationStore', () => {
             const authenticating = store.authenticate('alice', 'secret');
 
             expect(store.loading).toBe(true);
-            finishLogin('a-token');
+            finishLogin(loggedIn('a-token'));
             await authenticating;
             expect(store.loading).toBe(false);
         });
@@ -258,6 +276,39 @@ describe('useAuthenticationStore', () => {
             expect(store.token).toBe('a-token');
         });
 
+        // It isn't in the token, so a reload asks
+        it.each([true, false])('reads whether the password must change, %s, once the token is accepted', async flag => {
+            store = storeWith('a-token');
+            authenticationApi.verifyToken.mockResolvedValue(true);
+            usersApi.fetchCurrentUser.mockResolvedValue({ userId: 'user-1', mustChangePassword: flag });
+
+            await store.restoreSession();
+
+            expect(usersApi.fetchCurrentUser).toHaveBeenCalledWith('a-token');
+            expect(store.mustChangePassword).toBe(flag);
+        });
+
+        // The service still keeps them out of every other application
+        it('takes a password that needn\'t change when that can\'t be read', async () => {
+            store = storeWith('a-token');
+            authenticationApi.verifyToken.mockResolvedValue(true);
+            usersApi.fetchCurrentUser.mockRejectedValue(httpError(500));
+
+            await store.restoreSession();
+
+            expect(store.isAuthenticated).toBe(true);
+            expect(store.mustChangePassword).toBe(false);
+        });
+
+        it('reads nothing of the user when the token is rejected', async () => {
+            store = storeWith('a-token');
+            authenticationApi.verifyToken.mockResolvedValue(false);
+
+            await store.restoreSession();
+
+            expect(usersApi.fetchCurrentUser).not.toHaveBeenCalled();
+        });
+
         it('checks nothing once authenticated', async () => {
             store = storeWith('a-token');
             store.$patch({ isAuthenticated: true });
@@ -281,6 +332,22 @@ describe('useAuthenticationStore', () => {
             expect(localStorage.getItem(tokenKey)).toBeNull();
             expect(store.showAppBar).toBe(false);
         });
+    });
+
+    it('forgets a password that must change once it changes, on logout and when the session expires', async () => {
+        store.passwordMustChange();
+        expect(store.mustChangePassword).toBe(true);
+        store.passwordChanged();
+        expect(store.mustChangePassword).toBe(false);
+
+        store.passwordMustChange();
+        authenticationApi.logout.mockResolvedValue();
+        await store.logout();
+        expect(store.mustChangePassword).toBe(false);
+
+        store.passwordMustChange();
+        store.endExpiredSession();
+        expect(store.mustChangePassword).toBe(false);
     });
 
     it('clearToken forgets the stored token', () => {
@@ -322,7 +389,7 @@ describe('useAuthenticationStore', () => {
             store = storeWith(tokenFor(alice));
             expect(store.actor).toEqual(alice);
             authenticationApi.logout.mockResolvedValue();
-            authenticationApi.login.mockResolvedValue(tokenFor(bob));
+            authenticationApi.login.mockResolvedValue(loggedIn(tokenFor(bob)));
 
             await store.logout();
             expect(store.actor).toBeNull();

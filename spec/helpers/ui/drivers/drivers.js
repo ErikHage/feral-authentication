@@ -5,6 +5,7 @@ import { createApplicationsAdminPageDriver } from './applications-admin-page-dri
 import { createAuthorizationAdminPageDriver } from './authorization-admin-page-driver';
 import { createAuthorizePageDriver } from './authorize-page-driver';
 import { createBreadcrumbsDriver } from './breadcrumbs-driver';
+import { createChangePasswordPageDriver } from './change-password-page-driver';
 import { createKeyDetailsPageDriver } from './key-details-page-driver';
 import { createKeysAdminPageDriver } from './keys-admin-page-driver';
 import { createLoginPageDriver } from './login-page-driver';
@@ -32,6 +33,7 @@ export function createDrivers(page) {
 
         loginPage: createLoginPageDriver(page),
         authorizePage: createAuthorizePageDriver(page),
+        changePasswordPage: createChangePasswordPageDriver(page),
         notFoundPage: createNotFoundPageDriver(page),
 
         applicationPickerPage: createApplicationPickerPageDriver(page, serviceCalls),

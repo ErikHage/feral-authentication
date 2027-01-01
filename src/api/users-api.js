@@ -14,6 +14,8 @@ function toUser(user) {
         // An ISO time, or null before the first login
         lastLogin: user.lastLogin,
         isSuspended: user.isSuspended ? "Y" : "N",
+        // Set when an admin set the password and asked them to choose their own
+        mustChangePassword: user.mustChangePassword === true,
     };
 }
 
@@ -74,10 +76,11 @@ async function changeOwnPassword(token, { currentPassword, newPassword }) {
         });
 }
 
-// An admin's, for another user. The service ends all of that user's sessions
-async function resetPassword(token, userId, password) {
+// An admin's, for another user, who may be asked to choose their own at their next sign-in.
+// The service ends all of that user's sessions
+async function resetPassword(token, userId, password, mustChangePassword) {
     await axios.put(`${feralAuthenticationServiceUrl.v0}/users/${userId}/reset-password`,
-        { password },
+        { password, mustChangePassword },
         {
             headers: {
                 'x-feral-auth-token': token,
@@ -93,6 +96,7 @@ async function addUser(token, user) {
         email: user.email,
         username: user.username,
         password: user.password,
+        mustChangePassword: user.mustChangePassword,
     };
 
     const response = await axios.post(`${feralAuthenticationServiceUrl.v0}/users`,

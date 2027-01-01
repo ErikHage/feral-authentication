@@ -14,6 +14,7 @@ const serviceUser = {
     username: 'alice',
     lastLogin: '2026-10-01T12:00:00Z',
     isSuspended: false,
+    mustChangePassword: false,
     passwordHash: 'not-for-the-ui',
 };
 
@@ -42,6 +43,7 @@ describe('usersApi', () => {
                 username: 'alice',
                 lastLogin: '2026-10-01T12:00:00Z',
                 isSuspended: 'N',
+                mustChangePassword: false,
             }]);
         });
 
@@ -59,6 +61,14 @@ describe('usersApi', () => {
             const [user] = await usersApi.fetchUsers('a-token');
 
             expect(user.isSuspended).toBe('Y');
+        });
+
+        it('says whether the user must change their password', async () => {
+            axios.get.mockResolvedValue({ data: [{ ...serviceUser, mustChangePassword: true }] });
+
+            const [user] = await usersApi.fetchUsers('a-token');
+
+            expect(user.mustChangePassword).toBe(true);
         });
 
         it('sends the search and status, leaving out what filters nothing', async () => {
@@ -85,6 +95,7 @@ describe('usersApi', () => {
                 username: 'alice',
                 lastLogin: null,
                 isSuspended: 'N',
+                mustChangePassword: false,
             });
         });
     });
@@ -104,6 +115,7 @@ describe('usersApi', () => {
                 username: 'alice',
                 lastLogin: '2026-10-01T12:00:00Z',
                 isSuspended: 'N',
+                mustChangePassword: false,
             });
         });
 
@@ -137,10 +149,10 @@ describe('usersApi', () => {
         it("sets another user's password, by their id", async () => {
             axios.put.mockResolvedValue({ data: '' });
 
-            await usersApi.resetPassword('a-token', 'user-1', 'the-new-password');
+            await usersApi.resetPassword('a-token', 'user-1', 'the-new-password', true);
 
             expect(axios.put).toHaveBeenCalledWith(`${baseUrl}/users/user-1/reset-password`,
-                { password: 'the-new-password' }, auth);
+                { password: 'the-new-password', mustChangePassword: true }, auth);
         });
     });
 
@@ -152,9 +164,10 @@ describe('usersApi', () => {
             email: 'alice@example.test',
             username: 'alice',
             password: 'secret',
+            mustChangePassword: true,
         };
 
-        it('adds a user with the given id', async () => {
+        it('adds a user with the given id, who may be asked to choose their own password', async () => {
             axios.post.mockResolvedValue({ data: { userId: 'user-1' } });
 
             const added = await usersApi.addUser('a-token', newUser);

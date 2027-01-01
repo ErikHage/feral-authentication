@@ -61,7 +61,7 @@ export function createUsersAdminPageDriver(page) {
             await table.row(username).getByRole('link', { name: `Sessions of ${username}`, exact: true }).click();
         },
 
-        async addUser({ firstName, lastName, email, username, password }) {
+        async addUser({ firstName, lastName, email, username, password }, mustChangePassword) {
             await addButton.click();
             await userDialog.getByLabel('First Name').fill(firstName);
             await userDialog.getByLabel('Last Name').fill(lastName);
@@ -69,6 +69,8 @@ export function createUsersAdminPageDriver(page) {
             await userDialog.getByLabel('Username').fill(username);
             // By role: the show-password button is labelled "Password…" too
             await userDialog.getByRole('textbox', { name: 'Password' }).fill(password);
+            await userDialog.getByRole('checkbox', { name: 'Ask them to choose a new password at first sign-in' })
+                .setChecked(mustChangePassword);
             await userDialog.getByRole('button', { name: 'Save' }).click();
             // The save reloads the list, which the service sends in no fixed order.
             // Until the new user is listed, that reload is still to come, and can

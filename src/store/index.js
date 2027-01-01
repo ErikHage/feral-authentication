@@ -18,14 +18,17 @@ import jwtUtils from "@/utils/jwt-utils";
 import { failureMessage } from "./alerts";
 import { clearNotifications, notify } from "./notifications";
 
+export const PASSWORD_CHANGED = 'Password changed. Your other sessions have ended.';
+
 export const useAuthenticationStore = defineStore('authentication', {
     actions: {
         async authenticate(username, password) {
             try {
                 this.loading = true;
-                const token = await authenticationApi.login(username, password);
+                const { token, mustChangePassword } = await authenticationApi.login(username, password);
                 storageUtils.setTokenInLocalStorage(token);
                 this.token = token;
+                this.mustChangePassword = mustChangePassword;
                 this.isAuthenticated = true;
                 this.showAppBar = true;
                 this.loading = false;
@@ -64,6 +67,7 @@ export const useAuthenticationStore = defineStore('authentication', {
             this.showAppBar = false;
             this.loading = false;
             this.isAuthenticated = false;
+            this.mustChangePassword = false;
             // So the next user to log in, without a reload, sees none of this one's data
             resetDataStores();
             return warning;
@@ -87,7 +91,28 @@ export const useAuthenticationStore = defineStore('authentication', {
             if (!this.isAuthenticated) {
                 this.clearToken();
                 this.showAppBar = false;
+                return;
             }
+            await this.loadMustChangePassword();
+        },
+        // Not in the token, which would still say so after the change, so read it on a reload.
+        // When it can't be read, the service still keeps them out of every other application
+        async loadMustChangePassword() {
+            try {
+                const user = await usersApi.fetchCurrentUser(this.token);
+                this.mustChangePassword = user.mustChangePassword;
+            } catch (err) {
+                console.log(err);
+                this.mustChangePassword = false;
+            }
+        },
+        // The service said so, though the portal hadn't known
+        passwordMustChange() {
+            this.mustChangePassword = true;
+        },
+        // Their own change clears it, at the service and here
+        passwordChanged() {
+            this.mustChangePassword = false;
         },
         clearToken() {
             storageUtils.clearTokenFromStorage();
@@ -98,6 +123,7 @@ export const useAuthenticationStore = defineStore('authentication', {
             this.clearToken();
             this.isAuthenticated = false;
             this.showAppBar = false;
+            this.mustChangePassword = false;
         },
     },
     state: () => {
@@ -105,6 +131,8 @@ export const useAuthenticationStore = defineStore('authentication', {
             // Kept in localStorage too, so a reload can restore the session
             token: storageUtils.tryToLoadTokenFromStorage(),
             isAuthenticated: false,
+            // An admin set the password and asked for a new one: the guard allows nothing else until then
+            mustChangePassword: false,
             loading: false,
             showAppBar: storageUtils.tryToLoadTokenFromStorage() !== null,
         };
@@ -314,6 +342,7 @@ export const useUsersStore = defineStore('user', {
             }
             this.shownUsersLoading = false;
         },
+        // `user.mustChangePassword` asks them to choose their own password when they first sign in
         async addUser(user) {
             try {
                 await usersApi.addUser(storageUtils.tryToLoadTokenFromStorage(), user);
@@ -361,9 +390,10 @@ export const useUsersStore = defineStore('user', {
             }
         },
         // Resolves to whether it reset. The page checks the password's rules first
-        async resetPassword({ userId, password }) {
+        async resetPassword({ userId, password, mustChangePassword }) {
             try {
-                await usersApi.resetPassword(storageUtils.tryToLoadTokenFromStorage(), userId, password);
+                await usersApi.resetPassword(
+                    storageUtils.tryToLoadTokenFromStorage(), userId, password, mustChangePassword);
                 notify('success', 'Password reset.');
                 return true;
             } catch (err) {
@@ -448,11 +478,14 @@ export const useUsersStore = defineStore('user', {
             }
         },
         // Resolves to whether it changed. The page checks the rules first, so a
-        // 400 is the current password
-        async changeOwnPassword(passwords) {
+        // 400 is the current password. A page about to change frames says so itself
+        // once it has, as the toast would go with the old frame
+        async changeOwnPassword(passwords, { announce = true } = {}) {
             try {
                 await usersApi.changeOwnPassword(storageUtils.tryToLoadTokenFromStorage(), passwords);
-                notify('success', 'Password changed. Your other sessions have ended.');
+                if (announce) {
+                    notify('success', PASSWORD_CHANGED);
+                }
                 return true;
             } catch (err) {
                 console.log(err);
