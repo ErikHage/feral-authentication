@@ -360,6 +360,18 @@ export const useUsersStore = defineStore('user', {
                 }));
             }
         },
+        // Resolves to whether it reset. The page checks the password's rules first
+        async resetPassword({ userId, password }) {
+            try {
+                await usersApi.resetPassword(storageUtils.tryToLoadTokenFromStorage(), userId, password);
+                notify('success', 'Password reset.');
+                return true;
+            } catch (err) {
+                console.log(err);
+                notify('error', failureMessage(err, "Couldn't reset the password"));
+                return false;
+            }
+        },
         async reinstateUser(userId) {
             try {
                 await usersApi.reinstateUser(storageUtils.tryToLoadTokenFromStorage(), userId);

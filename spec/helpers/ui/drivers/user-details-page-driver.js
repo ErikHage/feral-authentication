@@ -29,6 +29,8 @@ export function createUserDetailsPageDriver(page) {
     // Dialogs open outside main
     const suspendDialog = page.getByRole('dialog').filter({ hasText: 'Suspend User' });
     const deleteDialog = page.getByRole('dialog').filter({ hasText: 'Delete User' });
+    const resetDialog = page.getByRole('dialog', { name: 'Reset Password', exact: true });
+    const resetField = label => resetDialog.getByRole('textbox', { name: label, exact: true });
 
     /** After a suspension or reinstatement: the service's message, then the status and the action it offers now. */
     async function showsSuspension(username, suspended, message, what) {
@@ -93,6 +95,21 @@ export function createUserDetailsPageDriver(page) {
             await expectDisabled(saveButton, what);
         },
 
+        async resetPassword({ username }, newPassword) {
+            await action('Reset password of', username).click();
+            await expectText(resetDialog.getByRole('cell'), username, `confirming the password reset of ${username}`);
+            await resetField('New Password').fill(newPassword);
+            await resetField('Confirm New Password').fill(newPassword);
+            await resetDialog.getByRole('button', { name: 'Reset', exact: true }).click();
+        },
+
+        async showsThePasswordReset({ username }) {
+            const what = `resetting the password of ${username}`;
+
+            await expectMessageShown(messageSaying(page, 'Password reset.'), what);
+            await expectCount(resetDialog, 0, `${what}, which closes the dialog`);
+        },
+
         async suspendUser({ username }) {
             await action('Suspend', username).click();
             await expectText(suspendDialog.getByRole('cell'), username, `confirming the suspension of ${username}`);
@@ -126,6 +143,13 @@ export function createUserDetailsPageDriver(page) {
             await isOffSaying(action('Suspend', username), "You can't suspend yourself", what);
             await page.mouse.move(0, 0);
             await isOffSaying(action('Delete', username), "You can't delete yourself", what);
+        },
+
+        async cannotResetTheirOwnPassword({ username }) {
+            const what = `looking at their own page, as ${username}`;
+
+            await expectVisible(heading, what);
+            await isOffSaying(action('Reset password of', username), 'Change yours on your Profile', what);
         },
 
         async openUnknownUser() {

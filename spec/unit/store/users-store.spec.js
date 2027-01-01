@@ -12,6 +12,7 @@ vi.mock('@/api/users-api', () => ({
         fetchCurrentUser: vi.fn(),
         updateCurrentUser: vi.fn(),
         changeOwnPassword: vi.fn(),
+        resetPassword: vi.fn(),
         addUser: vi.fn(),
         updateUser: vi.fn(),
         deleteUser: vi.fn(),
@@ -367,6 +368,25 @@ describe('useUsersStore', () => {
 
             expect(store.currentUser).toBeNull();
             expect(store.currentUserLoadError).toBe("Couldn't load your profile: the service failed (500)");
+        });
+    });
+
+    describe('resetPassword', () => {
+        it('resets it with the stored token, says so, and resolves to true', async () => {
+            usersApi.resetPassword.mockResolvedValue(undefined);
+
+            await expect(store.resetPassword({ userId: 'user-1', password: 'the-new-password' })).resolves.toBe(true);
+
+            expect(usersApi.resetPassword).toHaveBeenCalledWith('a-token', 'user-1', 'the-new-password');
+            expect(lastMessage()).toEqual({ color: 'success', text: 'Password reset.' });
+        });
+
+        it('says what failed, and why, and resolves to false', async () => {
+            usersApi.resetPassword.mockRejectedValue(httpError(500));
+
+            await expect(store.resetPassword({ userId: 'user-1', password: 'the-new-password' })).resolves.toBe(false);
+
+            expect(lastMessage()).toEqual({ color: 'error', text: "Couldn't reset the password: the service failed (500)" });
         });
     });
 

@@ -54,6 +54,23 @@ test.describe('User details page', () => {
             await loginPage.checkLoginIsRejected();
         });
 
+        test("resets a user's password, which their next login takes", async ({
+            usersAdminPage, userDetailsPage, authorizationAdminPage, loginPage, applicationPickerPage,
+        }) => {
+            await usersAdminPage.nav.goToAuthorization();
+            await authorizationAdminPage.grantApplication('user: bob', 'application: Feral Authentication');
+            await authorizationAdminPage.nav.goToUsers();
+            await usersAdminPage.openDetails('user: bob');
+
+            await userDetailsPage.resetPassword('user: bob');
+            await userDetailsPage.checkPasswordIsReset('user: bob');
+
+            await userDetailsPage.appBar.logOut();
+            await loginPage.checkIsShown();
+            await loginPage.logIn('user: bob');
+            await applicationPickerPage.checkIsShown();
+        });
+
         test('reinstates a suspended user', async ({ usersAdminPage, userDetailsPage }) => {
             await usersAdminPage.openDetails('user: bob');
             await userDetailsPage.suspendUser('user: bob');
@@ -80,6 +97,13 @@ test.describe('User details page', () => {
         await usersAdminPage.openDetails('user: admin');
 
         await userDetailsPage.checkCannotSuspendOrDeleteThemself('user: admin');
+    });
+
+    // It would end every session of theirs, this one too
+    test("won't let an admin reset their own password", async ({ usersAdminPage, userDetailsPage }) => {
+        await usersAdminPage.openDetails('user: admin');
+
+        await userDetailsPage.checkCannotResetTheirOwnPassword('user: admin');
     });
 
     test('says there is no user with an unknown id', async ({ userDetailsPage }) => {

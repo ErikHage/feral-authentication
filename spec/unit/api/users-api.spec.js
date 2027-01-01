@@ -133,6 +133,17 @@ describe('usersApi', () => {
         });
     });
 
+    describe('resetPassword', () => {
+        it("sets another user's password, by their id", async () => {
+            axios.put.mockResolvedValue({ data: '' });
+
+            await usersApi.resetPassword('a-token', 'user-1', 'the-new-password');
+
+            expect(axios.put).toHaveBeenCalledWith(`${baseUrl}/users/user-1/reset-password`,
+                { password: 'the-new-password' }, auth);
+        });
+    });
+
     describe('addUser', () => {
         const newUser = {
             userId: 'user-1',

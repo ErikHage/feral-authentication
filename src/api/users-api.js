@@ -74,6 +74,17 @@ async function changeOwnPassword(token, { currentPassword, newPassword }) {
         });
 }
 
+// An admin's, for another user. The service ends all of that user's sessions
+async function resetPassword(token, userId, password) {
+    await axios.put(`${feralAuthenticationServiceUrl.v0}/users/${userId}/reset-password`,
+        { password },
+        {
+            headers: {
+                'x-feral-auth-token': token,
+            },
+        });
+}
+
 async function addUser(token, user) {
     const requestData = {
         userId: user.userId !== '' ? user.userId : undefined,
@@ -142,6 +153,7 @@ export default {
     fetchCurrentUser,
     updateCurrentUser,
     changeOwnPassword,
+    resetPassword,
     addUser,
     updateUser,
     deleteUser,

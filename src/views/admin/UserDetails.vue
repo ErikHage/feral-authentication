@@ -21,6 +21,15 @@
             @click="suspendDialog = true"
         />
       </fr-tooltip>
+      <!-- It would end every session of yours, this one too: your own is changed on your Profile -->
+      <fr-tooltip :text="isSelf ? 'Change yours on your Profile' : 'Reset password'">
+        <fr-icon-btn
+            icon="mdi-lock-reset"
+            :label="`Reset password of ${userDetails.username}`"
+            :disabled="isSelf"
+            @click="openResetDialog"
+        />
+      </fr-tooltip>
       <fr-tooltip :text="isSelf ? 'You can\'t delete yourself' : 'Delete'">
         <fr-icon-btn
             icon="mdi-delete"
@@ -79,6 +88,47 @@
     </fr-dialog>
 
     <fr-dialog
+        v-model="resetDialog"
+        title="Reset Password"
+        persistent
+        confirm-text="Reset"
+        confirm-color="danger"
+        :confirm-disabled="!canReset"
+        @cancel="resetDialog = false"
+        @confirm="reset"
+    >
+      <fr-stack>
+        <fr-table>
+          <tbody>
+          <tr>
+            <th>Username</th>
+            <td>{{ userDetails?.username }}</td>
+          </tr>
+          </tbody>
+        </fr-table>
+        <fr-form v-model="resetFormValid">
+          <fr-stack>
+            <fr-text-field
+                required
+                v-model="newPassword.password"
+                :rules="newPasswordRules"
+                type="password"
+                label="New Password"
+            ></fr-text-field>
+            <fr-text-field
+                required
+                v-model="newPassword.confirm"
+                :rules="confirmRules"
+                type="password"
+                label="Confirm New Password"
+            ></fr-text-field>
+          </fr-stack>
+        </fr-form>
+        <fr-text color="danger">They are signed out of every application, and must sign in with the new password.</fr-text>
+      </fr-stack>
+    </fr-dialog>
+
+    <fr-dialog
         v-model="deleteDialog"
         title="Delete User"
         confirm-text="Delete"
@@ -109,13 +159,16 @@ import {
   FrBtn, FrCard, FrChip, FrCopyField, FrDialog, FrForm, FrIconBtn, FrPage, FrStack, FrTable, FrText, FrTextField,
   FrTooltip, formatDateTime,
 } from "@feral-auth/vue-components";
+import { newPasswordRules } from "@/utils/passwords";
 import DetailValue from "@/components/DetailValue.vue";
 import LoadErrors from "@/components/LoadErrors.vue";
 
+const noPassword = () => ({ password: '', confirm: '' });
+
 /**
  * One user, for an admin, read by their id: who they are, their names to
- * edit, the ways to their access and their sessions, and suspending,
- * reinstating or deleting them. The names typed are the page's own until
+ * edit, the ways to their access and their sessions, and resetting their
+ * password, suspending, reinstating or deleting them. The names typed are the page's own until
  * saved, so reloading the user leaves them be.
  */
 export default {
@@ -132,6 +185,14 @@ export default {
       formValid: false,
       suspendDialog: false,
       deleteDialog: false,
+      // The Reset Password dialog's, kept apart from the names
+      resetDialog: false,
+      newPassword: noPassword(),
+      resetFormValid: null,
+      newPasswordRules,
+      confirmRules: [
+        value => value === this.newPassword.password || "Doesn't match the new password",
+      ],
     };
   },
 
@@ -148,7 +209,12 @@ export default {
       return this.$route.params.userId;
     },
 
-    // The service doesn't stop an admin suspending or deleting themself, so the page does
+    canReset() {
+      const { password, confirm } = this.newPassword;
+      return this.resetFormValid === true && password === confirm;
+    },
+
+    // The service doesn't stop an admin suspending, deleting or resetting themself, so the page does
     isSelf() {
       return this.actor?.userId === this.userId;
     },
@@ -166,8 +232,22 @@ export default {
     formatDateTime,
 
     ...mapActions(useUsersStore, [
-      'fetchUserDetails', 'updateUser', 'suspendUser', 'reinstateUser', 'deleteUser',
+      'fetchUserDetails', 'updateUser', 'resetPassword', 'suspendUser', 'reinstateUser', 'deleteUser',
     ]),
+
+    // Empty each time, so nothing typed before is left in it
+    openResetDialog() {
+      this.newPassword = noPassword();
+      this.resetDialog = true;
+    },
+
+    // A failed reset keeps the dialog open with what was typed, to correct
+    async reset() {
+      if (await this.resetPassword({ userId: this.userId, password: this.newPassword.password })) {
+        this.resetDialog = false;
+        this.newPassword = noPassword();
+      }
+    },
 
     // Loads the user, and puts their saved names back in the fields
     async load() {

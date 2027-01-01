@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { mountWithPlugins } from '../../../helpers/mount';
-import { buttonLabelled, fieldLabels, inputLabelled, typeInto } from '../../../helpers/fields';
+import { buttonLabelled, fieldLabelled, fieldLabels, inputLabelled, typeInto } from '../../../helpers/fields';
 import { chipsOf, detailsOf, groupOf } from '../../../helpers/details';
 import { dialogTitled, findDialog } from '../../../helpers/dialogs';
 import { tableRows } from '../../../helpers/tables';
@@ -102,12 +102,14 @@ describe('UserDetails', () => {
             ['Manage access', 'Manage access of alice'],
             ['Sessions', 'Sessions of alice'],
             ['Suspend', 'Suspend alice'],
+            ['Reset password', 'Reset password of alice'],
             ['Delete', 'Delete alice'],
         ]);
         active.wrapper.unmount();
 
         const suspended = await mountPage({ userId: 'user-2', user: { userDetails: suspendedBob } });
-        expect(tooltipsOf(suspended.wrapper).map(([text]) => text)).toEqual(['Manage access', 'Sessions', 'Reinstate', 'Delete']);
+        expect(tooltipsOf(suspended.wrapper).map(([text]) => text))
+            .toEqual(['Manage access', 'Sessions', 'Reinstate', 'Reset password', 'Delete']);
     });
 
     it("leads to the user's access and sessions", async () => {
@@ -118,16 +120,19 @@ describe('UserDetails', () => {
     });
 
     describe('on your own page', () => {
-        it("turns off Suspend and Delete, and says why in their tooltips", async () => {
+        // A reset would end every session of yours, this one too
+        it("turns off Suspend, Reset password and Delete, and says why in their tooltips", async () => {
             const { wrapper } = await mountPage({ actorId: 'user-1' });
 
             expect(tooltipsOf(wrapper)).toEqual([
                 ['Manage access', 'Manage access of alice'],
                 ['Sessions', 'Sessions of alice'],
                 ["You can't suspend yourself", 'Suspend alice'],
+                ['Change yours on your Profile', 'Reset password of alice'],
                 ["You can't delete yourself", 'Delete alice'],
             ]);
             expect(action(wrapper, 'Suspend alice').attributes('disabled')).toBeDefined();
+            expect(action(wrapper, 'Reset password of alice').attributes('disabled')).toBeDefined();
             expect(action(wrapper, 'Delete alice').attributes('disabled')).toBeDefined();
         });
 
@@ -185,6 +190,109 @@ describe('UserDetails', () => {
         expect(store.reinstateUser).toHaveBeenCalledWith('user-2');
         expect(store.fetchUserDetails).toHaveBeenCalledTimes(2);
         expect(names(wrapper)).toEqual(['Bob', 'Jonas']);
+    });
+
+    describe("resetting the user's password", () => {
+        const FIELDS = ['New Password', 'Confirm New Password'];
+        let mounted;
+        const dialog = () => dialogTitled('Reset Password');
+        const reset = () => buttonLabelled(dialog(), 'Reset');
+
+        async function typePasswords(next, confirmation) {
+            await typeInto(dialog(), 'New Password', next);
+            await typeInto(dialog(), 'Confirm New Password', confirmation);
+        }
+
+        beforeEach(async () => {
+            mounted = await mountPage();
+            await click(action(mounted.wrapper, 'Reset password of alice'));
+        });
+
+        // The dialog renders into the body, outside the page
+        it('opens in a dialog, naming the user and what a reset does, in the danger colour', () => {
+            expect(fieldLabels(mounted.wrapper)).toEqual(['First Name', 'Last Name']);
+            expect(tableRows(dialog())).toEqual([['alice']]);
+            const text = 'They are signed out of every application, and must sign in with the new password.';
+            const warning = mounted.wrapper.findAllComponents({ name: 'FrText' }).find(each => each.text() === text);
+            expect(warning?.props('color')).toBe('danger');
+        });
+
+        // The admin doesn't know the old one, so it isn't asked for
+        it('asks for a new password and the new one again, hidden', () => {
+            expect(fieldLabels(dialog())).toEqual(FIELDS);
+            expect(FIELDS.map(label => inputLabelled(dialog(), label).attributes('type'))).toEqual(['password', 'password']);
+        });
+
+        it('is not possible before anything is typed', () => {
+            expect(reset().attributes('disabled')).toBeDefined();
+        });
+
+        it('is possible once both are typed, and the new one is taken', async () => {
+            await typePasswords('the-new-password', 'the-new-password');
+
+            expect(reset().attributes('disabled')).toBeUndefined();
+        });
+
+        it('is not possible, and says why, with a new password under 12 characters', async () => {
+            await typePasswords('elevenchars', 'elevenchars');
+
+            expect(reset().attributes('disabled')).toBeDefined();
+            expect(fieldLabelled(dialog(), 'New Password').text()).toContain('At least 12 characters');
+        });
+
+        it("is not possible, and says why, when the confirmation doesn't match", async () => {
+            await typePasswords('the-new-password', 'the-new-passw0rd');
+
+            expect(reset().attributes('disabled')).toBeDefined();
+            expect(fieldLabelled(dialog(), 'Confirm New Password').text()).toContain("Doesn't match the new password");
+        });
+
+        // A field is checked as it's typed in, not when another changes
+        it('is not possible once the new password is changed after the confirmation', async () => {
+            await typePasswords('the-new-password', 'the-new-password');
+
+            await typeInto(dialog(), 'New Password', 'another-new-password');
+
+            expect(reset().attributes('disabled')).toBeDefined();
+        });
+
+        it('resets it, then closes', async () => {
+            mounted.store.resetPassword.mockResolvedValue(true);
+            await typePasswords('the-new-password', 'the-new-password');
+
+            await click(reset());
+
+            expect(mounted.store.resetPassword).toHaveBeenCalledWith({ userId: 'user-1', password: 'the-new-password' });
+            expect(findDialog('Reset Password')).toBeUndefined();
+        });
+
+        it('stays open with what was typed when the reset fails', async () => {
+            mounted.store.resetPassword.mockResolvedValue(false);
+            await typePasswords('the-new-password', 'the-new-password');
+
+            await click(reset());
+
+            expect(inputLabelled(dialog(), 'New Password').element.value).toBe('the-new-password');
+            expect(reset().attributes('disabled')).toBeUndefined();
+        });
+
+        it('resets nothing when cancelled', async () => {
+            await typePasswords('the-new-password', 'the-new-password');
+
+            await click(buttonLabelled(dialog(), 'Cancel'));
+
+            expect(findDialog('Reset Password')).toBeUndefined();
+            expect(mounted.store.resetPassword).not.toHaveBeenCalled();
+        });
+
+        it('opens empty again, after a cancel', async () => {
+            await typePasswords('the-new-password', 'the-new-password');
+            await click(buttonLabelled(dialog(), 'Cancel'));
+
+            await click(action(mounted.wrapper, 'Reset password of alice'));
+
+            expect(FIELDS.map(label => inputLabelled(dialog(), label).element.value)).toEqual(['', '']);
+        });
     });
 
     describe('deleting the user', () => {

@@ -5,8 +5,8 @@ import { shellComponents } from './routed-page';
 
 /**
  * One user's details page, in words. It's reached from the users page,
- * through `usersAdminPage.openDetails`. Suspending, reinstating and deleting
- * a user happen here.
+ * through `usersAdminPage.openDetails`. Resetting a user's password,
+ * suspending, reinstating and deleting them happen here.
  */
 export function createUserDetailsPage(world, driver) {
     return {
@@ -43,6 +43,27 @@ export function createUserDetailsPage(world, driver) {
             const params = parseDslArgs(args, { user: user(), firstName: required() });
 
             await driver.showsTheUserRenamed(world.userNamed(params.user), params.firstName);
+        },
+
+        /**
+         * Resets the `user`'s password to a new one the step makes up, in the
+         * Reset Password dialog, and presses Reset. A later login presents the
+         * new one.
+         */
+        async resetPassword(...args) {
+            const params = parseDslArgs(args, { user: user() });
+            const { password } = world.credentialsFor(params.user);
+            const newPassword = `${password}-reset`;
+
+            await driver.resetPassword(world.userNamed(params.user), newPassword);
+            world.rememberPassword(params.user, newPassword);
+        },
+
+        /** After `resetPassword`: the page says the `user`'s password was reset, and the dialog closed. */
+        async checkPasswordIsReset(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.showsThePasswordReset(world.userNamed(params.user));
         },
 
         /** Suspends the `user`, confirming in the Suspend dialog. */
@@ -91,6 +112,16 @@ export function createUserDetailsPage(world, driver) {
             const params = parseDslArgs(args, { user: user() });
 
             await driver.cannotSuspendOrDeleteThemself(world.credentialsFor(params.user));
+        },
+
+        /**
+         * On their own page, the logged-in `user`: Reset password is off, its
+         * tooltip pointing to their Profile.
+         */
+        async checkCannotResetTheirOwnPassword(...args) {
+            const params = parseDslArgs(args, { user: user() });
+
+            await driver.cannotResetTheirOwnPassword(world.credentialsFor(params.user));
         },
 
         /** Goes to the page of a user id the service doesn't have. No parameters. */
